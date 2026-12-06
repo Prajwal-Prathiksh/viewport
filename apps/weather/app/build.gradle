@@ -14,13 +14,28 @@ android {
         versionName '1.0'
     }
 
+    // The Viewport release key, from Gradle properties outside the repo (~/.gradle/gradle.properties on the laptop,
+    // ORG_GRADLE_PROJECT_* secrets in the release workflow). Without them, as in pull-request CI, release builds
+    // fall back to the debug key: they still build, but won't install over the TV's apps. The launcher and the weather
+    // helper must share this key, because READ_WEATHER is a signature permission.
+    def releaseKeystore = providers.gradleProperty('viewportKeystore').getOrNull()
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword providers.gradleProperty('viewportKeystorePassword').get()
+                keyAlias providers.gradleProperty('viewportKeyAlias').getOrElse('viewport')
+                keyPassword providers.gradleProperty('viewportKeystorePassword').get()   // PKCS12: one password
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
-            // The launcher's key (the debug keystore): READ_WEATHER is a signature permission, so both must match.
-            signingConfig signingConfigs.debug
+            signingConfig releaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 

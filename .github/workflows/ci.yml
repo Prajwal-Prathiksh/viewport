@@ -1,8 +1,9 @@
 # Checks every push to main and every pull request: the launcher and the weather helper build, pass their unit
 # tests and keep lint at zero errors (the same commands as AGENTS.md's Verification), and the Python tools and shell
-# scripts pass ruff and shellcheck. Each job runs only when its own files (or this workflow) changed, so a docs-only
-# change builds nothing. The jobs are skipped rather than the workflow left out: branch protection requires all
-# three checks, and GitHub counts a skipped job as passed but waits forever on a workflow that never started.
+# scripts pass ruff and shellcheck, and the launcher's GL shaders compile. Each job runs only when its own files (or
+# this workflow) changed, so a docs-only change builds nothing. The jobs are skipped rather than the workflow left
+# out: branch protection requires the launcher, weather and scripts checks, and GitHub counts a skipped job as passed
+# but waits forever on a workflow that never started.
 # Nothing here touches a TV. The APKs are signed with the runner's throwaway debug key, so they don't install over
 # the TV's builds and are not kept as artifacts.
 name: CI
@@ -27,8 +28,12 @@ jobs:
       launcher: ${{ steps.filter.outputs.launcher }}
       weather: ${{ steps.filter.outputs.weather }}
       scripts: ${{ steps.filter.outputs.scripts }}
+      shaders: ${{ steps.filter.outputs.shaders }}
+    # The one job that always runs: it decides which of the others are needed, and does nothing else.
     steps:
+      # A pull request's changed files come from the API; only a push to main needs the history to compare.
       - uses: actions/checkout@v7
+        if: github.event_name == 'push'
       - uses: dorny/paths-filter@v4
         id: filter
         with:
@@ -45,6 +50,13 @@ jobs:
               - 'launcher/*.sh'
               - 'ruff.toml'
               - '.github/workflows/ci.yml'
+            # The shaders, their loader, the renderer whose sizes become their #defines, and the check itself.
+            shaders:
+              - 'launcher/app/src/main/assets/shaders/**'
+              - 'launcher/app/src/main/java/com/viewport/tv/Shaders.java'
+              - 'launcher/app/src/main/java/com/viewport/tv/NowPlayingRenderer.java'
+              - 'scripts/check_shaders.py'
+              - '.github/workflows/ci.yml'
 
   launcher:
     needs: changes
@@ -59,6 +71,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # The launcher holds RECORD_AUDIO only for the Now playing equalizer's Visualizer. Android resets its app-op to
+      # foreground at every boot, so this check is what keeps a microphone out of the launcher.
+      - name: No microphone APIs
+        # Uses, not mentions: the imports or fully qualified names, the constructors and the recognizer's factory.
+        run: '! grep -rnE "android\.media\.(AudioRecord|MediaRecorder)|android\.speech\.|new (AudioRecord|MediaRecorder)\b|SpeechRecognizer\.create" app/src/main/java'
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
 
@@ -89,3 +106,14 @@ jobs:
       - run: uvx ruff@0.17.6 check tools scripts
       # shellcheck comes with the ubuntu-latest image.
       - run: shellcheck -S warning tools/*.sh scripts/*.sh launcher/*.sh
+
+  # The GL shaders are compiled by the TV's driver only when the Now playing scene opens; glslangValidator,
+  # Khronos's reference compiler, catches a broken one here instead.
+  shaders:
+    needs: changes
+    if: needs.changes.outputs.shaders == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get install -y --no-install-recommends glslang-tools
+      - run: python3 scripts/check_shaders.py

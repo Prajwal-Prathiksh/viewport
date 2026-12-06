@@ -162,6 +162,11 @@
          home_ignore_channel_keys says. Inside other apps the keys are left to the app. A theme can set it
          ("channel_keys_skip_tracks"). -->
     <bool name="channel_keys_skip_tracks">false</bool>
+    <!-- true: OK on Home's Now playing card opens the full-screen Now playing scene (cover, equalizer, seek bar;
+         Back returns) instead of playing or pausing; holding OK still opens the app. The equalizer needs
+         RECORD_AUDIO and MODIFY_AUDIO_SETTINGS, which build-and-install grants. A theme can set it
+         ("now_playing_scene"). -->
+    <bool name="now_playing_scene">false</bool>
 
     <!-- Vendor source numbers for the Inputs menu, "HW<n>=<number>" by the framework input id's last part
          (`tools/tv.py 'dumpsys tv_input'` lists them). A mapped input opens by sending input_action with the

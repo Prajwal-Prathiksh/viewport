@@ -122,6 +122,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private String liveTvPkg;
     private boolean homeIgnoreChannelKeys;
     private boolean channelKeysSkipTracks;
+    private boolean nowPlayingScene;
     /** Launcher settings' change count this Home was built with (see onResume). */
     private long settingsRevision;
     /** Idle time on Home before ClockActivity; 0 is off (config.xml, home_idle_clock_minutes). */
@@ -354,6 +355,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * reach Home after onPause, when that key opened another app, and must not start the clock over the app.
      */
     private boolean resumed;
+    /** The resumed Home, or null; main thread. HomeKeyService runs in this process and asks it about the gallery. */
+    private static MainActivity front;
+
+    /** True while Home is resumed with the gallery up (or on its way out); main thread. */
+    static boolean galleryInFront() {
+        return front != null && front.galleryMode != null && front.galleryMode.active();
+    }
+
+    /**
+     * The remote's Home key over the gallery, caught by HomeKeyService: the gallery's own exit motion. Left to
+     * Android, the Home intent would pause Home first, and onPause ends the gallery at once.
+     */
+    static void exitGalleryFromHomeKey() {
+        if (galleryInFront()) front.galleryMode.exit();
+    }
     /** Some Home between onResume and onPause, for HomeKeyService's second look after a stock_home_redirect. */
     static volatile boolean inFront;
     /** Rebuild the tiles on the way back to Home only when apps changed meanwhile (TileRefresh). */
@@ -527,6 +543,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         liveTvPkg = cfg.liveTvPackage;
         homeIgnoreChannelKeys = cfg.homeIgnoreChannelKeys;
         channelKeysSkipTracks = cfg.channelKeysSkipTracks;
+        nowPlayingScene = cfg.nowPlayingScene;
         idleClockMs = cfg.homeIdleClockMinutes * MINUTE_MS;
         backOpensClock = cfg.backOpensClock;
         bootToLiveTv = cfg.bootToLiveTv;
@@ -1173,6 +1190,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        front = this;
+        // The scene gone without landing its cover (the Home button, a crash): the card's art shows again.
+        if (homeCard != null) homeCard.artView().setAlpha(1f);
         inFront = true;
         // A festival that started or ended while Home was in the background: rebuild with or without it.
         if (festive != festival.active(LocalDate.now())) {
@@ -1393,6 +1413,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        if (front == this) front = null;
         inFront = false;
         // No UP reaches a paused Home, so a vendor-key hold it saw go down would still open its app later.
         // Only Home's own share is dropped: a key service that saw the same DOWN keeps its hold.
@@ -1543,6 +1564,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * Channel Up/Down as next and previous track while a media session is open. One skip per press: a held key's
      * repeats are swallowed, since each skip restarts Spotify's buffering and a burst would land on a random track.
      */
+    /**
+     * now_playing_scene: opens the full-screen scene from the Home card. The card's art hides while the scene's
+     * cover is over it (from the scene's first frame until the cover lands back on Back), so only one cover shows.
+     */
+    private boolean openNowPlayingScene() {
+        NowPlaying.Track t = nowPlaying == null ? null : nowPlaying.track();
+        if (!nowPlayingScene || t == null || homeCard == null) return false;
+        View art = homeCard.artView();
+        NowPlayingActivity.host = covered -> art.setAlpha(covered ? 0f : 1f);
+        try {
+            startActivity(NowPlayingActivity.intent(this, t.pkg, art));
+            overridePendingTransition(0, 0);
+            return true;
+        } catch (RuntimeException e) {
+            return false;   // the scene could not start: OK plays or pauses as usual
+        }
+    }
+
     private boolean skipTrackKey(KeyEvent event) {
         if (!RemoteKeys.isChannelKey(event.getKeyCode()) || nowPlaying == null || !nowPlaying.hasSession()) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
@@ -1678,6 +1717,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 @Override public void leaveCard() { leaveNowPlaying(); }
                 @Override public boolean cardUp() { return onDockUpPressed(); }
                 @Override public void cardShown(boolean shown) { updateGalleryHint(false); }
+                @Override public boolean openScene() { return openNowPlayingScene(); }
             });
             slot.addView(homeCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));

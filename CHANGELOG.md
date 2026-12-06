@@ -7,6 +7,12 @@ heading.
 ## Unreleased
 
 ### Added
+- OK on Home's Now playing card opens a full-screen Now playing scene (`now_playing_scene`, on in this TV's theme):
+  the cover flies out of the card with a 3D turn, an equalizer mesh follows the song's bass, mids and treble and the
+  TV's volume, and a glass seek bar seeks like a phone's. OK plays or pauses, Left and Right seek, Up and Down set
+  the equalizer's sync delay, Channel Up and Down skip tracks; Back or Home flies the cover back into the card.
+- The Now playing scene's GL shaders live as `.vert`, `.frag` and `.glsl` files in the launcher's assets, and a new CI
+  job compiles them with glslangValidator when they, their loader or the renderer change.
 - Channel Up and Down skip to the next and previous track on Home and in the gallery while Spotify (or any media
   app) has a session open (`channel_keys_skip_tracks`, on in this TV's theme).
 - In the gallery, OK shows or hides the picture's caption instead of closing the gallery; hidden captions stay
@@ -18,6 +24,10 @@ heading.
 - `CHANGELOG.md`, and the branch, pull request and release workflow in `AGENTS.md`.
 - Release builds are signed with a dedicated Viewport release key, and a `v<version>` tag publishes a GitHub
   release with both signed APKs and notes from the merged pull requests.
+
+### Fixed
+- Home over the gallery plays the gallery's exit motion instead of cutting straight to Home.
+- The dock's "Now playing" and "Gallery" hint stays in one place when focus moves between the dock and the card.
 
 ## 1.0 (2026-12-06)
 

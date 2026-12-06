@@ -6,6 +6,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -23,6 +24,14 @@
     <uses-permission android:name="yandex.tv.permission.ACCESS_TV_SOURCE" />
     <!-- weather: the weather helper's provider (com.viewport.weather), readable only by apps signed with its key. -->
     <uses-permission android:name="com.viewport.weather.permission.READ_WEATHER" />
+    <!-- now_playing_scene: the equalizer reads the output mix's spectrum through android.media.audiofx.Visualizer,
+         which needs this permission. Never requested at runtime: build-and-install grants it with its app-op set to
+         ignore, which Android resets to foreground at boot. No code here opens a microphone, and CI checks that
+         (see NowPlayingActivity). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- now_playing_scene: audioserver also requires this (protection level normal, granted at install) for a
+         Visualizer on session 0, the output mix. It changes no audio setting. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <!-- Android 11+ package visibility: lets the launcher list the TV apps it shows as tiles, and the
          apps that declare a module card (docs/specs/card.md). -->
@@ -146,6 +155,13 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+        <!-- now_playing_scene: OK on Home's Now playing card. Translucent, so Home shows behind the flight in and
+             out; same task as Home, so the Home button clears it. -->
+        <activity
+            android:name=".NowPlayingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Viewport.Scene" />
         <activity
             android:name=".HomeSettingsActivity"
             android:exported="false"

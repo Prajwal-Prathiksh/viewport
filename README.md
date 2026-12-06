@@ -34,6 +34,8 @@ debloat method and the tools that drive the TV over ADB. This repository keeps o
 | **Gallery and screensaver:** Up from the dock, or after 5 minutes idle | **Gallery at night:** the warm palette; the night filter prefers dark pictures |
 | ![Settings panel](docs/screenshots/settings-panel.jpg) | ![Inputs](docs/screenshots/inputs.jpg) |
 | **Settings panel:** Appearance (Auto, Day or Night), clock, units, city, and the version under a breathing Leo | **Inputs:** connected HDMI ports with their devices, AirPlay, more inputs |
+| ![Now playing](docs/screenshots/now-playing.jpg) | ![Now playing, paused](docs/screenshots/now-playing-paused.jpg) |
+| **Now playing:** OK on the card; the cover flies in, and the mesh follows the song's bass, mids and treble | **Paused:** OK again; the scene turns grey, the mesh freezes, and a glint crosses it |
 
 ## What is on the TV
 

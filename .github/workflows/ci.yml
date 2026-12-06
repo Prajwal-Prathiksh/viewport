@@ -62,7 +62,8 @@ jobs:
       # The launcher holds RECORD_AUDIO only for the Now playing equalizer's Visualizer. Android resets its app-op to
       # foreground at every boot, so this check is what keeps a microphone out of the launcher.
       - name: No microphone APIs
-        run: '! grep -rnE "AudioRecord|MediaRecorder|SpeechRecognizer" app/src/main/java'
+        # Uses, not mentions: the imports or fully qualified names, the constructors and the recognizer's factory.
+        run: '! grep -rnE "android\.media\.(AudioRecord|MediaRecorder)|android\.speech\.|new (AudioRecord|MediaRecorder)\b|SpeechRecognizer\.create" app/src/main/java'
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
 

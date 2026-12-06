@@ -36,7 +36,7 @@ repository is checked out.
   Every change must be undone by `tools/restore.sh debloat.txt com.google.android.apps.tv.launcherx`.
 - **Never disable Android's core packages:** SystemUI, the shell, settings, providers, the permission controller.
   Never start a factory or test package, not even to look. `tools/disable.sh` enforces both.
-- **Everything installed on the TV is a release build signed with the Viewport release key** (README, The signing
+- **Everything installed on this TV is a release build signed with the Viewport release key** (README, The signing
   key). A debug-signed APK is refused as an update, and the weather helper won't serve a launcher signed
   differently. Never put the keystore or its password in either repository, in `scratch/`, or in a log.
 - **Every launcher install uses `HOME_KEY_SERVICE=1 launcher/build-and-install.sh`.**

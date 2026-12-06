@@ -59,9 +59,9 @@ export PATH=$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH
 
 ### The signing key
 
-Both apps' release builds are signed with the Viewport release key. Android installs an update only over an app
-signed with the same key, and the weather helper serves only apps signed like itself (`READ_WEATHER` is a
-signature permission), so every install on the TV must use it. The key stays outside the repository:
+Android installs an update only over an app signed with the same key, and the weather helper serves only apps
+signed like itself (`READ_WEATHER` is a signature permission), so both apps on a TV must always be signed with one
+key. This repository's own TV and its GitHub releases use the Viewport release key, kept outside the repository:
 
 - the keystore at `~/.config/viewport/viewport-release.jks`;
 - its settings in `~/.gradle/gradle.properties`:
@@ -73,9 +73,11 @@ signature permission), so every install on the TV must use it. The key stays out
 - the same keystore and password as the repository secrets `VIEWPORT_KEYSTORE_BASE64` and
   `VIEWPORT_KEYSTORE_PASSWORD`, for the release workflow.
 
-Keep a backup of the keystore and its password. Without them no update installs over the apps on the TV again,
-short of uninstalling both and losing their settings. Without these properties, release builds are signed with the
-debug key: they build (as in pull-request CI), but the TV refuses them as updates.
+**Building on your own laptop:** you don't need this key. Without these properties both release builds are signed
+with your laptop's debug key (`~/.android/debug.keystore`), which works the same way as long as both apps on your
+TV come from the same laptop. A build signed with a different key than the installed apps is refused as an update;
+then uninstall both apps once and install them again (their settings reset; `scripts/push_theme.sh` restores the
+theme). That is also what losing the release key costs.
 
 ### Releases
 

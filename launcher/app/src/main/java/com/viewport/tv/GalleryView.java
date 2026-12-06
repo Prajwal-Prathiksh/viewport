@@ -587,7 +587,8 @@ final class GalleryView extends FrameLayout {
 
     /**
      * The motion spec: the kicker and a hairline that draws left to right (400 ms), then the title rises 8 px and
-     * fades in, the one-liner 120 ms later. Stays {@code holdMs}, then fades out.
+     * fades in, the one-liner 120 ms later. Stays {@code holdMs}, then fades out; with {@code holdMs} 0 it stays until
+     * {@link #hideCaption} (the next picture's crossfade, or OK in the gallery).
      */
     void showCaption(GalleryImages.Caption c, long holdMs) {
         removeCallbacks(captionTimeout);
@@ -609,7 +610,12 @@ final class GalleryView extends FrameLayout {
         hairline.animate().scaleX(1f).setDuration(400).setInterpolator(Fx.ARRIVE).start();
         title.animate().alpha(1f).translationY(0).setStartDelay(400).setDuration(600).setInterpolator(Fx.ARRIVE).start();
         line.animate().alpha(1f).translationY(0).setStartDelay(520).setDuration(600).setInterpolator(Fx.ARRIVE).start();
-        postDelayed(captionTimeout, holdMs);
+        if (holdMs > 0) postDelayed(captionTimeout, holdMs);
+    }
+
+    /** A caption is on screen or arriving: shown and not yet faded by its timeout or {@link #hideCaption}. */
+    boolean captionShown() {
+        return captionOn;
     }
 
     private void cancelCaption() {

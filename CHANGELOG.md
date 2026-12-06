@@ -7,6 +7,8 @@ heading.
 ## Unreleased
 
 ### Added
+- Channel Up and Down skip to the next and previous track on Home and in the gallery while Spotify (or any media
+  app) has a session open (`channel_keys_skip_tracks`, on in this TV's theme).
 - In the gallery, OK shows or hides the picture's caption instead of closing the gallery; hidden captions stay
   hidden for the next pictures until OK again, and every visit starts with captions on.
 - In the gallery, holding OK switches to art only: the clock and the Now playing card fade away until OK is held

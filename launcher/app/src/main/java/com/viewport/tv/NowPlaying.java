@@ -349,6 +349,11 @@ final class NowPlaying {
         else current.getTransportControls().play();
     }
 
+    /** True while a media app has a session to send controls to, playing or paused. */
+    boolean hasSession() {
+        return current != null;
+    }
+
     void next() {
         if (current != null) current.getTransportControls().skipToNext();
     }

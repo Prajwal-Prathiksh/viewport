@@ -1,4 +1,5 @@
 {
+  "channel_keys_skip_tracks": true,
   "settings_key_keycodes": [
     83
   ],

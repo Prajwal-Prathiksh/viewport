@@ -37,8 +37,8 @@ import java.util.concurrent.Executors;
  * motion spec in REQUIREMENTS.md describes. The Home wallpaper sharpens (its blur and dim animate away
  * and it settles from 1.04 to 1.00) while the dock and clock glide down and fade; a caption follows. Then the gallery
  * pictures cross-fade at random with a slow Ken Burns drift; Left/Right step back through the ones shown and on to new
- * ones. Any other key (Back, Down, OK...) reverses it and Home is as it was, focus included
- * (focus never leaves the tile). Volume keys pass through.
+ * ones. OK toggles the captions (see {@link #toggleCaption()}). Any other key (Back, Down...) reverses it and Home is as
+ * it was, focus included (focus never leaves the tile). Volume keys pass through.
  *
  * The layer sits over Home; once it covers the screen, Home's own views are made invisible so they cost nothing.
  */
@@ -77,6 +77,11 @@ final class GalleryMode {
     private final List<Integer> hiddenWas = new ArrayList<>();
     /** The key whose ACTION_UP still has to be swallowed (the one that entered or left the gallery). */
     private int swallowUp = -1;
+    /**
+     * OK switched the captions off: pictures arrive without one until OK brings them back. Kept for as long as Home's
+     * activity lives, across gallery visits; a new activity starts with captions on.
+     */
+    private boolean captionsOff;
     private int generation;
     private final Runnable advance = this::advance;
 
@@ -315,6 +320,10 @@ final class GalleryMode {
             }
             return true;
         }
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            if (down && event.getRepeatCount() == 0 && (state == SHOWN || state == ENTERING)) toggleCaption();
+            return true;   // a held OK repeats nothing and never closes the gallery
+        }
         // Everything else closes it: Back and Down alike settle the picture on screen into Home's blurred backdrop.
         if (down && event.getRepeatCount() == 0 && state != EXITING) {
             swallowUp = code;
@@ -498,7 +507,9 @@ final class GalleryMode {
         int gen = generation;
         // The caption last, once the picture and the moving parts have settled.
         handler.postDelayed(() -> {
-            if (gen == generation && view != null && state != EXITING) view.showCaption(captions.get(p.name), CAPTION_MS);
+            if (gen == generation && view != null && state != EXITING && !captionsOff) {
+                view.showCaption(captions.get(p.name), CAPTION_MS);
+            }
         }, CAPTION_DELAY_MS);
     }
 
@@ -814,12 +825,29 @@ final class GalleryMode {
                 view.release(out);
                 if (state != SHOWN) return;
                 if (current != in) return;   // a newer change took over (it jumped this one to its end)
-                view.showCaption(captions.get(in.name), CAPTION_MS);
+                if (!captionsOff) view.showCaption(captions.get(in.name), CAPTION_MS);
                 scheduleNext();
                 pump();
             }
         });
         fade.start();
+    }
+
+    /**
+     * OK on a picture: a caption on screen fades out and the next pictures arrive without one; with none on screen
+     * (switched off, or faded after its {@code CAPTION_MS}) the picture's caption comes back and stays until the
+     * picture changes, and the next pictures show theirs again. While the gallery is still opening, OK only flips
+     * whether the first caption will appear.
+     */
+    private void toggleCaption() {
+        if (view == null) return;
+        boolean showing = view.captionShown() || (state == ENTERING && !captionsOff);
+        captionsOff = showing;
+        if (showing) {
+            view.hideCaption(300);
+        } else if (state == SHOWN && current != null && fade == null) {
+            view.showCaption(captions.get(current.name), 0);
+        }
     }
 
     // ---- exit ----

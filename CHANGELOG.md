@@ -7,6 +7,8 @@ heading.
 ## Unreleased
 
 ### Added
+- In the gallery, OK shows or hides the picture's caption instead of closing the gallery; hidden captions stay
+  hidden for the next pictures until OK again.
 - CI on every pull request and push to `main`: the launcher's and the weather helper's unit tests, lint and builds,
   ruff for the Python tools, shellcheck for the shell scripts. Each check runs only when its own files change.
 - `CHANGELOG.md`, and the branch, pull request and release workflow in `AGENTS.md`.

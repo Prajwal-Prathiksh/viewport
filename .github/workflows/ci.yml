@@ -1,7 +1,10 @@
 # Checks every push to main and every pull request: the launcher and the weather helper build, pass their unit
 # tests and keep lint at zero errors (the same commands as AGENTS.md's Verification), and the Python tools and shell
-# scripts pass ruff and shellcheck. Nothing here touches a TV. The APKs are signed with the runner's throwaway debug
-# key, so they don't install over the TV's builds and are not kept as artifacts.
+# scripts pass ruff and shellcheck. Each job runs only when its own files (or this workflow) changed, so a docs-only
+# change builds nothing. The jobs are skipped rather than the workflow left out: branch protection requires all
+# three checks, and GitHub counts a skipped job as passed but waits forever on a workflow that never started.
+# Nothing here touches a TV. The APKs are signed with the runner's throwaway debug key, so they don't install over
+# the TV's builds and are not kept as artifacts.
 name: CI
 
 on:
@@ -11,13 +14,41 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read   # paths-filter lists a pull request's changed files through the API
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      launcher: ${{ steps.filter.outputs.launcher }}
+      weather: ${{ steps.filter.outputs.weather }}
+      scripts: ${{ steps.filter.outputs.scripts }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            launcher:
+              - 'launcher/**'
+              - '.github/workflows/ci.yml'
+            weather:
+              - 'apps/weather/**'
+              - '.github/workflows/ci.yml'
+            scripts:
+              - 'tools/**'
+              - 'scripts/**'
+              - 'launcher/*.sh'
+              - 'ruff.toml'
+              - '.github/workflows/ci.yml'
+
   launcher:
+    needs: changes
+    if: needs.changes.outputs.launcher == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,6 +63,8 @@ jobs:
       - run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
 
   weather:
+    needs: changes
+    if: needs.changes.outputs.weather == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -46,6 +79,8 @@ jobs:
       - run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
 
   scripts:
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

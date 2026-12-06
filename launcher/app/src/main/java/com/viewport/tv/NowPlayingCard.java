@@ -47,6 +47,8 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         boolean cardUp();
         /** The card started showing or hiding. */
         void cardShown(boolean shown);
+        /** OK on the card: true when the full-screen scene opened, false to play or pause here instead. */
+        boolean openScene();
     }
 
     private static final long HOLD_MS = 550;
@@ -715,7 +717,7 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
                 } else {
                     removeCallbacks(holdTimer);
                     setPressed(false);
-                    if (!holdFired) {
+                    if (!holdFired && (host == null || !host.openScene())) {
                         source.playPause();
                         pulse();
                     }

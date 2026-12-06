@@ -188,6 +188,11 @@ if [ "$STOCK_LAUNCHER" = none ]; then
 else
   START_CMD="am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $APP_ID/${APP_CLASS_PREFIX}MainActivity"
 fi
+# The Now playing scene's equalizer reads the output mix through a Visualizer, which Android files under
+# RECORD_AUDIO. The permission is granted with its app-op set to ignore, set again after the grant (which resets it):
+# the Visualizer keeps working and no microphone can be read until the next boot, when Android resets the uid's mode
+# to foreground. From then on the guarantee is the code's: nothing in the launcher opens a microphone (CI checks).
+"$PY" -I ../tools/tv.py "appops set $APP_ID RECORD_AUDIO ignore; pm grant $APP_ID android.permission.RECORD_AUDIO 2>/dev/null; appops set $APP_ID RECORD_AUDIO ignore; appops set --uid $APP_ID RECORD_AUDIO ignore; echo equalizer-granted"
 START_OUT=$("$PY" -I ../tools/tv.py "$START_CMD")
 echo "$START_OUT"
 # Both halves matter: some builds answer "Status: ok" for a task that was merely brought to the

@@ -254,10 +254,12 @@ final class GalleryMode {
         View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
         boolean show = dockFocused && card != null && card.getHeight() > 0;
         if (show) {
+            // From the tile's layout box, not its drawn one: the focused tile is zoomed, and measuring that would move
+            // the hint whenever focus enters or leaves the first tile (Up to the Now playing card, for one).
             int[] r = new int[2], c = new int[2];
             root.getLocationInWindow(r);
-            card.getLocationInWindow(c);
-            float top = c[1] - r[1] - (card.getHeight() * card.getScaleY() - card.getHeight()) / 2f;
+            ((View) card.getParent()).getLocationInWindow(c);
+            float top = c[1] + card.getTop() - r[1];
             // Above the band (its padding is about a quarter of a tile), in the gap under the shelf's text.
             hint.setTranslationY(top - card.getHeight() * 0.27f - 22 * density - hint.getHeight());
         }

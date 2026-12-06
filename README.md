@@ -39,7 +39,7 @@ debloat method and the tools that drive the TV over ADB. This repository keeps o
 
 | Part | What it is | Network |
 |---|---|---|
-| Launcher (`launcher/`, package `com.viewport.tv`) | Home, the dock, the gallery and screensaver, the Inputs list, the settings panel, the remote's button remaps (through its accessibility helper) | none: no `INTERNET` permission |
+| Launcher (`launcher/`, package `com.viewport.tv`) | Home, the dock, the gallery and screensaver, the full-screen Now playing scene with its equalizer, the Inputs list, the settings panel, the remote's button remaps (through its accessibility helper) | none: no `INTERNET` permission. It holds `RECORD_AUDIO` only for the equalizer's Visualizer on the output mix; no code in it opens a microphone, and CI checks that |
 | Weather helper (`apps/weather/`, `com.viewport.weather`) | A hidden app (no launcher entry) that fetches the weather for the chosen city and hands it to the launcher through a signature-protected provider | `api.open-meteo.com` only |
 | Theme (`theme/`) | `config.json` (every launcher setting for this TV), the gallery in collection folders, and Home's wallpapers. The default is five public-domain paintings | n/a |
 | Debloat list (`debloat.txt`) | The 25 packages disabled on this TV (disabled, never uninstalled) | n/a |

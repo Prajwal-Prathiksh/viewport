@@ -287,6 +287,17 @@ public class HomeKeyService extends AccessibilityService {
             powerOnUntil = 0;
         }
         if (consumeVolumeKeys && VolumeKeys.handle(this, event)) return true;
+        // Home over the Now playing scene: the scene flies its cover back into Home's card, as Back does. Left to
+        // Android, the Home intent would clear the scene from the task at once, with no flight.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_HOME && NowPlayingActivity.inFront()) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) NowPlayingActivity.closeFromHomeKey();
+            return true;
+        }
+        // Home over the gallery: its exit motion, for the same reason.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_HOME && MainActivity.galleryInFront()) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) MainActivity.exitGalleryFromHomeKey();
+            return true;
+        }
         // A scancode entry is more specific than any keycode, so it goes first.
         if (RemoteKeys.handle(this, event, inFront(appScancodes, frontAppScancodes, event.getScanCode()),
                 holdAppScancodes.get(event.getScanCode()))) return true;

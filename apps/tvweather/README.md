@@ -1,0 +1,70 @@
+# tvweather
+
+A hidden helper that gives the personal launcher (`com.gathin.tvhome`) live weather. The launcher has no
+internet permission and never will; this app has `INTERNET` and nothing else, and hands the reading over through
+a ContentProvider that only apps signed with the same key can read.
+
+- No activity, no icon, nothing in the app grid. No service, no boot receiver, no schedule, no location
+  permission, no analytics, no accounts. It runs only when the launcher queries it.
+- Package `com.gathin.tvweather`, plain Java, `minSdk` 26, no dependencies. About 16 KB.
+
+## What it sends, and where
+
+One host: **`https://api.open-meteo.com/v1/forecast`**, over HTTPS only (cleartext is off in
+`network_security_config.xml`). Each request carries the latitude and longitude **rounded to 2 decimals** (about
+1 km) and the fields asked for: nothing else. No key, no device or account identifier, no cookie; the
+User-Agent is just `tvweather`. The coordinates come from the launcher's chosen city, never from the TV's
+location or IP address.
+
+```
+https://api.open-meteo.com/v1/forecast?latitude=51.48&longitude=-0.01
+  &current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min
+  &timezone=auto&forecast_days=1&temperature_unit=celsius
+```
+
+## The provider
+
+`content://com.gathin.tvweather.provider/current?lat=51.477&lon=-0.005`, read permission
+`com.gathin.tvweather.permission.READ_WEATHER` (`protectionLevel="signature"`).
+
+| Column | Type | |
+|---|---|---|
+| `temp_c` | float | now, °C |
+| `code` | int | WMO weather code |
+| `high_c`, `low_c` | float | today's high and low, °C |
+| `is_day` | int | 1 by day, 0 by night |
+| `updated_at` | long | when it was fetched, epoch ms |
+| `lat`, `lon` | double | the rounded coordinates the reading is for |
+
+A query returns the cached reading for that place at once, or no row. If there is none, or it is older than
+30 minutes, it starts **one** fetch in the background (10 s timeouts; after a failure, none for that place for
+5 minutes), then calls `notifyChange` on `content://com.gathin.tvweather.provider/current` so observers query
+again. Without `lat`/`lon` it uses the last place asked for, else Greenwich, London (51.477, -0.005). One
+reading is cached, in the app's own SharedPreferences, and it is never backed up.
+
+## Build, install, uninstall
+
+```sh
+export JAVA_HOME=$(mise where java@temurin-17) ANDROID_HOME=$HOME/Android/Sdk PATH=$(mise where java@temurin-17)/bin:$PATH
+./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+adb -s <tv ip>:5555 install -r app/build/outputs/apk/debug/app-debug.apk
+# TCL: TclAppBoot refuses to start the provider for another app without its auto-start app-op.
+adb -s <tv ip>:5555 shell 'appops set com.gathin.tvweather AUTO_START allow; appops write-settings'
+```
+
+It is signed with the debug keystore (`~/.android/debug.keystore`), like the launcher: the signature permission
+only works when both are signed with the same key. Install this app **before** the launcher build that requests
+`READ_WEATHER` (or reinstall the launcher afterwards): Android grants a permission only if it is defined when the
+requesting app is installed.
+
+Uninstall: `adb -s <tv ip>:5555 uninstall com.gathin.tvweather`. That only removes this helper. The launcher then
+hides its weather line again (no reading).
+
+`adb shell content query` is refused by the signature permission (`uid 2000` is not the launcher); that is the
+point. To check it by hand, build once with `readPermission`/`writePermission` removed from the manifest, query
+it, and reinstall the normal build.
+
+## Attribution
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

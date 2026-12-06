@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ClockFormat: a TextClock's own 12- and 24-hour patterns, kept for switching back. -->
+    <item name="clock_patterns" type="id" />
+    <!-- Look: a view whose colours the palette leaves alone; a glass panel's own background. -->
+    <item name="look_skip" type="id" />
+    <item name="look_glass" type="id" />
+    <item name="look_quiet" type="id" />
+    <!-- SettingsPanel's rows, for focus after a page change. -->
+    <item name="ls_appearance_row" type="id" />
+    <item name="ls_clock_row" type="id" />
+    <item name="ls_units_row" type="id" />
+    <item name="ls_city_row" type="id" />
+</resources>

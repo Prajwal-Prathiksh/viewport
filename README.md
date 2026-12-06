@@ -1,0 +1,116 @@
+# Viewport
+
+A calm, private Home screen for one TV: a TCL 55QM6K (G08) on Google TV 14. It has a frosted liquid-glass dock,
+a moving art gallery for a screensaver, a Spotify now-playing card, live weather, and Day, Night and Auto looks.
+The launcher itself has no internet access.
+
+Viewport is built on [cleanyourtv](https://github.com/Gathin23/cleanyourtv) (MIT, by Gathin23): its launcher, its
+debloat method and the tools that drive the TV over ADB. This repository keeps only what this TV needs.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Home, Day](docs/screenshots/home-day.jpg) | ![Home, Night](docs/screenshots/home-night.jpg) |
+| **Home, Day:** the glass dock, live weather, the Spotify card | **Home, Night:** the warm Ember palette after sunset |
+| ![Gallery, Day](docs/screenshots/gallery-day.jpg) | ![Gallery, Night](docs/screenshots/gallery-night.jpg) |
+| **Gallery and screensaver:** Up from the dock, or after 5 minutes idle | **Gallery at night:** the warm palette; the night filter prefers dark pictures |
+| ![Settings panel](docs/screenshots/settings-panel.jpg) | ![Inputs](docs/screenshots/inputs.jpg) |
+| **Settings panel:** Appearance (Auto, Day or Night), clock, units, city | **Inputs:** connected HDMI ports, AirPlay, more inputs |
+
+## What is on the TV
+
+| Part | What it is | Network |
+|---|---|---|
+| Launcher (`launcher/`, package `com.gathin.tvhome`) | Home, the dock, the gallery and screensaver, the Inputs list, the settings panel, the remote's button remaps (through its accessibility helper) | none: no `INTERNET` permission |
+| Weather helper (`apps/tvweather/`, `com.gathin.tvweather`) | A hidden app with no icon that fetches the weather for the chosen city and hands it to the launcher through a signature-protected provider | `api.open-meteo.com` only |
+| Theme (`theme/`) | `config.json` (every launcher setting for this TV), the gallery in collection folders, and Home's wallpapers. The default is five public-domain paintings | n/a |
+| Debloat list (`debloat.txt`) | The 25 packages disabled on this TV (disabled, never uninstalled) | n/a |
+
+## Setup
+
+- JDK 17 and the Android SDK (platform 34, build-tools 34.0.0) at `~/Android/Sdk`.
+- Python tools:
+  `python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt`.
+- ADB debugging on the TV: Settings, System, Developer options, Network debugging. Then
+  `export TV_HOST=<tv ip>`.
+
+```sh
+export JAVA_HOME=$(mise where java@temurin-17) ANDROID_HOME=$HOME/Android/Sdk
+export PATH=$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH
+```
+
+## Everyday commands
+
+```sh
+# Launcher: check, build and install. HOME_KEY_SERVICE=1 keeps the remote's button helper on.
+(cd launcher && ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease)
+(cd launcher && HOME_KEY_SERVICE=1 ./build-and-install.sh)
+adb -s $TV_HOST:5555 shell cmd notification allow_listener com.gathin.tvhome/com.gathin.tvhome.MediaListenerService
+
+# Theme: build theme/ (plus private/theme/ when present) into build/theme/, sync what changed by adb, restart Home
+scripts/push_theme.sh
+# Back up the TV's state into private/backup/, commit it there, and push the private repo
+scripts/backup.sh
+
+# Weather helper (install it before the launcher; see apps/tvweather/README.md)
+(cd apps/tvweather && ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug)
+```
+
+## Undo
+
+- **Apps:** `tools/restore.sh debloat.txt com.google.android.apps.tv.launcherx` re-enables every package on the
+  list and brings back Google's Home. Run it from the repo root.
+- **Look:** `tools/theme.sh --reset` removes the theme.
+- **Backups:** `scripts/backup.sh` saves the TV's packages, settings and getprop into `private/backup/`.
+
+## Closing ADB
+
+1. Switch off Wireless debugging and Network debugging on the TV, and revoke the USB debugging authorisations.
+2. Restart the TV.
+3. `tools/adb-closed.py <tv ip>` must report port 5555 closed.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `launcher/` | The launcher (plain Java, `minSdk` 26) and `build-and-install.sh` |
+| `apps/tvweather/` | The weather helper |
+| `theme/` | `config.json`, `gallery/` (AVIF and `gallery.json`), `wallpapers/`, and `CREDITS.md` |
+| `tools/` | cleanyourtv's ADB client and scripts: install, theme push, disable and restore, bench and trace |
+| `scripts/` | Viewport's own scripts |
+| `notes/` | What we learned about this TV: remote keycodes, the now-playing card, the volume panel |
+| `debloat.txt` | The list of packages disabled on this TV |
+| `private/` | Git-ignored: the owner's own repository (backups, personal theme, full gallery). See below |
+| `build/` | Git-ignored: build output, including `build/theme/`, the merged theme sent to the TV |
+| `docs/screenshots/` | The pictures in this README |
+| `scratch/` | Git-ignored working files: screenshots, logs, one-off scripts |
+
+## Your own pictures
+
+The gallery is made of collections, one folder each, under `theme/gallery/`. Add a collection by adding a folder:
+- put pictures in it as AVIF, JPEG, PNG or WebP, at any size;
+- optionally add a `captions.json` with a display label and each picture's title and line, like
+  `theme/gallery/landscape-masters/captions.json`. A picture without a caption is titled from its file name;
+- add each picture's credit and licence to the theme's `CREDITS.md`.
+
+`scripts/build_theme.py` does the rest: it crops each picture to 1920×1080 with even sides, as AVIF, and measures
+its brightness for the night filter. It also lists every collection in `gallery.json`, so the launcher can show
+them by name. Home's wallpapers are the pictures in `theme/wallpapers/`, titled in `captions.txt`.
+
+## A private theme next to the public one
+
+`private/` is git-ignored here, and is meant for a separate, private git repository: clone it there. It holds:
+- `private/theme/config.json`: keys that replace the public ones, such as `weather_city` and `input_labels`;
+- `private/theme/gallery/<collection>/`: collections added to the public ones; a file with the same name wins;
+- `private/theme/wallpapers/`: when it has any pictures, they replace the public wallpapers;
+- `private/backup/`: what `scripts/backup.sh` writes.
+
+`scripts/push_theme.sh` merges the two themes on every push. Without `private/`, the TV gets the public theme.
+
+## Licence and credits
+
+MIT, the same as cleanyourtv: see `LICENSE`.
+- **Fonts and icons:** licensed as stated in `launcher/FONT-LICENSE-OFL.txt` and
+  `launcher/ICONS-LICENSE-FLUENT-EMOJI.txt`.
+- **Pictures:** every gallery picture and wallpaper is credited, with its licence, in `theme/CREDITS.md`.

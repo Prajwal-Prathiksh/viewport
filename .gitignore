@@ -1,0 +1,30 @@
+# Agents' and the owner's working files: one-off scripts, screenshots, logs, bench results, traces (see AGENTS.md)
+scratch/
+
+# Screenshots are never tracked, wherever they land; the README's own pictures are JPEGs in docs/screenshots/
+*.png
+!launcher/app/src/main/res/**/*.png
+!apps/tvweather/app/src/main/res/**/*.png
+
+# Python
+tools/venv/
+__pycache__/
+*.pyc
+
+# The ADB key the tools use to reach the TV
+tools/adbkey/
+
+# Android builds
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+hs_err_pid*.log
+replay_pid*.log
+.idea/
+*.iml
+.DS_Store
+
+# The owner's private repo (backups, personal theme, full gallery): its own git repository
+private/

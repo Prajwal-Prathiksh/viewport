@@ -1,0 +1,70 @@
+add device 1: /dev/input/event7
+  name:     "BT_RC923A_B1 Consumer Control"
+add device 2: /dev/input/event6
+  name:     "virtual-remote"
+add device 3: /dev/input/event5
+  name:     "virtual-search"
+add device 4: /dev/input/event4
+  name:     "MTK PMU WOBT"
+add device 5: /dev/input/event3
+  name:     "mic_mute"
+add device 6: /dev/input/event0
+  name:     "gIrTouch_Mouse"
+add device 7: /dev/input/event2
+  name:     "MTK TV KEYPAD"
+add device 8: /dev/input/event1
+  name:     "MTK Smart TV IR Receiver"
+[  504247.365905] /dev/input/event7: EV_MSC       MSC_SCAN             000c0051            
+[  504247.365905] /dev/input/event7: EV_KEY       KEY_UNKNOWN          DOWN                
+[  504247.365905] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504247.512187] /dev/input/event7: EV_MSC       MSC_SCAN             000c0051            
+[  504247.512187] /dev/input/event7: EV_KEY       KEY_UNKNOWN          UP                  
+[  504247.512187] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504251.089637] /dev/input/event7: EV_MSC       MSC_SCAN             000c005f            
+[  504251.089637] /dev/input/event7: EV_KEY       KEY_UNKNOWN          DOWN                
+[  504251.089637] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504251.293125] /dev/input/event7: EV_MSC       MSC_SCAN             000c005f            
+[  504251.293125] /dev/input/event7: EV_KEY       KEY_UNKNOWN          UP                  
+[  504251.293125] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504255.589561] /dev/input/event7: EV_MSC       MSC_SCAN             000c0086            
+[  504255.589561] /dev/input/event7: EV_KEY       KEY_UNKNOWN          DOWN                
+[  504255.589561] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504255.792044] /dev/input/event7: EV_MSC       MSC_SCAN             000c0086            
+[  504255.792044] /dev/input/event7: EV_KEY       KEY_UNKNOWN          UP                  
+[  504255.792044] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504260.089436] /dev/input/event7: EV_MSC       MSC_SCAN             000c0150            
+[  504260.089436] /dev/input/event7: EV_KEY       KEY_UNKNOWN          DOWN                
+[  504260.089436] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504260.292168] /dev/input/event7: EV_MSC       MSC_SCAN             000c0150            
+[  504260.292168] /dev/input/event7: EV_KEY       KEY_UNKNOWN          UP                  
+[  504260.292168] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504264.859397] /dev/input/event7: EV_MSC       MSC_SCAN             000c004d            
+[  504264.859397] /dev/input/event7: EV_KEY       KEY_UNKNOWN          DOWN                
+[  504264.859397] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504265.050578] /dev/input/event7: EV_MSC       MSC_SCAN             000c004d            
+[  504265.050578] /dev/input/event7: EV_KEY       KEY_UNKNOWN          UP                  
+[  504265.050578] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504270.394335] /dev/input/event7: EV_MSC       MSC_SCAN             000c0076            
+[  504270.394335] /dev/input/event7: EV_KEY       KEY_UNKNOWN          DOWN                
+[  504270.394335] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504270.596965] /dev/input/event7: EV_MSC       MSC_SCAN             000c0076            
+[  504270.596965] /dev/input/event7: EV_KEY       KEY_UNKNOWN          UP                  
+[  504270.596965] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504274.726553] /dev/input/event7: EV_MSC       MSC_SCAN             000c005b            
+[  504274.726553] /dev/input/event7: EV_KEY       KEY_UNKNOWN          DOWN                
+[  504274.726553] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504274.882883] /dev/input/event7: EV_MSC       MSC_SCAN             000c005b            
+[  504274.882883] /dev/input/event7: EV_KEY       KEY_UNKNOWN          UP                  
+[  504274.882883] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504279.821620] /dev/input/event7: EV_MSC       MSC_SCAN             000c009c            
+[  504279.821620] /dev/input/event7: EV_KEY       KEY_CHANNELUP        DOWN                
+[  504279.821620] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504280.035309] /dev/input/event7: EV_MSC       MSC_SCAN             000c009c            
+[  504280.035309] /dev/input/event7: EV_KEY       KEY_CHANNELUP        UP                  
+[  504280.035309] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504284.062846] /dev/input/event7: EV_MSC       MSC_SCAN             000c009d            
+[  504284.062846] /dev/input/event7: EV_KEY       KEY_CHANNELDOWN      DOWN                
+[  504284.062846] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            
+[  504284.208986] /dev/input/event7: EV_MSC       MSC_SCAN             000c009d            
+[  504284.208986] /dev/input/event7: EV_KEY       KEY_CHANNELDOWN      UP                  
+[  504284.208986] /dev/input/event7: EV_SYN       SYN_REPORT           00000000            

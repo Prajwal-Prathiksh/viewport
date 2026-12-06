@@ -1,0 +1,25 @@
+{
+ "label": "Landscape masters",
+ "images": {
+  "hokusai-great-wave.avif": {
+   "title": "The Great Wave off Kanagawa — Hokusai",
+   "line": "Woodblock print, c. 1831"
+  },
+  "monet-haystacks-end-of-summer.avif": {
+   "title": "Haystacks, End of Summer — Monet",
+   "line": "Giverny hayricks in morning light, 1891"
+  },
+  "bierstadt-sierra-nevada.avif": {
+   "title": "Among the Sierra Nevada — Bierstadt",
+   "line": "Alpine lake and peaks at sunrise, 1868"
+  },
+  "friedrich-moonrise-sea.avif": {
+   "title": "Moonrise over the Sea — Friedrich",
+   "line": "Watchers on the shore, 1822"
+  },
+  "cole-voyage-old-age.avif": {
+   "title": "The Voyage of Life: Old Age",
+   "line": "Thomas Cole, 1842"
+  }
+ }
+}

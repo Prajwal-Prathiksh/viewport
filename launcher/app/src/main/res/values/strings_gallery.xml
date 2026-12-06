@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- gallery_mode (Viewport): the faint hint above the dock that Up opens the gallery. -->
+<resources>
+    <string name="gallery_hint" translatable="false">Gallery</string>
+    <!-- now_playing: the same hint while the Now playing card is showing, as Up then goes to the card first. -->
+    <string name="now_playing_hint" translatable="false">Now playing</string>
+    <!-- Inputs list: the TV's AirPlay receiver (a TV input on TCL / MediaTek sets). -->
+    <string name="input_airplay" translatable="false">AirPlay</string>
+    <string name="input_airplay_hint" translatable="false">From iPhone, iPad or Mac</string>
+    <!-- launcher_settings_dock: the dock's settings panel. -->
+    <string name="ls_appearance" translatable="false">Appearance</string>
+    <string name="ls_day" translatable="false">Day</string>
+    <string name="ls_night" translatable="false">Night</string>
+    <string name="ls_auto" translatable="false">Auto</string>
+    <string name="ls_night_from" translatable="false">Night from %1$s</string>
+    <string name="ls_day_from" translatable="false">Day from %1$s</string>
+    <string name="ls_clock" translatable="false">Clock</string>
+    <string name="ls_clock_24" translatable="false">24-hour</string>
+    <string name="ls_clock_12" translatable="false">12-hour</string>
+    <string name="ls_temperature" translatable="false">Temperature</string>
+    <string name="ls_celsius" translatable="false">°C</string>
+    <string name="ls_fahrenheit" translatable="false">°F</string>
+    <string name="ls_city" translatable="false">City</string>
+    <string name="ls_search_hint" translatable="false">Search a city</string>
+    <string name="ls_coords_hint" translatable="false">Latitude, longitude (51.477, -0.005)</string>
+    <string name="ls_preset" translatable="false">Preset</string>
+    <string name="ls_manual" translatable="false">Enter latitude and longitude</string>
+    <string name="ls_current" translatable="false">Current</string>
+    <string name="ls_no_match" translatable="false">No city found</string>
+    <string name="ls_bad_coords" translatable="false">Type two numbers, like 51.477, -0.005</string>
+</resources>

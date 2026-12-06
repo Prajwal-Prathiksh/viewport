@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  tvweather: no activity, no service, no receiver, no icon. One ContentProvider that the launcher (same signing key)
+  reads; a query fetches from api.open-meteo.com when the cached reading is old.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Only apps signed with this key (the launcher) may read the weather. -->
+    <permission
+        android:name="com.gathin.tvweather.permission.READ_WEATHER"
+        android:label="Read the weather reading"
+        android:protectionLevel="signature" />
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:label="TV weather"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="false"
+        tools:ignore="MissingApplicationIcon">
+
+        <provider
+            android:name=".WeatherProvider"
+            android:authorities="com.gathin.tvweather.provider"
+            android:exported="true"
+            android:readPermission="com.gathin.tvweather.permission.READ_WEATHER"
+            android:writePermission="com.gathin.tvweather.permission.READ_WEATHER" />
+    </application>
+</manifest>

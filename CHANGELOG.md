@@ -11,6 +11,8 @@ heading.
   the cover flies out of the card with a 3D turn, an equalizer mesh follows the song's bass, mids and treble and the
   TV's volume, and a glass seek bar seeks like a phone's. OK plays or pauses, Left and Right seek, Up and Down set
   the equalizer's sync delay, Channel Up and Down skip tracks; Back or Home flies the cover back into the card.
+- The Now playing scene's GL shaders live as `.vert`, `.frag` and `.glsl` files in the launcher's assets, and a new CI
+  job compiles them with glslangValidator when they, their loader or the renderer change.
 - Channel Up and Down skip to the next and previous track on Home and in the gallery while Spotify (or any media
   app) has a session open (`channel_keys_skip_tracks`, on in this TV's theme).
 - In the gallery, OK shows or hides the picture's caption instead of closing the gallery; hidden captions stay

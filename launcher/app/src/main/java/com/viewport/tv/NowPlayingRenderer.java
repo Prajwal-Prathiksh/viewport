@@ -24,7 +24,14 @@ import javax.microedition.khronos.opengles.GL10;
  * Runs on the GLSurfaceView's render thread; the setters are called from the main and visualizer threads.
  */
 final class NowPlayingRenderer implements GLSurfaceView.Renderer {
+    /** PTS and HIST also size the strings' vertex shader: Shaders inserts them as #defines (see onSurfaceCreated). */
     static final int BANDS = 64, HIST = 48, PTS = 192;
+    private final android.content.res.AssetManager assets;
+
+    /** The shaders are read from {@code assets/shaders/} whenever the GL surface is created. */
+    NowPlayingRenderer(android.content.res.AssetManager assets) {
+        this.assets = assets;
+    }
     static final float COVER_X = 150, COVER_Y = 150, COVER = 470, TEXT_X = COVER_X + COVER + 110, PROG_Y = 560, RIGHT = 1770;
 
     private final float[] target = new float[BANDS];
@@ -254,13 +261,14 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onSurfaceCreated(GL10 unused, EGLConfig config) {
-        bg = new Prog(QUAD_VS, BG_FS);
-        str = new Prog(STR_VS, STR_FS);
-        cover = new Prog(QUAD_VS, COVER_FS);
-        prog = new Prog(QUAD_VS, PROG_FS);
-        blit = new Prog(QUAD_VS, BLIT_FS);
-        glow = new Prog(QUAD_VS, GLOW_FS);
-        meter = new Prog(QUAD_VS, METER_FS);
+        String quad = shader("quad.vert");
+        bg = new Prog(quad, shader("backdrop.frag"));
+        str = new Prog(shader("strings.vert"), shader("strings.frag"));
+        cover = new Prog(quad, shader("cover.frag"));
+        prog = new Prog(quad, shader("progress.frag"));
+        blit = new Prog(quad, shader("blit.frag"));
+        glow = new Prog(quad, shader("glow.frag"));
+        meter = new Prog(quad, shader("meter.frag"));
         quadVbo = buffer(GLES30.GL_ARRAY_BUFFER, floats(new float[]{0, 0, 1, 0, 0, 1, 1, 1}), 4);
 
         // The strings: (point, line, side) for each vertex, two per point; indices make a quad per segment.
@@ -697,246 +705,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         return Color.HSVToColor(h);
     }
 
-    // ---- shaders ----
-
-    /** The pause grade, shared by every pass: saturation toward luma, then a dim. Linear, so premultiplied colour is fine. */
-    private static final String GRADE = "uniform float uSat, uDim;\n"
-            + "vec3 grade(vec3 c){ return mix(vec3(dot(c, vec3(.2126,.7152,.0722))), c, uSat)*uDim; }\n";
-
-    private static final String QUAD_VS = "#version 300 es\n"
-            + "layout(location=0) in vec2 aQ;\n"
-            + "uniform vec4 uRect;\n"
-            + "out vec2 vP;\n"
-            + "void main(){ vP = uRect.xy + aQ*uRect.zw; gl_Position = vec4(vP.x/960.0-1.0, 1.0-vP.y/540.0, 0.0, 1.0); }\n";
-
-    /** Ten rounded bars filling left to right with the level; unlit bars stay as faint glass. Premultiplied. */
-    private static final String METER_FS = "#version 300 es\n"
-            + "precision mediump float;\n"
-            + "in vec2 vP; out vec4 o; uniform float uLevel; uniform vec3 uC1, uC2; uniform highp vec4 uBox;\n"
-            + GRADE
-            + "void main(){\n"
-            + "  vec2 q = vP-uBox.xy; float slot = uBox.z/10.; float i = floor(q.x/slot); float fx = q.x - i*slot;\n"
-            + "  float bar = clamp(min(fx, slot-3.-fx)+.5,0.,1.);\n"
-            + "  float h = 6. + 14.*(i/9.);\n"
-            + "  float inY = clamp(min(q.y-(uBox.w-h), uBox.w-q.y)+.5,0.,1.);\n"
-            + "  float lit = clamp(uLevel*10.-i,0.,1.);\n"
-            + "  vec3 c = mix(uC2, uC1, i/9.);\n"
-            + "  float a = bar*inY*mix(.2,1.,lit);\n"
-            + "  o = vec4(grade(mix(vec3(1.),c,.12*lit))*a, a);\n"
-            + "}\n";
-
-    /** Copies the baked backdrop; the FBO's rows run bottom-up, hence the flip. */
-    private static final String BLIT_FS = "#version 300 es\n"
-            + "precision mediump float;\n"
-            + "in vec2 vP; out vec4 o; uniform sampler2D uTex;\n"
-            + "void main(){ o = texture(uTex, vec2(vP.x/1920., 1.-vP.y/1080.)); }\n";
-
-    /** The cover's halo: its blurred colours, solid in the middle and gone at the edge. Premultiplied. */
-    private static final String GLOW_FS = "#version 300 es\n"
-            + "precision mediump float;\n"
-            + "in vec2 vP; out vec4 o;\n"
-            + "uniform sampler2D uA, uB; uniform float uGMix, uGlowA; uniform highp vec3 uGlow;\n"
-            + GRADE
-            + "void main(){\n"
-            + "  vec2 r = (vP-uGlow.xy)/uGlow.z; float gd = length(r);\n"
-            + "  float m = gd<.45 ? mix(1.,.6,gd/.45) : mix(.6,0.,clamp((gd-.45)/.55,0.,1.));\n"
-            + "  vec2 uv = r*.5+.5;\n"
-            + "  float a = uGlowA*m;\n"
-            + "  o = vec4(grade(mix(texture(uA,uv).rgb, texture(uB,uv).rgb, uGMix))*a, a);\n"
-            + "}\n";
-
-    /** Backdrop (cover-cropped, zoomed 1.3x, slowly turned), the dark veil and the hue tint. */
-    private static final String BG_FS = "#version 300 es\n"
-            + "precision highp float;\n"
-            + "in vec2 vP; out vec4 o;\n"
-            + "uniform sampler2D uA, uB;\n"
-            + "uniform float uMix, uRotA, uRotB, uBack;\n"
-            + "uniform vec3 uC1;\n"
-            + "vec3 back(sampler2D t, float r){ vec2 q=(vP-vec2(960.,540.))/(1920.*1.3); float c=cos(r), s=sin(r);"
-            + "  q=mat2(c,s,-s,c)*q; return texture(t,q+.5).rgb; }\n"
-            + GRADE
-            + "float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }\n"
-            + "void main(){\n"
-            + "  vec3 col = mix(vec3(.008,.008,.024), mix(back(uA,uRotA), back(uB,uRotB), uMix), uBack);\n"
-            + "  float x = vP.x/1920.;\n"
-            + "  float sa = x<.5 ? mix(.85,.6,x*2.) : mix(.6,.72,(x-.5)*2.);\n"
-            + "  col = mix(col, vec3(.02,.016,.047), sa);\n"
-            + "  col = mix(col, uC1, .165*max(0., 1.-length(vP-vec2(420.,480.))/950.));\n"
-            // Dither: a stretched 48 px texture bands visibly in 8-bit; half a step of noise hides it.
-            + "  col = grade(col);\n"
-            + "  col += (hash(vP)-.5)/255.;\n"
-            + "  o = vec4(col,1.);\n"
-            + "}\n";
-
-    /**
-     * One vertex of the strings. Line i is the spectrum from i frames ago: older lines are narrower and higher (the
-     * sheet tilts away) and further round the carrier wave. The normal comes from the neighbouring points, so the
-     * quads follow the curve and the fragment shader can draw a soft line across them.
-     */
-    private static final String STR_VS = "#version 300 es\n"
-            + "layout(location=0) in vec3 aV;\n"
-            + "uniform highp sampler2D uHist;\n"
-            + "uniform int uHead;\n"
-            + "uniform float uNow;\n"
-            + "uniform vec3 uC1, uC2, uC3;\n"
-            + "uniform vec2 uOff;\n"
-            + "uniform vec4 uTint;\n"
-            + "uniform float uPause, uGlint, uRise;\n"
-            + "out vec4 vCol; out float vS; out float vCore; out float vGlint; out float vHalo;\n"
-            + "const float N = " + (PTS - 1) + ".0, H = " + (HIST - 1) + ".0;\n"
-            + "vec2 at(float x, int row, float d){\n"
-            + "  float f = x/N; float h = texelFetch(uHist, ivec2(int(x), row), 0).r;\n"
-            + "  float ps = 1.-.28*d;\n"
-            + "  float y = 900. - d*150. + h*175.*uRise*ps*sin(3.14159265*f)*sin(uNow*1.1+d*3.4+f*9.4);\n"
-            + "  return vec2(960.+(f*1920.-960.)*ps, y);\n"
-            + "}\n"
-            + "void main(){\n"
-            + "  float i = aV.y, d = i/H; int row = (uHead - int(i) + " + HIST + ") % " + HIST + ";\n"
-            + "  vec2 p = at(aV.x,row,d);\n"
-            + "  vec2 t = normalize(at(min(aV.x+1.,N),row,d) - at(max(aV.x-1.,0.),row,d));\n"
-            + "  float core = i<3. ? 1.1 : .7;\n"
-            // The quad is the core plus room for the halo; the fringe copies are thin colour edges with no halo, so
-            // their quads hug the line (wide fringe quads are the costliest pixels on the screen).
-            + "  bool fr = uTint.a >= 0.;\n"
-            + "  float hw = core + (fr ? 1.2 : 3.2);\n"
-            + "  p += vec2(-t.y,t.x)*aV.z*hw + uOff;\n"
-            + "  vS = aV.z*hw; vCore = core; vHalo = fr ? 0. : 1.;\n"
-            + "  float al = pow(1.-d,1.4)*.85+.06;\n"
-            + "  vec3 c = d<.35 ? mix(vec3(1.),uC3,d/.35) : mix(uC3, d<.7?uC1:uC2, (d-.35)/.65);\n"
-            + "  vCol = uTint.a<0. ? vec4(c, al) : vec4(uTint.rgb, al*uTint.a);\n"
-            // The glint leans with depth, so it reads as one band of light across a tilted sheet.
-            + "  float gx = (p.x-uGlint-d*260.)/190.;\n"
-            + "  vGlint = uPause*exp(-gx*gx)*(1.-.35*d)*2.4;\n"
-            + "  gl_Position = vec4(p.x/960.-1., 1.-p.y/540., 0., 1.);\n"
-            + "}\n";
-
-    /** An anti-aliased core plus a faint halo that falls off to the quad's edge; added, never blended. */
-    private static final String STR_FS = "#version 300 es\n"
-            + "precision mediump float;\n"
-            + "in vec4 vCol; in float vS; in float vCore; in float vGlint; in float vHalo; out vec4 o;\n"
-            + GRADE
-            + "void main(){ float dd = abs(vS);\n"
-            + "  float q = max(0., 1.-dd/(vCore+3.2));\n"
-            + "  float a = clamp(vCore+.6-dd,0.,1.) + .24*q*q*vHalo;\n"
-            + "  o = vec4((grade(vCol.rgb)+vec3(.9,.95,1.)*vGlint)*(vCol.a*a), 0.); }\n";
-
-    /** The cover in a rounded box, from its signed distance: soft shadow, picture, diagonal sheen, change sweep, rim. */
-    private static final String COVER_FS = "#version 300 es\n"
-            + "precision highp float;\n"
-            + "in vec2 vP; out vec4 o;\n"
-            + "uniform sampler2D uTex, uBackTex; uniform vec3 uBox;\n"
-            + "uniform float uAlpha, uSweep, uHas, uAngle, uRad, uShadow;\n"
-            + GRADE
-            + "float sdBox(vec2 p, float b, float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }\n"
-            + "void main(){\n"
-            + "  float h=uBox.z, s=2.*h, rad=uRad;\n"
-            + "  vec2 p=vP-uBox.xy;\n"
-            // The turn, undone per pixel: the point on the cover's plane that projects to this pixel, for a turn about
-            // the vertical axis seen from D away. depth > 1 is further away, and the edges are widened by it so the
-            // anti-aliasing stays one screen pixel wide.
-            + "  float ca=cos(uAngle), sa=sin(uAngle), D=4.*s;\n"
-            + "  float den=D*ca-p.x*sa;\n"
-            + "  if (abs(den)<1e-3) { o=vec4(0.); return; }\n"
-            + "  float lx=p.x*D/den, depth=(D+lx*sa)/D;\n"
-            + "  if (depth<=0.) { o=vec4(0.); return; }\n"
-            + "  p=vec2(lx, p.y*depth);\n"
-            + "  float aa=max(1., depth/max(abs(ca),.08));\n"
-            + "  vec2 q=p+h;\n"
-            + "  float sd=sdBox(p,h,rad);\n"
-            + "  float sh=.45*(1.-smoothstep(-20.,30.,sdBox(p-vec2(6.,24.),h,rad)))*uAlpha*uShadow*ca*ca;\n"
-            + "  vec4 col=vec4(0.,0.,0.,sh);\n"
-            + "  float inside=clamp(.5-sd/aa,0.,1.)*uAlpha;\n"
-            // The back face: the cover's own colours, blurred and mirrored, under a little glass light.
-            + "  if (ca<0.) {\n"
-            + "    vec3 c=grade(texture(uBackTex,clamp(vec2(1.-q.x/s,q.y/s),0.,1.)).rgb)*.8+.06;\n"
-            + "    c*=.6+.4*abs(ca);\n"
-            + "    col=col*(1.-inside)+vec4(c,1.)*inside;\n"
-            + "    float rb=clamp(1.75-abs(sd)/aa,0.,1.)*.35*uAlpha;\n"
-            + "    o=col*(1.-rb)+vec4(rb); return;\n"
-            + "  }\n"
-            + "  if (inside>0.) {\n"
-            + "    vec3 c = grade(uHas>.5 ? texture(uTex,clamp(q/s,0.,1.)).rgb : vec3(.13));\n"
-            // Turning, it catches the light: a gloss that peaks edge-on.
-            + "    c = mix(c, vec3(1.), .3*smoothstep(.35,1.,abs(sa))*(1.-q.x/s));\n"
-            + "    c *= .7+.3*abs(ca);\n"
-            + "    float g=(q.x+q.y)/(1.4*s);\n"
-            + "    c = mix(c, vec3(1.), g<.45 ? mix(.19,.04,g/.45) : mix(.04,0.,clamp((g-.45)/.55,0.,1.)));\n"
-            + "    if (uSweep>=0.) { float gs=(q.x-(-s+uSweep*3.*s)+q.y)/s;\n"
-            + "      if (gs>0. && gs<1.) c = mix(c, vec3(1.), (1.-abs(gs-.5)*2.)*.33*(1.-uSweep)); }\n"
-            + "    col = col*(1.-inside) + vec4(c,1.)*inside;\n"
-            + "  }\n"
-            + "  float gr=(q.x+q.y)/(2.*s);\n"
-            + "  float rim=clamp(1.75-abs(sd)/aa,0.,1.)*(gr<.5 ? mix(.7,.1,gr*2.) : mix(.1,.3,(gr-.5)*2.))*uAlpha;\n"
-            + "  o = col*(1.-rim) + vec4(rim);\n"
-            + "}\n";
-
-    /**
-     * The progress bar as liquid glass: a thin glass groove (the pills' recipe at a smaller scale) holding the played
-     * part in the album's colours, and the head as a glass bead that magnifies what is under it like a lens, with a lit
-     * upper edge, a specular spot and a soft shadow. The groove is drawn as a function, so the bead can look through
-     * it at any point; only the glass reads the backdrop, so strings beside the bar show through. Premultiplied.
-     */
-    private static final String PROG_FS = "#version 300 es\n"
-            + "precision highp float;\n"
-            + "in vec2 vP; out vec4 o;\n"
-            + "uniform sampler2D uBg; uniform vec4 uLine; uniform float uNow, uPause; uniform vec3 uC1, uC2, uC3;\n"
-            + GRADE
-            + "const float GH=7., BR=15., HR=BR+24.;\n"
-            + "float sdR(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }\n"
-            + "vec3 back(vec2 p){ vec2 uv=p/vec2(1920.,1080.); uv.y=1.-uv.y; return texture(uBg,uv).rgb; }\n"
-            + "float lit(vec2 t, float bottom, float ends){\n"
-            + "  float v = t.y<.38 ? mix(1.,0.,t.y/.38) : (t.y<.66 ? 0. : mix(0.,bottom,(t.y-.66)/.34));\n"
-            + "  float h = t.x<.3 ? mix(ends,1.,t.x/.3) : (t.x>.7 ? mix(1.,ends,(t.x-.7)/.3) : 1.);\n"
-            + "  return v*h; }\n"
-            + "vec3 fillCol(float x){ float g=x/1920.; return g<.5 ? mix(uC2,uC1,g*2.) : mix(uC1,uC3,(g-.5)*2.); }\n"
-            // The groove and its fill at p, premultiplied over nothing: shadow outside, glass inside.
-            + "vec4 groove(vec2 p){\n"
-            + "  float L=uLine.x, Y=uLine.y, R=uLine.z, hx=uLine.w;\n"
-            + "  vec2 gc=vec2((L+R)*.5,Y), gb=vec2((R-L)*.5+GH,GH);\n"
-            + "  float sd=sdR(p-gc,gb,GH);\n"
-            + "  float sl=sdR(p-gc-vec2(0.,1.5),gb,GH);\n"
-            + "  float sh=max(.10*max(0.,1.-max(sl,0.)/6.), .16*clamp(1.-abs(sd-.5)/.8,0.,1.))*step(0.,sd);\n"
-            + "  float cov=clamp(.5-sd,0.,1.);\n"
-            + "  if (cov<=0.) return vec4(0.,0.,0.,sh);\n"
-            + "  float d=-sd;\n"
-            + "  vec2 t=clamp(vec2((p.x-L+GH)/(R-L+2.*GH),(p.y-Y+GH)/(2.*GH)),0.,1.);\n"
-            + "  vec3 g=mix(back(p)*.8, vec3(1.), mix(.10,.04,t.y));\n"
-            + "  float fsd=sdR(p-vec2((L+hx)*.5,Y), vec2(max((hx-L)*.5,0.)+4.,4.), 4.);\n"
-            + "  g=mix(g, fillCol(p.x), clamp(.5-fsd,0.,1.)*.95);\n"
-            + "  g=mix(g, vec3(1.), .22*max(0.,1.-d/4.)*lit(t,.5,.6));\n"
-            + "  float e=clamp(1.-abs(d-.8)/.9,0.,1.);\n"
-            + "  g=mix(g, vec3(1.), e*(.08+.8*lit(t,.4,.5)));\n"
-            + "  return vec4(g*cov,cov)+vec4(0.,0.,0.,sh)*(1.-cov);\n"
-            + "}\n"
-            + "void main(){\n"
-            + "  vec2 hc=vec2(uLine.w,uLine.y), v=vP-hc; float dist=length(v);\n"
-            // Most of the strip is empty: away from the groove's band and the bead, stop before any glass maths.
-            + "  if (abs(v.y)>GH+9. && dist>HR) { o=vec4(0.); return; }\n"
-            + "  vec4 col=groove(vP);\n"
-            // Under the bead's edge: its soft shadow, a faint halo in the album's colour, and a dark hairline.
-            + "  if (dist>BR) {\n"
-            + "    float sb=length(v-vec2(0.,3.))-BR;\n"
-            + "    float a=.3*clamp(1.-max(sb,0.)/9.,0.,1.) + .18*clamp(1.-abs(dist-BR-.5)/.8,0.,1.);\n"
-            + "    col=vec4(0.,0.,0.,a)+col*(1.-a);\n"
-            // The halo reaches exactly zero at HR, inside the quad and the early-out, so neither leaves an edge.
-            + "    float halo=.22*exp(-(dist-BR)/7.)*smoothstep(HR,BR,dist)*(1.-.6*uPause);\n"
-            + "    col+=vec4(uC1*halo,halo);\n"
-            + "  }\n"
-            + "  if (dist<BR+.5) {\n"
-            + "    float cov=clamp(BR+.5-dist,0.,1.), rr=dist/BR;\n"
-            // The lens: the middle looks at a point 0.55x as far out (magnified), easing to 1x at the rim.
-            + "    vec2 q=hc+v*mix(.55,1.,rr*rr);\n"
-            + "    vec4 s=groove(q);\n"
-            + "    vec3 b=back(q)*(1.-s.a)+s.rgb;\n"
-            + "    b=mix(b, vec3(1.), .12);\n"
-            + "    vec2 tt=.5+v/(2.*BR); float d=BR-dist;\n"
-            + "    b=mix(b, vec3(1.), .3*max(0.,1.-d/5.)*lit(tt,.5,.5));\n"
-            + "    b=mix(b, vec3(1.), clamp(1.-abs(d-1.)/1.1,0.,1.)*(.1+.85*lit(tt,.45,.5)));\n"
-            + "    vec2 w=v-vec2(-5.,-6.);\n"
-            + "    b+=.45*exp(-dot(w,w)/9.)*(1.-uPause*(.3+.3*sin(uNow*2.6)));\n"
-            + "    col=vec4(b*cov,cov)+col*(1.-cov);\n"
-            + "  }\n"
-            + "  o=vec4(grade(col.rgb),col.a);\n"
-            + "}\n";
-
+    private String shader(String name) {
+        return Shaders.load(assets, name, "#define PTS " + PTS + "\n#define HIST " + HIST + "\n");
+    }
 }

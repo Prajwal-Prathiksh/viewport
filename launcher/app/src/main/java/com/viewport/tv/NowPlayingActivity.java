@@ -77,7 +77,7 @@ public class NowPlayingActivity extends Activity {
         if (resumed != null) resumed.close();
     }
 
-    private final NowPlayingRenderer gl = new NowPlayingRenderer();
+    private NowPlayingRenderer gl;
     private final Handler main = new Handler(Looper.getMainLooper());
     private GLSurfaceView surface;
     private NowPlayingText words;
@@ -118,6 +118,7 @@ public class NowPlayingActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        gl = new NowPlayingRenderer(getAssets());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         audio = getSystemService(AudioManager.class);
         gl.delayMs = prefs().getInt(SYNC_MS, 60);

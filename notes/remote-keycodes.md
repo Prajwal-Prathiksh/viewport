@@ -1,5 +1,5 @@
 # TCL RC923A (BT_RC923A_B1, Vendor_0417_Product_0304) key codes on the 55QM6K
-TCL maps HID usages to its own keycodes via shortcutket.tkl (TclKeyLayoutMap); all reach com.gathin.tvhome.
+TCL maps HID usages to its own keycodes via shortcutket.tkl (TclKeyLayoutMap); all reach com.viewport.tv.
 
 | Button | HID usage | Android keycode |
 |---|---|---|

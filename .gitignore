@@ -4,7 +4,9 @@ scratch/
 # Screenshots are never tracked, wherever they land; the README's own pictures are JPEGs in docs/screenshots/
 *.png
 !launcher/app/src/main/res/**/*.png
-!apps/tvweather/app/src/main/res/**/*.png
+!apps/weather/app/src/main/res/**/*.png
+!launcher/art/viewport-icon.png
+!docs/banner.png
 
 # Python
 tools/venv/

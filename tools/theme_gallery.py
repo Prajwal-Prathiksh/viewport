@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PKG = "com.gathin.tvhome"
+PKG = "com.viewport.tv"
 DIR = f"/sdcard/Android/data/{PKG}/files/gallery"
 URI = f"content://{PKG}.theme/gallery"
 TMP = "/data/local/tmp/cyt-gallery-"

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Cupola icon, cut from launcher/art/viewport-icon.png at 84% of the 108dp layer: the frame then sits inside
+     the circular mask (radius 33% of the layer) with a margin, so every launcher shape shows all of it. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

@@ -22,8 +22,8 @@ fi
 scripts/sync_dir.sh "$THEME/gallery" gallery
 scripts/sync_dir.sh "$THEME/wallpapers" wallpapers
 
-URI=content://com.gathin.tvhome.theme
-DIR=/sdcard/Android/data/com.gathin.tvhome/files
+URI=content://com.viewport.tv.theme
+DIR=/sdcard/Android/data/com.viewport.tv/files
 TMP=/data/local/tmp/viewport-theme
 REV="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 mkdir -p build

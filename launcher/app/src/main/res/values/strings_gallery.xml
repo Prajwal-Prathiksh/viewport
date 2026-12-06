@@ -9,6 +9,8 @@
     <string name="input_airplay_hint" translatable="false">From iPhone, iPad or Mac</string>
     <!-- launcher_settings_dock: the dock's settings panel. -->
     <string name="ls_appearance" translatable="false">Appearance</string>
+    <!-- The panel's footer: the installed versionName, so each release can be told apart on the TV. -->
+    <string name="ls_version" translatable="false">v%1$s</string>
     <string name="ls_day" translatable="false">Day</string>
     <string name="ls_night" translatable="false">Night</string>
     <string name="ls_auto" translatable="false">Auto</string>

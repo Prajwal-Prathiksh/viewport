@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The navy at the icon artwork's edge, so the mask's corners match it. -->
+    <color name="ic_launcher_background">#020148</color>
+</resources>

@@ -14,7 +14,7 @@ ADB="${ADB:-$HOME/Android/Sdk/platform-tools/adb}"
 SRC="$(cd "${1:?local dir}" && pwd)"
 NAME="${2:?remote folder name}"
 case "$NAME" in gallery|wallpapers) ;; *) echo "remote folder must be gallery or wallpapers" >&2; exit 2 ;; esac
-DST="/sdcard/Android/data/com.gathin.tvhome/files/$NAME"
+DST="/sdcard/Android/data/com.viewport.tv/files/$NAME"
 
 "$ADB" connect "$HOST" >/dev/null
 "$ADB" -s "$HOST" shell "mkdir -p $DST"

@@ -1,0 +1,104 @@
+package com.viewport.tv;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+
+import java.io.File;
+
+/**
+ * liquid_glass_adaptive: a 32x18 thumbnail of Home's picture, made once per picture on the wallpaper's decoder thread,
+ * and the average colour of any part of it. The glass reads what is behind it from here, never from the screen.
+ */
+final class GlassBackdrop {
+    static final int W = 32, H = 18;
+    private final int[] pixels;
+
+    private GlassBackdrop(int[] pixels) {
+        this.pixels = pixels;
+    }
+
+    /** Thumbnails already made, by path: about 2 KB each, so a picture is decoded for the glass once, not per showing. */
+    private static final java.util.LinkedHashMap<String, GlassBackdrop> CACHE =
+            new java.util.LinkedHashMap<String, GlassBackdrop>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, GlassBackdrop> eldest) {
+                    return size() > 64;
+                }
+            };
+
+    /** The cached thumbnail of {@code file}, or null when it has not been made yet. */
+    static GlassBackdrop cached(File file) {
+        synchronized (CACHE) {
+            return CACHE.get(file.getPath());
+        }
+    }
+
+    /** The thumbnail of {@code file}, from the cache or decoded small (a large sample size), or null. Off the main thread. */
+    static GlassBackdrop of(File file) {
+        GlassBackdrop c = cached(file);
+        if (c != null) return c;
+        GlassBackdrop b = decode(file);
+        if (b != null) {
+            synchronized (CACHE) {
+                CACHE.put(file.getPath(), b);
+            }
+        }
+        return b;
+    }
+
+    private static GlassBackdrop decode(File file) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(file.getPath(), o);
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+            int sample = 1;
+            while (o.outWidth / (sample * 2) >= W * 2 && o.outHeight / (sample * 2) >= H * 2) sample *= 2;
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = sample;
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            Bitmap small = BitmapFactory.decodeFile(file.getPath(), o);
+            if (small == null) return null;
+            Bitmap thumb = Bitmap.createScaledBitmap(small, W, H, true);
+            if (thumb != small) small.recycle();
+            int[] px = new int[W * H];
+            thumb.getPixels(px, 0, W, 0, 0, W, H);
+            thumb.recycle();
+            return new GlassBackdrop(px);
+        } catch (Exception | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    /** The average colour (opaque RGB) over the fractions l..r, t..b of the picture (0..1 each), or -1 when empty. */
+    int average(float l, float t, float r, float b) {
+        int x0 = clamp((int) Math.floor(l * W)), x1 = clamp((int) Math.ceil(r * W) - 1);
+        int y0 = clampY((int) Math.floor(t * H)), y1 = clampY((int) Math.ceil(b * H) - 1);
+        if (x1 < x0 || y1 < y0) return -1;
+        long sr = 0, sg = 0, sb = 0;
+        int n = 0;
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                int c = pixels[y * W + x];
+                sr += (c >> 16) & 255;
+                sg += (c >> 8) & 255;
+                sb += c & 255;
+                n++;
+            }
+        }
+        return 0xFF000000 | (int) (sr / n) << 16 | (int) (sg / n) << 8 | (int) (sb / n);
+    }
+
+    /** Relative brightness of an sRGB colour, 0..1 (Rec. 709 weights on the stored values: good enough to judge glass). */
+    static float luminance(int c) {
+        return (0.2126f * ((c >> 16) & 255) + 0.7152f * ((c >> 8) & 255) + 0.0722f * (c & 255)) / 255f;
+    }
+
+    private static int clamp(int x) {
+        return Math.max(0, Math.min(W - 1, x));
+    }
+
+    private static int clampY(int y) {
+        return Math.max(0, Math.min(H - 1, y));
+    }
+}

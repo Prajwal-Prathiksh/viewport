@@ -621,7 +621,7 @@
     <!-- A frosted-glass "Now playing" card in Home's top-right corner while music plays (album art, title, artist,
          progress); Up from the dock's round buttons focuses it: OK play/pause, Left/Right skip, hold OK or Menu opens
          the app. Reads media sessions through MediaListenerService, which needs, once over ADB:
-         cmd notification allow_listener com.gathin.tvhome/com.gathin.tvhome.MediaListenerService
+         cmd notification allow_listener com.viewport.tv/com.viewport.tv.MediaListenerService
          Without it nothing shows. A theme: "now_playing": true. -->
     <bool name="now_playing">false</bool>
     <!-- The same, as a small card in the gallery's lower right. A theme: "now_playing_gallery". -->
@@ -640,7 +640,7 @@
          two lines, so opening the gallery only moves and scales it. A theme: "now_playing_rule_top": true. -->
     <bool name="now_playing_rule_top">false</bool>
     <!-- A weather line under the date, on the clock's baseline: a glass condition icon, temperature, condition, high
-         and low. The launcher has no network: readings come from the com.gathin.tvweather.provider ContentProvider of
+         and low. The launcher has no network: readings come from the com.viewport.weather.provider ContentProvider of
          a separate weather app (columns temp_c, code (WMO), high_c, low_c, is_day, updated_at); none, or older than
          three hours, hides the line. A theme: "weather": true. -->
     <bool name="weather">false</bool>

@@ -11,7 +11,7 @@ repository is checked out.
 
 - **The launcher has no internet access, and never will.** No `INTERNET` permission, no network library, no
   analytics, no telemetry. The screensaver and gallery live inside the launcher and follow the same rule.
-- **A feature that needs data from the internet gets its own hidden helper app**, like `apps/tvweather`:
+- **A feature that needs data from the internet gets its own hidden helper app**, like `apps/weather`:
   - it has only the `INTERNET` permission;
   - it talks to one named HTTPS host;
   - it sends nothing that identifies the TV, the owner or the network;
@@ -41,7 +41,7 @@ repository is checked out.
     tv+ → Spotify, TV → Inputs, Netflix, Prime Video, Apple TV.
   - After each install, re-grant the notification listener (see README) and confirm:
     - Home is the launcher: `dumpsys activity activities | grep mFocusedApp`;
-    - `settings get secure enabled_accessibility_services` lists `com.gathin.tvhome/.HomeKeyService`.
+    - `settings get secure enabled_accessibility_services` lists `com.viewport.tv/.HomeKeyService`.
 - **One thing at a time on the TV.** Never install the launcher while a theme or gallery push is running, and
   never run two pushes at once.
 - **Leave alone what the owner has decided:**
@@ -90,8 +90,8 @@ and the owner can review everything in one place. This covers:
 
 | Path | What it is |
 |---|---|
-| `launcher/` | The launcher, `com.gathin.tvhome`: plain Java, AndroidX RecyclerView and DynamicAnimation, `minSdk` 26. Defaults live in `app/src/main/res/values/config.xml`; `theme/config.json` overlays them on this TV. |
-| `apps/tvweather/` | The weather helper (Open-Meteo only). Its README documents the provider contract. |
+| `launcher/` | The launcher, `com.viewport.tv`: plain Java, AndroidX RecyclerView and DynamicAnimation, `minSdk` 26. Defaults live in `app/src/main/res/values/config.xml`; `theme/config.json` overlays them on this TV. |
+| `apps/weather/` | The weather helper (Open-Meteo only). Its README documents the provider contract. |
 | `theme/` | `config.json`; `gallery/<collection>/`, one folder per collection with an optional `captions.json`; `wallpapers/`; `CREDITS.md`. |
 | `private/theme/` | The owner's overrides and extra collections, merged in by `scripts/build_theme.py`. |
 | `build/theme/` | The merged, flattened theme the TV gets: `gallery/<collection>--<name>.avif` and one `gallery.json`. Never edit it by hand. |
@@ -108,7 +108,7 @@ and the owner can review everything in one place. This covers:
 - **The AVIF decoder rejects images with an odd width or height.** Gallery pictures are 1920×1080 cover crops
   with even sides, and take about 250–320 ms to decode.
 - **TCL's TclAppBoot blocks providers of apps it hasn't allowed to start.** The weather helper needs
-  `appops set com.gathin.tvweather AUTO_START allow`.
+  `appops set com.viewport.weather AUTO_START allow`.
 - **Volume keys never reach an accessibility service**: the firmware handles them first. A held volume key
   doesn't repeat while the key helper filters keys.
 
@@ -116,10 +116,10 @@ and the owner can review everything in one place. This covers:
 
 - **Launcher:** `./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease` in `launcher/`. Lint
   stays at zero errors.
-- **Weather helper:** `./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug` in `apps/tvweather/`.
+- **Weather helper:** `./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug` in `apps/weather/`.
 - **On the TV,** after every install: Home is focused, the helper is bound, the listener is granted. A visual
   change gets a screenshot in `scratch/` that you look at, zoomed in where the change is, before saying it works.
-- **Smoothness:** `adb shell dumpsys gfxinfo com.gathin.tvhome` (reset it first) for janky frames, or
+- **Smoothness:** `adb shell dumpsys gfxinfo com.viewport.tv` (reset it first) for janky frames, or
   `tools/bench.py` for a before/after. A claim of "faster" needs numbers.
 - **The real remote:** a button handled by the accessibility helper needs the owner to press the real button,
   because an injected key goes around the helper. Ask, and say what to look for.

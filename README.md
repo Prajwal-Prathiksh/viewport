@@ -1,4 +1,21 @@
-# Viewport
+<p align="center">
+  <img src="docs/banner.png" alt="Viewport: a calm, private Home for Google TV" width="100%">
+</p>
+
+<p align="center">
+  <img alt="Google TV 14" src="https://img.shields.io/badge/Google%20TV-14-1E1A6E?style=flat-square">
+  <img alt="minSdk 26" src="https://img.shields.io/badge/minSdk-26-1E1A6E?style=flat-square">
+  <img alt="Launcher: no internet permission" src="https://img.shields.io/badge/launcher-no%20INTERNET-FFD9A8?style=flat-square&labelColor=1E1A6E">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-1E1A6E?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#what-is-on-the-tv">What is on the TV</a> ·
+  <a href="#setup">Setup</a> ·
+  <a href="#everyday-commands">Commands</a> ·
+  <a href="#undo">Undo</a>
+</p>
 
 A calm, private Home screen for one TV: a TCL 55QM6K (G08) on Google TV 14. It has a frosted liquid-glass dock,
 a moving art gallery for a screensaver, a Spotify now-playing card, live weather, and Day, Night and Auto looks.
@@ -16,14 +33,14 @@ debloat method and the tools that drive the TV over ADB. This repository keeps o
 | ![Gallery, Day](docs/screenshots/gallery-day.jpg) | ![Gallery, Night](docs/screenshots/gallery-night.jpg) |
 | **Gallery and screensaver:** Up from the dock, or after 5 minutes idle | **Gallery at night:** the warm palette; the night filter prefers dark pictures |
 | ![Settings panel](docs/screenshots/settings-panel.jpg) | ![Inputs](docs/screenshots/inputs.jpg) |
-| **Settings panel:** Appearance (Auto, Day or Night), clock, units, city | **Inputs:** connected HDMI ports, AirPlay, more inputs |
+| **Settings panel:** Appearance (Auto, Day or Night), clock, units, city, and the version under a breathing Leo | **Inputs:** connected HDMI ports with their devices, AirPlay, more inputs |
 
 ## What is on the TV
 
 | Part | What it is | Network |
 |---|---|---|
-| Launcher (`launcher/`, package `com.gathin.tvhome`) | Home, the dock, the gallery and screensaver, the Inputs list, the settings panel, the remote's button remaps (through its accessibility helper) | none: no `INTERNET` permission |
-| Weather helper (`apps/tvweather/`, `com.gathin.tvweather`) | A hidden app with no icon that fetches the weather for the chosen city and hands it to the launcher through a signature-protected provider | `api.open-meteo.com` only |
+| Launcher (`launcher/`, package `com.viewport.tv`) | Home, the dock, the gallery and screensaver, the Inputs list, the settings panel, the remote's button remaps (through its accessibility helper) | none: no `INTERNET` permission |
+| Weather helper (`apps/weather/`, `com.viewport.weather`) | A hidden app (no launcher entry) that fetches the weather for the chosen city and hands it to the launcher through a signature-protected provider | `api.open-meteo.com` only |
 | Theme (`theme/`) | `config.json` (every launcher setting for this TV), the gallery in collection folders, and Home's wallpapers. The default is five public-domain paintings | n/a |
 | Debloat list (`debloat.txt`) | The 25 packages disabled on this TV (disabled, never uninstalled) | n/a |
 
@@ -46,15 +63,15 @@ export PATH=$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH
 # Launcher: check, build and install. HOME_KEY_SERVICE=1 keeps the remote's button helper on.
 (cd launcher && ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease)
 (cd launcher && HOME_KEY_SERVICE=1 ./build-and-install.sh)
-adb -s $TV_HOST:5555 shell cmd notification allow_listener com.gathin.tvhome/com.gathin.tvhome.MediaListenerService
+adb -s $TV_HOST:5555 shell cmd notification allow_listener com.viewport.tv/com.viewport.tv.MediaListenerService
 
 # Theme: build theme/ (plus private/theme/ when present) into build/theme/, sync what changed by adb, restart Home
 scripts/push_theme.sh
 # Back up the TV's state into private/backup/, commit it there, and push the private repo
 scripts/backup.sh
 
-# Weather helper (install it before the launcher; see apps/tvweather/README.md)
-(cd apps/tvweather && ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug)
+# Weather helper (install it before the launcher; see apps/weather/README.md)
+(cd apps/weather && ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug)
 ```
 
 ## Undo
@@ -75,7 +92,7 @@ scripts/backup.sh
 | Path | Contents |
 |---|---|
 | `launcher/` | The launcher (plain Java, `minSdk` 26) and `build-and-install.sh` |
-| `apps/tvweather/` | The weather helper |
+| `apps/weather/` | The weather helper |
 | `theme/` | `config.json`, `gallery/` (AVIF and `gallery.json`), `wallpapers/`, and `CREDITS.md` |
 | `tools/` | cleanyourtv's ADB client and scripts: install, theme push, disable and restore, bench and trace |
 | `scripts/` | Viewport's own scripts |
@@ -83,7 +100,7 @@ scripts/backup.sh
 | `debloat.txt` | The list of packages disabled on this TV |
 | `private/` | Git-ignored: the owner's own repository (backups, personal theme, full gallery). See below |
 | `build/` | Git-ignored: build output, including `build/theme/`, the merged theme sent to the TV |
-| `docs/screenshots/` | The pictures in this README |
+| `docs/banner.png`, `docs/screenshots/` | The banner and the pictures in this README |
 | `scratch/` | Git-ignored working files: screenshots, logs, one-off scripts |
 
 ## Your own pictures

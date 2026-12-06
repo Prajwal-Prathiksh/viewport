@@ -4,10 +4,10 @@ The launcher reads media sessions through its notification listener `MediaListen
 notification). Grant once after a fresh install, over ADB:
 
     TV_HOST=<tv ip> tools/venv/bin/python tools/tv.py \
-      'cmd notification allow_listener com.gathin.tvhome/com.gathin.tvhome.MediaListenerService'
+      'cmd notification allow_listener com.viewport.tv/com.viewport.tv.MediaListenerService'
 
 Check: `settings get secure enabled_notification_listeners` lists it. A reinstall over the old APK keeps the grant.
-Without it the card never shows (logcat tag `TvHome.NowPlaying` says so once).
+Without it the card never shows (logcat tag `Viewport.NowPlaying` says so once).
 
 Theme keys (theme/config.json): `now_playing`, `now_playing_gallery`, `now_playing_linger_seconds` (10),
 `now_playing_recent_minutes` (10), `gallery_idle_minutes_playing` (2).

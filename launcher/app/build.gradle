@@ -17,14 +17,29 @@ android {
         versionName '1.0'
     }
 
+    // The Viewport release key, from Gradle properties outside the repo (~/.gradle/gradle.properties on the laptop,
+    // ORG_GRADLE_PROJECT_* secrets in the release workflow). Without them, as in pull-request CI, release builds
+    // fall back to the debug key: they still build, but won't install over the TV's apps. The launcher and the weather
+    // helper must share this key, because READ_WEATHER is a signature permission.
+    def releaseKeystore = providers.gradleProperty('viewportKeystore').getOrNull()
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword providers.gradleProperty('viewportKeystorePassword').get()
+                keyAlias providers.gradleProperty('viewportKeyAlias').getOrElse('viewport')
+                keyPassword providers.gradleProperty('viewportKeystorePassword').get()   // PKCS12: one password
+            }
+        }
+    }
+
     buildTypes {
         release {
             // R8 strips and optimises the code (AndroidX included): smaller APK, faster start on a slow TV CPU.
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
-            signingConfig signingConfigs.debug
+            signingConfig releaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 

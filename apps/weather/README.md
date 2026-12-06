@@ -46,14 +46,15 @@ reading is cached, in the app's own SharedPreferences, and it is never backed up
 
 ```sh
 export JAVA_HOME=$(mise where java@temurin-17) ANDROID_HOME=$HOME/Android/Sdk PATH=$(mise where java@temurin-17)/bin:$PATH
-./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
-adb -s <tv ip>:5555 install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
+adb -s <tv ip>:5555 install -r app/build/outputs/apk/release/app-release.apk
 # TCL: TclAppBoot refuses to start the provider for another app without its auto-start app-op.
 adb -s <tv ip>:5555 shell 'appops set com.viewport.weather AUTO_START allow; appops write-settings'
 ```
 
-It is signed with the debug keystore (`~/.android/debug.keystore`), like the launcher: the signature permission
-only works when both are signed with the same key. Install this app **before** the launcher build that requests
+The release build is signed with the Viewport release key, like the launcher (see the main README, The signing
+key): the signature permission only works when both are signed with the same key, so a debug build of either app
+breaks the weather line. Install this app **before** the launcher build that requests
 `READ_WEATHER` (or reinstall the launcher afterwards): Android grants a permission only if it is defined when the
 requesting app is installed.
 

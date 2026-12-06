@@ -8,8 +8,10 @@ heading.
 
 ### Added
 - CI on every pull request and push to `main`: the launcher's and the weather helper's unit tests, lint and builds,
-  ruff for the Python tools, shellcheck for the shell scripts.
+  ruff for the Python tools, shellcheck for the shell scripts. Each check runs only when its own files change.
 - `CHANGELOG.md`, and the branch, pull request and release workflow in `AGENTS.md`.
+- Release builds are signed with a dedicated Viewport release key, and a `v<version>` tag publishes a GitHub
+  release with both signed APKs and notes from the merged pull requests.
 
 ## 1.0 (2026-12-06)
 

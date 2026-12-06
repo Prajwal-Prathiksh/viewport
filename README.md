@@ -57,6 +57,35 @@ export JAVA_HOME=$(mise where java@temurin-17) ANDROID_HOME=$HOME/Android/Sdk
 export PATH=$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH
 ```
 
+### The signing key
+
+Android installs an update only over an app signed with the same key, and the weather helper serves only apps
+signed like itself (`READ_WEATHER` is a signature permission), so both apps on a TV must always be signed with one
+key. This repository's own TV and its GitHub releases use the Viewport release key, kept outside the repository:
+
+- the keystore at `~/.config/viewport/viewport-release.jks`;
+- its settings in `~/.gradle/gradle.properties`:
+  ```properties
+  viewportKeystore=/home/<you>/.config/viewport/viewport-release.jks
+  viewportKeystorePassword=<password>
+  viewportKeyAlias=viewport
+  ```
+- the same keystore and password as the repository secrets `VIEWPORT_KEYSTORE_BASE64` and
+  `VIEWPORT_KEYSTORE_PASSWORD`, for the release workflow.
+
+**Building on your own laptop:** you don't need this key. Without these properties both release builds are signed
+with your laptop's debug key (`~/.android/debug.keystore`), which works the same way as long as both apps on your
+TV come from the same laptop. A build signed with a different key than the installed apps is refused as an update;
+then uninstall both apps once and install them again (their settings reset; `scripts/push_theme.sh` restores the
+theme). That is also what losing the release key costs.
+
+### Releases
+
+Pushing a tag `v<versionName>` (e.g. `v1.1`) runs `.github/workflows/release.yml`. It checks that the tag
+matches `versionName` in both apps, builds and signs both release APKs, and publishes a GitHub release with them,
+their SHA-256 sums, and notes written from the pull requests merged since the previous tag. `CHANGELOG.md` keeps the
+same history in the repository.
+
 ## Everyday commands
 
 ```sh
@@ -70,8 +99,9 @@ scripts/push_theme.sh
 # Back up the TV's state into private/backup/, commit it there, and push the private repo
 scripts/backup.sh
 
-# Weather helper (install it before the launcher; see apps/weather/README.md)
-(cd apps/weather && ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug)
+# Weather helper: check, build and install (before the launcher; see apps/weather/README.md)
+(cd apps/weather && ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease)
+adb -s $TV_HOST:5555 install -r apps/weather/app/build/outputs/apk/release/app-release.apk
 ```
 
 ## Undo

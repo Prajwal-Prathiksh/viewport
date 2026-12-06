@@ -36,6 +36,9 @@ repository is checked out.
   Every change must be undone by `tools/restore.sh debloat.txt com.google.android.apps.tv.launcherx`.
 - **Never disable Android's core packages:** SystemUI, the shell, settings, providers, the permission controller.
   Never start a factory or test package, not even to look. `tools/disable.sh` enforces both.
+- **Everything installed on this TV is a release build signed with the Viewport release key** (README, The signing
+  key). A debug-signed APK is refused as an update, and the weather helper won't serve a launcher signed
+  differently. Never put the keystore or its password in either repository, in `scratch/`, or in a log.
 - **Every launcher install uses `HOME_KEY_SERVICE=1 launcher/build-and-install.sh`.**
   - Without it, the remote's accessibility helper is switched off, and the remapped buttons stop working:
     tv+ → Spotify, TV → Inputs, Netflix, Prime Video, Apple TV.
@@ -116,7 +119,8 @@ and the owner can review everything in one place. This covers:
 
 - **Launcher:** `./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease` in `launcher/`. Lint
   stays at zero errors.
-- **Weather helper:** `./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug` in `apps/weather/`.
+- **Weather helper:** `./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease` in `apps/weather/`; install
+  `app/build/outputs/apk/release/app-release.apk`.
 - **On the TV,** after every install: Home is focused, the helper is bound, the listener is granted. A visual
   change gets a screenshot in `scratch/` that you look at, zoomed in where the change is, before saying it works.
 - **Smoothness:** `adb shell dumpsys gfxinfo com.viewport.tv` (reset it first) for janky frames, or

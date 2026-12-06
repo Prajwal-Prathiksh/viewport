@@ -37,8 +37,9 @@ import java.util.concurrent.Executors;
  * motion spec in REQUIREMENTS.md describes. The Home wallpaper sharpens (its blur and dim animate away
  * and it settles from 1.04 to 1.00) while the dock and clock glide down and fade; a caption follows. Then the gallery
  * pictures cross-fade at random with a slow Ken Burns drift; Left/Right step back through the ones shown and on to new
- * ones. OK toggles the captions (see {@link #toggleCaption()}). Any other key (Back, Down...) reverses it and Home is as
- * it was, focus included (focus never leaves the tile). Volume keys pass through.
+ * ones. A short OK toggles the captions ({@link #toggleCaption()}); holding OK toggles art only, the clock and the
+ * Now playing card away ({@link #toggleArtOnly()}). Any other key (Back, Down...) reverses it and Home is as it was,
+ * focus included (focus never leaves the tile). Volume keys pass through.
  *
  * The layer sits over Home; once it covers the screen, Home's own views are made invisible so they cost nothing.
  */
@@ -78,10 +79,22 @@ final class GalleryMode {
     /** The key whose ACTION_UP still has to be swallowed (the one that entered or left the gallery). */
     private int swallowUp = -1;
     /**
-     * OK switched the captions off: pictures arrive without one until OK brings them back. Kept for as long as Home's
-     * activity lives, across gallery visits; a new activity starts with captions on.
+     * OK switched the captions off: pictures arrive without one until OK brings them back. Only for this visit: every
+     * open starts with captions on, so a tap left over from an earlier visit never makes them look broken.
      */
     private boolean captionsOff;
+    /**
+     * Holding OK switched to art only: the clock and the Now playing card stay hidden, on every picture and on later
+     * visits (they open as usual and fade away once the gallery has settled), until OK is held again. Kept for as
+     * long as Home's activity lives.
+     */
+    private boolean artOnly;
+    /** The current OK press: its DOWN time while held (-1 when none), and whether its hold already fired. */
+    private long okDownAt = -1;
+    private boolean okHoldFired;
+    /** Fires the hold while OK is still down: the key helper may pass a held OK on without repeats, so time it. */
+    private final Runnable okHold = this::fireOkHold;
+    private static final long CHROME_FADE_MS = 600;
     private int generation;
     private final Runnable advance = this::advance;
 
@@ -321,8 +334,8 @@ final class GalleryMode {
             return true;
         }
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
-            if (down && event.getRepeatCount() == 0 && (state == SHOWN || state == ENTERING)) toggleCaption();
-            return true;   // a held OK repeats nothing and never closes the gallery
+            okKey(event, down);
+            return true;   // OK never closes the gallery
         }
         // Everything else closes it: Back and Down alike settle the picture on screen into Home's blurred backdrop.
         if (down && event.getRepeatCount() == 0 && state != EXITING) {
@@ -348,6 +361,9 @@ final class GalleryMode {
         checkTone();
         state = ENTERING;
         generation++;
+        morphSettled = false;
+        okDownAt = -1;
+        captionsOff = false;
         hint.animate().cancel();
         hint.setAlpha(0f);
         hint.setTag(0f);
@@ -497,6 +513,7 @@ final class GalleryMode {
                 if (state != ENTERING || slide != current) return;
                 state = SHOWN;
                 hideHome();
+                settleChrome();
                 view.kenBurns(slide, interval() + CROSSFADE_MS);
                 scheduleNext();
                 if (wantIndex != shownIndex) go(BROWSE_FAST_MS, Fx.ARRIVE, false);   // pressed while it opened
@@ -834,6 +851,72 @@ final class GalleryMode {
     }
 
     /**
+     * OK acts on release, a short press toggling the caption, or once held for {@link RemoteKeys#HOLD_MS}, toggling
+     * art only; the release of a hold does nothing more. A press that went down before the gallery opened (its DOWN
+     * never came here) is ignored.
+     */
+    private void okKey(KeyEvent event, boolean down) {
+        boolean open = state == SHOWN || state == ENTERING;
+        if (down) {
+            if (event.getRepeatCount() == 0) {
+                handler.removeCallbacks(okHold);
+                okHoldFired = false;
+                okDownAt = open ? event.getDownTime() : -1;
+                if (okDownAt >= 0) handler.postDelayed(okHold, RemoteKeys.HOLD_MS);
+            } else if (okDownAt >= 0 && event.getEventTime() - okDownAt >= RemoteKeys.HOLD_MS) {
+                fireOkHold();
+            }
+            return;
+        }
+        handler.removeCallbacks(okHold);
+        boolean tap = okDownAt >= 0 && !okHoldFired && !event.isCanceled();
+        okDownAt = -1;
+        okHoldFired = false;
+        if (tap && open) toggleCaption();
+    }
+
+    private void fireOkHold() {
+        handler.removeCallbacks(okHold);
+        if (okDownAt < 0 || okHoldFired) return;
+        okHoldFired = true;
+        if (state == SHOWN || state == ENTERING) toggleArtOnly();
+    }
+
+    /**
+     * Held OK: the clock and the Now playing card fade away, leaving the picture (captions still follow a short OK),
+     * or fade back; the card only shows when something is playing. While the gallery is still opening, the fade
+     * waits until it has settled ({@link #settleChrome()}), since the open's morph sets their alpha itself.
+     */
+    private void toggleArtOnly() {
+        artOnly = !artOnly;
+        if (state == SHOWN && (morph == null || !morph.morphing() || morphSettled)) fadeChrome(artOnly ? 0f : 1f);
+    }
+
+    /** The gallery's clock (with its 4K copy, which follows its alpha) and the Now playing card's holder. */
+    private void fadeChrome(float to) {
+        if (view == null) return;
+        View[] parts = {view.clock(), view.cardHolder()};
+        for (View v : parts) {
+            if (v == null) continue;
+            v.animate().cancel();
+            v.animate().alpha(to).setStartDelay(0).setDuration(CHROME_FADE_MS).setInterpolator(to == 0f ? Fx.LEAVE : Fx.EASE).start();
+        }
+    }
+
+    /** Once the open (and its morph) has settled: art only, if on, takes the clock and card away. */
+    private void settleChrome() {
+        int gen = generation;
+        long wait = morph != null && morph.morphing() ? Math.max(GalleryMorph.CLOCK_OPEN_MS, GalleryMorph.CARD_OPEN_MS) : 0;
+        handler.postDelayed(() -> {
+            if (gen != generation || view == null || state == EXITING) return;
+            morphSettled = true;
+            if (artOnly) fadeChrome(0f);
+        }, wait + 400);   // a beat with the time shown before it goes
+    }
+
+    private boolean morphSettled;
+
+    /**
      * OK on a picture: a caption on screen fades out and the next pictures arrive without one; with none on screen
      * (switched off, or faded after its {@code CAPTION_MS}) the picture's caption comes back and stays until the
      * picture changes, and the next pictures show theirs again. While the gallery is still opening, OK only flips
@@ -866,6 +949,8 @@ final class GalleryMode {
         if (fade != null) fade.end();
         GalleryView.Slide slide = current;
         GalleryView.stopKenBurns(slide);
+        handler.removeCallbacks(okHold);
+        for (View v : new View[]{view.clock(), view.cardHolder()}) if (v != null) v.animate().cancel();
         view.freezeCard();
         view.hideCaption(150);
         view.clearLegibility(180);   // gone before Home is drawn under the gallery again

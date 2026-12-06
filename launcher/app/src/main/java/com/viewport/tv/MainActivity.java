@@ -121,6 +121,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private static final long TIME_VALID_AFTER_MS = 1_735_689_600_000L;
     private String liveTvPkg;
     private boolean homeIgnoreChannelKeys;
+    private boolean channelKeysSkipTracks;
     /** Launcher settings' change count this Home was built with (see onResume). */
     private long settingsRevision;
     /** Idle time on Home before ClockActivity; 0 is off (config.xml, home_idle_clock_minutes). */
@@ -525,6 +526,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         festive = festival.active(LocalDate.now());
         liveTvPkg = cfg.liveTvPackage;
         homeIgnoreChannelKeys = cfg.homeIgnoreChannelKeys;
+        channelKeysSkipTracks = cfg.channelKeysSkipTracks;
         idleClockMs = cfg.homeIdleClockMinutes * MINUTE_MS;
         backOpensClock = cfg.backOpensClock;
         bootToLiveTv = cfg.bootToLiveTv;
@@ -1537,6 +1539,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * - a tile carried: arrows move it; Back (or OK) puts it down and the mode stays on for the next one.
      * Other keys (volume, Home) pass through; leaving the launcher ends the mode and saves.
      */
+    /**
+     * Channel Up/Down as next and previous track while a media session is open. One skip per press: a held key's
+     * repeats are swallowed, since each skip restarts Spotify's buffering and a burst would land on a random track.
+     */
+    private boolean skipTrackKey(KeyEvent event) {
+        if (!RemoteKeys.isChannelKey(event.getKeyCode()) || nowPlaying == null || !nowPlaying.hasSession()) return false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_CHANNEL_UP) nowPlaying.next();
+            else nowPlaying.previous();
+        }
+        return true;
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         // A real key, not onUserInteraction: that also runs when the firmware starts Live TV over Home at power-on.
@@ -1544,6 +1559,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             HomeKeyService.keyOnHome();
             lastKeyAt = SystemClock.uptimeMillis();
         }
+        // Ahead of the gallery, so a skip from inside it leaves the picture showing.
+        if (channelKeysSkipTracks && skipTrackKey(event)) return true;
         if (galleryMode != null && galleryMode.handleKey(event, resumed && !reordering && openPopup == null)) return true;
         if (homeIgnoreChannelKeys && RemoteKeys.isChannelKey(event.getKeyCode())) return true;
         // Vendor keys (TCL Netflix button, 4062) never reach the key services, only the focused window, so their

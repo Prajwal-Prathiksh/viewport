@@ -1,0 +1,76 @@
+// liquid_glass_refraction: one rounded-rect glass surface over Home's picture, as AGSL (Android 13+ RuntimeShader).
+// It reads the picture behind it (`back`, already blurred and dimmed, in root coordinates) and draws, per pixel:
+//  - the body: the picture lifted toward milk-white, its colour kept (glass makes what is behind look more vivid);
+//  - the bevel: a band along the edge where the glass bends light, so the pixels inside the edge come from just
+//    outside it, stretched inward, with red and blue bent slightly differently;
+//  - the light: a thin bright rim lit from the top left (and faintly from the bottom right, its reflection), and a
+//    soft diffuse glow under the top edge.
+// The glass is opaque here (it already contains what is behind it); the caller's tints and outer shadow go around it.
+
+uniform shader back;
+uniform float4 rect;     // the glass in its canvas: left, top, width, height
+uniform float2 offset;   // canvas to root coordinates
+uniform float radius;
+uniform float density;
+uniform float night;     // 0 day .. 1 night: dimmer, cooler light
+uniform float focus;     // 0 .. 1: a focused surface's brighter rim
+uniform float bright;    // 0 .. 1: how bright the picture behind is (the lift then gives way to smoke)
+layout(color) uniform half4 tint;   // Night's tint over the picture, alpha = strength
+
+float sdRoundRect(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half3 behind(float2 s) {
+    half3 c = back.eval(s).rgb;
+    return mix(c, tint.rgb, tint.a);
+}
+
+half4 main(float2 xy) {
+    float2 h = rect.zw * 0.5;
+    float2 p = xy - (rect.xy + h);
+    float r = min(radius, min(h.x, h.y));
+    float sd = sdRoundRect(p, h, r);
+    float d = max(-sd, 0.0);   // depth inside the edge, px
+
+    // The outward normal of the nearest edge.
+    float2 q = abs(p) - h + r;
+    float2 sgn = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+    float2 n = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+    n *= sgn;
+
+    // The bevel: 0 in the flat middle, 1 at the edge; the bend grows toward the edge like a rounded lip.
+    float bevelW = min(11.0 * density, min(h.x, h.y) * 0.8);
+    float s = clamp(1.0 - d / bevelW, 0.0, 1.0);
+    float bend = s * s;
+    float2 at = xy + offset;
+    float2 disp = n * bend * bevelW * 1.6;
+    half3 col = half3(behind(at + disp * 1.12).r, behind(at + disp).g, behind(at + disp * 0.88).b);
+
+    // Body: a milky lift over dark pictures, a lighter smoke over bright ones; saturation up a touch.
+    half l = dot(col, half3(0.2126, 0.7152, 0.0722));
+    col = mix(half3(l), col, 1.18);
+    float lift = mix(0.13, 0.05, bright) * (1.0 - 0.45 * night);
+    col = col + (1.0 - col) * lift;
+    // The bevel itself is a little brighter (the glass is thicker there and catches more light).
+    col += half(0.06 * bend * (1.0 - 0.5 * night));
+
+    // Light from the top left; its reflection returns faintly from the bottom right.
+    float2 L = normalize(float2(-0.55, -1.0));
+    float facing = dot(n, L);
+    float rim = exp(-d / (0.9 * density));                          // the 1 px edge line
+    float inner = exp(-d / (4.0 * density)) * (1.0 - rim);           // its soft spill inside
+    float k = (1.0 - 0.45 * night) * (1.0 + 0.45 * focus);
+    float lit = max(facing, 0.0);
+    float back_ = max(-facing, 0.0);
+    float spec = rim * (0.18 + 0.75 * pow(lit, 1.5) + 0.35 * pow(back_, 2.0))
+               + inner * (0.22 * pow(lit, 2.0) + 0.06 * back_);
+    // A soft glow under the top edge, strongest in the middle.
+    float ty = (xy.y - rect.y) / max(rect.w, 1.0);
+    float tx = (xy.x - rect.x) / max(rect.z, 1.0);
+    float glow = exp(-ty * ty / 0.05) * (1.0 - pow(abs(tx - 0.5) * 2.0, 2.0)) * 0.07;
+    half3 light = night > 0.0 ? mix(half3(1.0), half3(1.0, 0.93, 0.85), half(night * 0.6)) : half3(1.0);
+    col += light * half((spec + glow) * k);
+    return half4(clamp(col, 0.0, 1.0), 1.0);
+}

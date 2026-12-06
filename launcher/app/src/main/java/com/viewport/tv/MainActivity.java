@@ -134,7 +134,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Idle on Home: the clock, or with gallery_idle the gallery, with the same motion as Up from the dock. */
     private void onHomeIdle() {
         if (galleryMode != null && galleryCfg.galleryIdle) {
-            if (!reordering && openPopup == null) galleryMode.enter(-1);
+            if (!reordering && openPopup == null) {
+                galleryMode.enter(-1);
+                refreshGlassScene();
+            }
         } else {
             startActivity(new Intent(this, ClockActivity.class));
         }
@@ -1015,6 +1018,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             galleryMode = new GalleryMode(root, chrome, grid, wallpaperPlayer, galleryCfg, clockFormat, () -> {
                 if (resumed) wallpaperPlayer.start();
                 restartIdleClock();
+                refreshGlassScene();
                 updateGalleryHint(false);   // the delayed pass reads where focus is
                 // The view focused before (the Now playing card) may have gone while the gallery was up.
                 if (getCurrentFocus() == null) grid.post(() -> focusTile(lastFocused % COLUMNS));
@@ -1814,6 +1818,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean onDockUpPressed() {
         if (galleryMode == null || openPopup != null || reordering) return false;
         galleryMode.enter(KeyEvent.KEYCODE_DPAD_UP);
+        refreshGlassScene();
         return true;
     }
 
@@ -4147,6 +4152,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void setUpAdaptiveGlass() {
         if (galleryCfg == null || !galleryCfg.liquidGlassAdaptive) return;
         adaptive = true;
+        setUpGlassRefraction();
         // A new picture: the glass eases to it once the change has settled (the gallery's close, the crossfade), so
         // its few redraws never land on a transition's frames.
         wallpaperPlayer.setOnBackdrop(() -> {
@@ -4219,6 +4225,31 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         adaptAnim = a;
         a.start();
+    }
+
+    // ---- liquid_glass_refraction: the glass bends Home's picture (Android 13+, AGSL) ------------------------------
+
+    /** Tells each glass surface which view it draws in, and follows the picture behind them. */
+    private void setUpGlassRefraction() {
+        if (homeCard != null && homeCard.liquidGlass() != null) homeCard.liquidGlass().setHost(homeCard.glassView());
+        if (dockButtons != null) {
+            for (int i = 0; i < dockButtons.liquidCount(); i++) dockButtons.liquid(i).glass.setHost(dockButtons.button(i));
+        }
+        wallpaperPlayer.setOnPicture(this::refreshGlassScene);
+        root.post(this::refreshGlassScene);   // after the first layout, when the picture view has its size
+    }
+
+    /**
+     * The picture behind the glass, as drawn: a new picture, Night's tint, or the gallery (whose own pictures cover
+     * Home's, so the glass stops refracting until it closes). Redraws the glass layers once.
+     */
+    private void refreshGlassScene() {
+        if (!adaptive || wallpaperPlayer == null) return;
+        boolean gallery = galleryMode != null && galleryMode.active();
+        LiquidGlass.setScene(this, gallery ? null : wallpaperPlayer.backdropShader(), root, wallpaperPlayer.nightTint());
+        if (dockDecoration != null) dockDecoration.invalidateGlass();
+        if (homeCard != null) homeCard.invalidateGlass();
+        if (dockButtons != null) for (int i = 0; i < dockButtons.liquidCount(); i++) dockButtons.button(i).invalidate();
     }
 
     /** Every colour within a few levels of its target: an ease would not show. */

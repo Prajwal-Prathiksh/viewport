@@ -451,6 +451,11 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         glass.invalidate();
     }
 
+    /** The view the card's glass draws in (liquid_glass_refraction maps it onto the picture behind). */
+    View glassView() {
+        return glass;
+    }
+
     void useLiquidGlass() {
         glass.liquid = new LiquidGlass(density);
         glass.setLayerType(LAYER_TYPE_HARDWARE, null);   // drawn once, then a quad per frame, not a dozen strokes
@@ -874,6 +879,13 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         protected void onDraw(Canvas c) {
             if (liquid != null) {
                 rect.set(0, 0, getWidth(), getHeight());
+                if (liquid.refracting()) {
+                    // The refracting glass is opaque (it holds the picture behind it), so the smoke goes over it.
+                    liquid.draw(c, rect, radius);
+                    if ((smoke.getColor() >>> 24) != 0) c.drawRoundRect(rect, radius, radius, smoke);
+                    if (focused) c.drawColor(0x0FFFFFFF);
+                    return;
+                }
                 if ((smoke.getColor() >>> 24) != 0) c.drawRoundRect(rect, radius, radius, smoke);
                 if (focused) c.drawColor(0x0FFFFFFF);   // neutral, as the rest of the liquid glass
                 liquid.draw(c, rect, radius);

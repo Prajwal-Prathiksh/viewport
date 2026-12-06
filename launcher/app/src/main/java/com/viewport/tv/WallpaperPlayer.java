@@ -224,6 +224,7 @@ final class WallpaperPlayer {
         nightTint = tint;
         if (tint == 0) image.clearColorFilter();
         else image.setColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_ATOP);
+        if (onPicture != null) onPicture.run();
     }
 
     void close() {
@@ -480,6 +481,41 @@ final class WallpaperPlayer {
     private File shownFile;
 
     /** liquid_glass_adaptive: {@code r} runs on the main thread each time a new picture's thumbnail is ready. */
+    // ---- liquid_glass_refraction ----
+
+    private Runnable onPicture;
+    private final android.graphics.Matrix toRoot = new android.graphics.Matrix();
+
+    /** Run on the main thread when the picture on screen or Night's tint over it changes, before anything is recycled. */
+    void setOnPicture(Runnable r) {
+        onPicture = r;
+    }
+
+    /** Night's tint over the picture (ARGB, alpha = strength), 0 by day. */
+    int nightTint() {
+        return nightTint;
+    }
+
+    /**
+     * The picture on screen as a shader in root coordinates, exactly as drawn (its crop and Home's zoom), for the glass
+     * to read behind itself; null while there is none or the blur is the view's live effect (then the bitmap is
+     * sharp, unlike the screen). A new shader per call: callers ask again after setOnPicture's runnable.
+     */
+    android.graphics.Shader backdropShader() {
+        if (current == null || current.isRecycled() || live && blur > 0 || image.getWidth() == 0) return null;
+        toRoot.set(image.getImageMatrix());
+        float px = image.getPivotX(), py = image.getPivotY();
+        toRoot.postTranslate(-px, -py);
+        toRoot.postScale(image.getScaleX(), image.getScaleY());
+        toRoot.postTranslate(px + image.getLeft() + image.getTranslationX(), py + image.getTop() + image.getTranslationY());
+        android.graphics.BitmapShader s = new android.graphics.BitmapShader(current,
+                android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+        s.setLocalMatrix(toRoot);
+        // The picture is a small blurred copy stretched over the screen: sampled without filtering it would be blocks.
+        if (android.os.Build.VERSION.SDK_INT >= 33) s.setFilterMode(android.graphics.BitmapShader.FILTER_MODE_LINEAR);
+        return s;
+    }
+
     void setOnBackdrop(Runnable r) {
         onBackdrop = r;
         if (r != null && shownFile != null) sampleBackdrop(shownFile);
@@ -557,6 +593,8 @@ final class WallpaperPlayer {
     private void show(Bitmap bitmap) {
         Bitmap old = current;
         current = bitmap;
+        // Before the old picture can be recycled: a glass still reading it would fail its next draw.
+        if (onPicture != null) onPicture.run();
         // The wallpaper covers the whole root; avoid drawing the fallback colour under it.
         root.setBackground(null);
         boolean fade = fadeNext && old != null && old != bitmap && !old.isRecycled() && image.isAttachedToWindow();

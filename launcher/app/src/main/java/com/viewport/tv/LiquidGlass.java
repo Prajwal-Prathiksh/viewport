@@ -11,6 +11,8 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 
@@ -144,9 +146,45 @@ final class LiquidGlass {
         shade.setColor(Math.min(255, Math.round((0x22 + (0x47 - 0x22) * night) * (1f + 1.2f * bright))) << 24);
     }
 
+    // ---- liquid_glass_refraction (Android 13+) ----------------------------------------------------------------------
+
+    /** Home's picture as a shader in root coordinates, and the root; null while there is none (the gallery is up). */
+    private static Shader sceneBack;
+    private static View sceneRoot;
+    private static int sceneTint;
+    private static String agslSource;
+    /** The view whose canvas this glass draws in: its place on screen maps the canvas onto the picture. */
+    private View host;
+    private Object runtime;   // a RuntimeShader, kept untyped so the class loads on Android 12 and older
+    private final Paint refract = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int[] hostXY = new int[2], rootXY = new int[2];
+
+    /**
+     * The picture every refracting glass reads (WallpaperPlayer.backdropShader), Home's root, and Night's tint over
+     * the picture. Main thread; the callers redraw the glass afterwards. {@code back} null turns refraction off, and
+     * the glass draws as before.
+     */
+    static void setScene(android.content.Context ctx, Shader back, View root, int tint) {
+        if (agslSource == null && back != null) agslSource = Shaders.read(ctx.getAssets(), "liquid_glass.agsl");
+        sceneBack = back;
+        sceneRoot = root;
+        sceneTint = tint;
+    }
+
+    /** liquid_glass_refraction: this glass bends the picture behind it, drawn in {@code v}'s canvas. */
+    void setHost(View v) {
+        host = v;
+    }
+
+    /** True when the next draw refracts (Android 13+, a picture behind, a host on screen). */
+    boolean refracting() {
+        return Build.VERSION.SDK_INT >= 33 && sceneBack != null && host != null && agslSource != null;
+    }
+
     /** Draws the glass in {@code rect} (its outer edge) with corner radius {@code radius}. */
     void draw(Canvas c, RectF rect, float radius) {
         if (rect.left != cachedL || rect.top != cachedT || rect.right != cachedR || rect.bottom != cachedB) shaders(rect);
+        boolean bends = refracting() && Agsl.prepare(this, rect, radius);
         if (withLift) {
             float step = 1.2f * density;
             lift.setStrokeWidth(step + 0.5f);
@@ -157,6 +195,15 @@ final class LiquidGlass {
                 c.drawRoundRect(rect.left - o, rect.top - o + density, rect.right + o, rect.bottom + o + density,
                         radius + o, radius + o, lift);
             }
+        }
+        if (bends) {
+            // The picture bent through the glass, its body and light in one pass; then only the outer hairline.
+            c.drawRoundRect(rect, radius, radius, refract);
+            if (bodyNightFade == 0f) c.drawRoundRect(rect, radius, radius, body);   // a panel's tint over it
+            float o = shade.getStrokeWidth() / 2f;
+            r.set(rect.left - o, rect.top - o, rect.right + o, rect.bottom + o);
+            c.drawRoundRect(r, radius + o, radius + o, shade);
+            return;
         }
         c.drawRoundRect(rect, radius, radius, body);
         // The inner band: rings stepping inwards, each fainter, so the light falls off from the edge.
@@ -216,6 +263,40 @@ final class LiquidGlass {
         Shader h = new LinearGradient(rect.left, 0, rect.right, 0, new int[]{e, 0xFFFFFFFF, 0xFFFFFFFF, e},
                 new float[]{0f, 0.3f, 0.7f, 1f}, Shader.TileMode.CLAMP);
         return new ComposeShader(v, h, PorterDuff.Mode.DST_IN);
+    }
+
+    /** The RuntimeShader calls, apart so the rest of the class never touches an Android 13 type. */
+    @androidx.annotation.RequiresApi(33)
+    private static final class Agsl {
+        /** Sets the glass's shader for this rect; false when the AGSL does not compile (then it draws as before). */
+        static boolean prepare(LiquidGlass g, RectF rect, float radius) {
+            try {
+                android.graphics.RuntimeShader s = (android.graphics.RuntimeShader) g.runtime;
+                if (s == null) {
+                    s = new android.graphics.RuntimeShader(agslSource);
+                    g.runtime = s;
+                    g.refract.setShader(s);
+                }
+                g.host.getLocationInWindow(g.hostXY);
+                sceneRoot.getLocationInWindow(g.rootXY);
+                s.setInputShader("back", sceneBack);
+                s.setFloatUniform("rect", rect.left, rect.top, rect.width(), rect.height());
+                s.setFloatUniform("offset", g.hostXY[0] - g.rootXY[0], g.hostXY[1] - g.rootXY[1]);
+                s.setFloatUniform("radius", radius);
+                s.setFloatUniform("density", g.density);
+                s.setFloatUniform("night", g.night);
+                s.setFloatUniform("focus", g.focused ? 1f : 0f);
+                s.setFloatUniform("bright", g.bright);
+                int t = sceneTint;
+                s.setColorUniform("tint", android.graphics.Color.argb((t >>> 24) / 255f, ((t >> 16) & 255) / 255f,
+                        ((t >> 8) & 255) / 255f, (t & 255) / 255f));
+                return true;
+            } catch (IllegalArgumentException e) {
+                android.util.Log.w("Viewport.Glass", "liquid_glass.agsl", e);
+                agslSource = null;   // never again this run: every glass falls back to the drawn one
+                return false;
+            }
+        }
     }
 
     /** The same glass as a panel's background: no outer lift, the given corner radius. */

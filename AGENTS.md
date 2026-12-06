@@ -233,3 +233,20 @@ the dated entries of `private/REQUIREMENTS.md`.
   `tools`, `scripts`, `notes`, `docs`. For example: `launcher: the dock shine stays inside the dock's outline`.
 - **The body** is one or two sentences on what changed and how it was checked on the TV.
 - **Stage only the files you changed.** Never stage `scratch/`. Local commits only, unless the owner says to push.
+
+## Branches, pull requests and releases
+
+Every change goes through a pull request, so the history between two releases is a list of PRs. GitHub writes a
+release's notes from the PRs merged since the previous tag, and `CHANGELOG.md` is built from the same list.
+
+- **Work on a branch off `main`**, named `<kind>/<topic>`, e.g. `feature/gallery-collections`, `fix/dock-spill`,
+  `ci/github-actions`. Never commit to `main` directly.
+- **Each PR adds its line to `CHANGELOG.md`** under `## Unreleased`, in the section that fits (Added, Changed,
+  Fixed), in the same plain words as the commit titles.
+- **Ask before pushing a branch or opening a PR.** The owner reviews and merges; agents don't merge.
+- **CI** (`.github/workflows/ci.yml`) runs the launcher and weather checks, ruff and shellcheck on every PR, and
+  must be green before a merge. It can't replace the checks on the TV.
+- **A release is a tag `v<versionName>`** on `main`, e.g. `v1.1` for `versionName '1.1'` in
+  `launcher/app/build.gradle`, so the GitHub release and the version in the settings inlay always agree. Raise
+  `versionName` and `versionCode` in the PR that prepares the release, and move the `Unreleased` lines under the
+  new version's heading with the date.

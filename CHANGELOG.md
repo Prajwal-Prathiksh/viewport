@@ -1,0 +1,27 @@
+# Changelog
+
+Changes to Viewport by release. Each version matches a `v<version>` tag on GitHub and the version shown in the
+settings panel. Every pull request adds its line under **Unreleased**; a release moves those lines under its own
+heading.
+
+## Unreleased
+
+### Added
+- CI on every pull request and push to `main`: the launcher's and the weather helper's unit tests, lint and builds,
+  ruff for the Python tools, shellcheck for the shell scripts.
+- `CHANGELOG.md`, and the branch, pull request and release workflow in `AGENTS.md`.
+
+## 1.0 (2026-12-06)
+
+### Added
+- The launcher `com.viewport.tv`: the liquid-glass dock, the art gallery and screensaver, the Spotify now-playing
+  card, live weather, Day, Night and Auto looks, the Inputs list and the settings panel. No internet access.
+- The weather helper `com.viewport.weather`, which fetches from Open-Meteo only and hands the reading over through
+  a signature-protected provider.
+- The Cupola icon for both apps, and the TV banner.
+- The settings panel ends in a navy inlay with the name and version under Leo and a field of breathing stars.
+- The theme (public-domain paintings), the debloat list, and the tools to push, back up and undo over ADB.
+- The README banner, badges and screenshots.
+
+### Changed
+- The Inputs and settings pop-ups rise above the dock with a gap, clear of the dock and the now-playing card.

@@ -6,6 +6,8 @@ heading.
 
 ## Unreleased
 
+## 1.5 (2026-12-06)
+
 ### Added
 - Glass that reads the picture (`liquid_glass`, Android 13+): the dock and the Now playing card bend Home's picture
   through their edges, frosted by a softer copy of it, and light their rims from the picture's own key light, in its

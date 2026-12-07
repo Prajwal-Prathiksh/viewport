@@ -42,6 +42,7 @@ heading.
   release with both signed APKs and notes from the merged pull requests.
 
 ### Changed
+- The weather helper carries the release's version too (1.5), as the release workflow requires.
 - The Now playing scene's equalizer reaches full height at volume 10.
 - Home's picture is less blurred (`wallpaper_blur` 16 in this TV's theme), so the glass over it reads as frosted.
 - The gallery clock is drawn at 1080p only: `gallery_clock_4k` and its 4K surface are gone, since the TV composes a

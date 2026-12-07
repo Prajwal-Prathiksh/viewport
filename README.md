@@ -27,6 +27,15 @@ debloat method and the tools that drive the TV over ADB. This repository keeps o
 
 ## Screenshots
 
+<p align="center">
+  <img src="docs/screenshots/now-playing-waveform.webp" alt="The Now playing scene: the equalizer mesh moving with the song" width="100%">
+</p>
+
+<p align="center">
+  <a href="docs/screenshots/walkthrough.mp4"><img src="docs/screenshots/walkthrough-poster.jpg" alt="A 30-second walkthrough: Home, the gallery and Now playing, by day and by night" width="100%"></a><br>
+  <sub><a href="docs/screenshots/walkthrough.mp4">▶ Watch the 30-second walkthrough</a>: Home, the gallery and Now playing, by day and by night</sub>
+</p>
+
 | | |
 |---|---|
 | ![Home, Day](docs/screenshots/home-day.jpg) | ![Home, Night](docs/screenshots/home-night.jpg) |

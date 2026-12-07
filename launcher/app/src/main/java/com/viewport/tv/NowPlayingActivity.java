@@ -54,6 +54,8 @@ public class NowPlayingActivity extends Activity {
     static final String EXTRA_PACKAGE = "package";
     /** float[]{centre x, centre y, size, corner radius} of the Home card's art, in screen pixels. */
     static final String EXTRA_FROM = "from";
+    /** The Home card's glass: left, top, width, height and corner radius in screen pixels; the scene grows out of it. */
+    static final String EXTRA_CARD = "card";
     private static final String PREFS = "now_playing_scene", SYNC_MS = "sync_ms";
 
     /** Home's side of the flight; set by MainActivity before it starts the scene, main thread only. */
@@ -99,8 +101,8 @@ public class NowPlayingActivity extends Activity {
             int v = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
             boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
             // The Visualizer's data is normalised, so the loudness comes from the volume. Volume steps are about equal
-            // steps in decibels: 1.5 dB a step, full height at 15 (loud in a living room), a faint ripple at 1.
-            gl.volume = muted || v == 0 ? 0f : (float) Math.pow(10, 1.5 * (Math.min(v, 15) - 15) / 20.0);
+            // steps in decibels: 1.5 dB a step, full height at 10 (the usual listening level), a faint ripple at 1.
+            gl.volume = muted || v == 0 ? 0f : (float) Math.pow(10, 1.5 * (Math.min(v, 10) - 10) / 20.0);
             words.setVolume(v, muted);
             main.postDelayed(this, 100);
         }
@@ -110,7 +112,7 @@ public class NowPlayingActivity extends Activity {
     private final Choreographer.FrameCallback fadeText = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
             long ms = SystemClock.uptimeMillis();
-            words.setAlpha(NowPlayingRenderer.fade(gl.appear(ms)));
+            words.setAlpha(gl.wordsFade(gl.appear(ms)));
             if (!gl.settled(ms) || closing) Choreographer.getInstance().postFrameCallback(this);
         }
     };
@@ -127,6 +129,11 @@ public class NowPlayingActivity extends Activity {
             // Screen pixels to the scene's 1920x1080 design pixels.
             float k = 1920f / getResources().getDisplayMetrics().widthPixels;
             gl.flyFrom(from[0] * k, from[1] * k, from[2] * k, from[3] * k);
+        }
+        float[] card = getIntent().getFloatArrayExtra(EXTRA_CARD);
+        if (card != null && card.length == 5) {
+            float k = 1920f / getResources().getDisplayMetrics().widthPixels;
+            gl.growFrom(card[0] * k, card[1] * k, card[2] * k, card[3] * k, card[4] * k);
         }
         gl.onFirstFrame = () -> setCovered(true);
 
@@ -412,14 +419,24 @@ public class NowPlayingActivity extends Activity {
         }
     }
 
-    /** The intent that opens the scene from the card whose art is {@code art}. */
-    static Intent intent(Context ctx, String pkg, View art) {
+    /**
+     * The intent that opens the scene from the card whose art is {@code art}; {@code card} (its glass, with a corner
+     * radius of {@code cardRadius} unscaled pixels) is where the scene grows from, or null to fade in without it.
+     */
+    static Intent intent(Context ctx, String pkg, View art, View card, float cardRadius) {
         int[] at = new int[2];
         art.getLocationOnScreen(at);
         float w = art.getWidth() * art.getScaleX();
         float r = Math.min(10 * ctx.getResources().getDisplayMetrics().density, art.getWidth() * 0.12f) * art.getScaleX();
-        return new Intent(ctx, NowPlayingActivity.class)
+        Intent i = new Intent(ctx, NowPlayingActivity.class)
                 .putExtra(EXTRA_PACKAGE, pkg)
                 .putExtra(EXTRA_FROM, new float[]{at[0] + w / 2, at[1] + art.getHeight() * art.getScaleY() / 2, w, r});
+        if (card != null && card.getWidth() > 0) {
+            int[] c = new int[2];
+            card.getLocationOnScreen(c);   // includes the focus scale, as the card is drawn
+            float s = card.getScaleX();
+            i.putExtra(EXTRA_CARD, new float[]{c[0], c[1], card.getWidth() * s, card.getHeight() * card.getScaleY(), cardRadius * s});
+        }
+        return i;
     }
 }

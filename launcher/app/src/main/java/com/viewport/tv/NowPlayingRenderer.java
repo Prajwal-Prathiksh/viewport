@@ -84,7 +84,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
 
     private int quadVbo, strVbo, strIbo;
     private final int[] blurTex = new int[2], coverTex = new int[2];
-    private Prog bg, str, cover, prog, blit, glow, meter;
+    private Prog bg, str, cover, prog, blit, glow, meter, reveal, rim;
     private float level;
     private int fbo, fboTex, bakedCur = -1;
     private float[] bakedC1;
@@ -101,6 +101,21 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     /** Run on the main thread once the first frame, with the cover still on the Home card's art, is drawn. */
     volatile Runnable onFirstFrame;
     private final android.os.Handler mainThread = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /** The Home card's glass in design pixels (left, top, width, height, corner radius); width < 0 when there is none. */
+    private volatile float growX, growY, growW = -1, growH, growR;
+
+    /**
+     * Where the scene grows from: it opens inside a pane of glass that starts as the Home card's and stretches to the
+     * whole screen, and shrinks back into the card on close. Main thread, before the first frame.
+     */
+    void growFrom(float x, float y, float w, float h, float radius) {
+        growX = x;
+        growY = y;
+        growH = h;
+        growR = radius;
+        growW = w;
+    }
 
     /** Where the flight starts, in the scene's 1920×1080 design pixels; main thread, before the first frame. */
     void flyFrom(float cx, float cy, float size, float radius) {
@@ -135,6 +150,15 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     /** How much of the scene shows at {@code appear}: it fades in around the middle of the flight. */
     static float fade(float appear) {
         return smooth(Math.max(0, Math.min(1, (appear - 0.12f) / 0.7f)));
+    }
+
+    /**
+     * The words' alpha (an Android view over the scene, which the glass cannot clip): growing from the card, they wait
+     * until the glass has nearly filled the screen; otherwise they follow {@link #fade}.
+     */
+    float wordsFade(float appear) {
+        if (growW <= 0) return fade(appear);
+        return smooth(Math.max(0, Math.min(1, (appear - 0.62f) / 0.3f)));
     }
 
     /** True once the close has finished, or while nothing is flying. */
@@ -269,6 +293,8 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         blit = new Prog(quad, shader("blit.frag"));
         glow = new Prog(quad, shader("glow.frag"));
         meter = new Prog(quad, shader("meter.frag"));
+        reveal = new Prog(quad, shader("reveal.frag"));
+        rim = new Prog(quad, shader("glass_rim.frag"));
         quadVbo = buffer(GLES30.GL_ARRAY_BUFFER, floats(new float[]{0, 0, 1, 0, 0, 1, 1, 1}), 4);
 
         // The strings: (point, line, side) for each vertex, two per point; indices make a quad per segment.
@@ -536,7 +562,31 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         // Opening or closing: everything drawn so far is scaled by the fade, colour and alpha alike. The window is
         // translucent, so Home shows through what is left. The pass runs only during the flight, and the cover comes
         // after it, so the cover stays solid all the way from the Home card.
-        if (fade < 1) {
+        if (growW > 0 && a < 1) {
+            // Growing from the card: the scene shows inside the glass at once (it reads as the card's glass coming
+            // forward) and the glass stretches to the screen a little behind the cover's flight.
+            float g = easeInOut(Math.min(1, a / 0.85f));
+            float bx = growX * (1 - g), by = growY * (1 - g);
+            float bw = growW + (1920 - growW) * g, bh = growH + (1080 - growH) * g, br = growR * (1 - g);
+            float inA = smooth(Math.min(1, a / 0.22f));
+            GLES30.glBlendFunc(GLES30.GL_ZERO, GLES30.GL_SRC_ALPHA);
+            reveal.use();
+            GLES30.glUniform4f(reveal.u("uBox"), bx, by, bw, bh);
+            GLES30.glUniform1f(reveal.u("uRad"), br);
+            GLES30.glUniform1f(reveal.u("uA"), inA);
+            quad(reveal, 0, 0, 1920, 1080);
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA);
+            // The lit edge, gone by the time the glass meets the screen's edges.
+            float rimA = inA * (1 - smooth(Math.max(0, (g - 0.7f) / 0.3f)));
+            if (rimA > 0) {
+                rim.use();
+                GLES30.glUniform4f(rim.u("uBox"), bx, by, bw, bh);
+                GLES30.glUniform1f(rim.u("uRad"), br);
+                GLES30.glUniform1f(rim.u("uA"), rimA);
+                GLES30.glUniform3fv(rim.u("uTint"), 1, k1, 0);
+                quad(rim, bx - 2, by - 2, bw + 4, bh + 4);
+            }
+        } else if (fade < 1) {
             GLES30.glBlendFunc(GLES30.GL_ZERO, GLES30.GL_CONSTANT_ALPHA);
             GLES30.glBlendColor(0, 0, 0, fade);
             blit.use();

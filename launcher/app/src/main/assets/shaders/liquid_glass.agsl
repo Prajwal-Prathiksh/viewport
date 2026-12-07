@@ -1,0 +1,118 @@
+// liquid_glass_refraction: one rounded-rect glass surface over Home's picture, as AGSL (Android 13+ RuntimeShader).
+// It reads the picture behind it (`back`, already blurred and dimmed, in root coordinates) and draws, per pixel:
+//  - the body: the picture lifted toward milk-white, its colour kept (glass makes what is behind look more vivid);
+//  - the bevel: a band along the edge where the glass bends light, so the pixels inside the edge come from just
+//    outside it, stretched inward, with red and blue bent slightly differently;
+//  - the light: the picture's own key light (GlassBackdrop: towards its brightest mass, in its highlights' colour,
+//    as strong as it stands out), or, for a flat picture, from almost straight above as on iOS. A thin bright rim
+//    where the edge faces the light, wrapping round those corners and dying away along the edges at a grazing angle,
+//    a faint return on the far side, and a soft glow inside the lit edge;
+//  - the environment: each part of the rim is also lit by the picture just outside it, so an edge beside a bright
+//    sky glows and one over dark rock stays quiet;
+//  - the wash (the Now playing card): the album's blurred art through the flat middle, the bevel still bending the
+//    picture, so the glass reads as tinted by the album and set into Home's picture;
+//  - the glint: a soft diagonal band of light that crosses the surface once when it takes focus.
+// The glass is opaque here (it already contains what is behind it); the caller's tints and outer shadow go around it.
+
+uniform shader back;
+uniform float4 rect;     // the glass in its canvas: left, top, width, height
+uniform float2 offset;   // canvas to root coordinates
+uniform float radius;
+uniform float density;
+uniform float night;     // 0 day .. 1 night: dimmer, cooler light
+uniform float focus;     // 0 .. 1: a focused surface's brighter rim
+uniform float bright;    // 0 .. 1: how bright the picture behind is (the lift then gives way to smoke)
+layout(color) uniform half4 tint;   // Night's tint over the picture, alpha = strength
+uniform shader wash;     // the album's blurred art in the glass's canvas (a plain colour when there is none)
+uniform float washAmt;   // 0 clear glass .. 1 the art through the whole body
+uniform float2 lightDir;  // towards the picture's key light, screen axes (y down), unit length
+uniform float lightAmt;   // 0 .. 1: how strongly the picture's light leads over the default light from above
+layout(color) uniform half4 lightCol;   // the highlights' colour at full brightness
+uniform float glint;     // the glint band's place along the diagonal, -0.3 .. 1.3; outside that, none
+
+// Triangular dither of about one 8-bit step: the glass's dark, slow gradients (by night, under a TV's contrast
+// boost) otherwise show as bands, one per output level.
+float dither(float2 xy) {
+    float a = fract(sin(dot(xy, float2(12.9898, 78.233))) * 43758.5453);
+    float b = fract(sin(dot(xy, float2(39.3467, 11.135))) * 24634.6345);
+    return (a + b - 1.0) / 255.0;
+}
+
+float sdRoundRect(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half3 behind(float2 s) {
+    half3 c = back.eval(s).rgb;
+    return mix(c, tint.rgb, tint.a);
+}
+
+half4 main(float2 xy) {
+    float2 h = rect.zw * 0.5;
+    float2 p = xy - (rect.xy + h);
+    float r = min(radius, min(h.x, h.y));
+    float sd = sdRoundRect(p, h, r);
+    float d = max(-sd, 0.0);   // depth inside the edge, px
+
+    // The outward normal of the nearest edge.
+    float2 q = abs(p) - h + r;
+    float2 sgn = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+    float2 n = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+    n *= sgn;
+
+    // The bevel: 0 in the flat middle, 1 at the edge; the bend grows toward the edge like a rounded lip.
+    float bevelW = min(11.0 * density, min(h.x, h.y) * 0.8);
+    float s = clamp(1.0 - d / bevelW, 0.0, 1.0);
+    float bend = s * s;
+    float2 at = xy + offset;
+    float2 disp = n * bend * bevelW * 1.6;
+    half3 col = half3(behind(at + disp * 1.12).r, behind(at + disp).g, behind(at + disp * 0.88).b);
+
+    // Body: a milky lift over dark pictures, a lighter smoke over bright ones; saturation up a touch.
+    half l = dot(col, half3(0.2126, 0.7152, 0.0722));
+    col = mix(half3(l), col, 1.18);
+    float lift = mix(0.13, 0.05, bright) * (1.0 - 0.45 * night);
+    col = col + (1.0 - col) * lift;
+    // The album's art through the body, fading out across the bevel so the bent picture keeps the edge; dimmed a
+    // little over light covers so the card's white text stays legible.
+    if (washAmt > 0.0) {
+        half3 w = wash.eval(xy).rgb;
+        half wl = dot(w, half3(0.2126, 0.7152, 0.0722));
+        w = mix(half3(wl), w, 1.2) * (1.0 - 0.3 * wl);
+        col = mix(col, w, half(washAmt * (1.0 - 0.75 * bend)));
+    }
+    // The bevel catches a little more light where it faces up; the sides' bevel stays the body's tone.
+    col += half(0.06 * bend * (0.25 + 0.75 * max(-n.y, 0.0)) * (1.0 - 0.5 * night));
+
+    // The key light: the default from just left of straight above (the sides face it at a grazing angle and stay
+    // dark), turned towards the picture's light as much as that light stands out.
+    float2 L = mix(float2(-0.18, -1.0), lightDir, lightAmt);
+    L = length(L) < 0.2 ? float2(0.0, -1.0) : normalize(L);
+    float facing = dot(n, L);
+    float rim = exp(-d / (0.9 * density));                          // the 1 px edge line
+    float inner = exp(-d / (4.0 * density)) * (1.0 - rim);           // its soft spill inside
+    float k = (1.0 - 0.45 * night) * (1.0 + 0.45 * focus) * (0.8 + 0.55 * lightAmt);
+    // The environment: the picture a little way outside this point of the edge, as the rim's second light.
+    half3 env = behind(at + n * bevelW * 2.5);
+    float envL = dot(env, half3(0.2126, 0.7152, 0.0722));
+    float lit = max(facing, 0.0);
+    float back_ = max(-facing, 0.0);
+    float spec = (rim * (0.05 + 0.85 * pow(lit, 3.0) + 0.22 * pow(back_, 4.0))
+               + inner * (0.22 * pow(lit, 4.0) + 0.03 * pow(back_, 4.0))) * (0.55 + 1.1 * envL)
+               + rim * 0.35 * envL * envL;
+    // A soft glow inside the lit edge, fading inwards.
+    float ty = (xy.y - rect.y) / max(rect.w, 1.0);
+    float tx = (xy.x - rect.x) / max(rect.z, 1.0);
+    float glow = exp(-d / (14.0 * density)) * pow(lit, 2.0) * 0.07;
+    half3 light = night > 0.0 ? mix(half3(1.0), half3(1.0, 0.93, 0.85), half(night * 0.6)) : half3(1.0);
+    // Tinted by the key light's colour and, a little, by what is beside the edge.
+    light = mix(light, lightCol.rgb, half(0.4 * lightAmt));
+    light = mix(light, clamp(env / max(envL, 0.05), 0.0, 1.0), half(0.2));
+    // The glint: a band along a shallow diagonal, soft in the body and brighter where it crosses the rim.
+    float u = (tx + ty * 0.45) / 1.45;
+    float g = exp(-pow((u - glint) / 0.075, 2.0)) * (0.14 + 0.45 * rim);
+    col += light * half((spec + glow) * k + g * (1.0 - 0.4 * night));
+    col += half(dither(xy));
+    return half4(clamp(col, 0.0, 1.0), 1.0);
+}

@@ -86,7 +86,6 @@ final class GalleryMorph {
         cardMorphs = cardWillMorph && v.card() != null;
         if (clockMorphs) {
             v.clock().setAlpha(0f);
-            moving(v.clock(), true);
         }
         if (cardMorphs) {
             v.cardHolder().setAlpha(0f);
@@ -176,8 +175,8 @@ final class GalleryMorph {
         }
         // Home was hidden under the gallery: its clock may have ticked (no text layout until the next pass) and its card
         // re-laid out. Measure where they land after that pass, on the next frame, not now. That frame also does the
-        // heavy work up front: Home's first draw, the layers the glide moves, the clock's own digits instead of its 4K
-        // surface. The glide starts on the vsync after it, so its first step is not a late frame.
+        // heavy work up front: Home's first draw and the layers the glide moves. The glide starts on the vsync after
+        // it, so its first step is not a late frame.
         cancelPendingClose();
         warm();
         pendingClose = new android.view.ViewTreeObserver.OnPreDrawListener() {
@@ -200,17 +199,12 @@ final class GalleryMorph {
     /** The layers the close moves, made (and drawn, on the next frame) before it starts. */
     private void warm() {
         if (clockMorphs) {
-            moving(view.clock(), true);
             if (dateColumn != null) dateColumn.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         }
         if (cardMorphs) {
             view.cardHolder().setLayerType(View.LAYER_TYPE_HARDWARE, null);
             slot.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         }
-    }
-
-    private static void moving(TextView clock, boolean on) {
-        if (clock instanceof GlassClock) ((GlassClock) clock).setMoving(on);
     }
 
     private void cancelPendingClose() {
@@ -271,7 +265,6 @@ final class GalleryMorph {
             date1 = open ? 0f : 1f;
             dateColumn.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         }
-        if (clockMorphs) moving(g, true);
         // Each part eases on its own clock (the stagger), from one time that advances by the frames' own spacing, at
         // most MAX_STEP_MS a frame, and scaled like any animator (the developer option).
         float scale = ValueAnimator.areAnimatorsEnabled() ? android.provider.Settings.Global.getFloat(
@@ -376,7 +369,6 @@ final class GalleryMorph {
             slot.setLayerType(View.LAYER_TYPE_NONE, null);
         }
         if (dateColumn != null) dateColumn.setLayerType(View.LAYER_TYPE_NONE, null);
-        if (clockMorphs) moving(view.clock(), !open);
         if (!open) {
             // Home's own clock and card take over exactly where the gallery's landed.
             if (clockMorphs) {
@@ -392,7 +384,6 @@ final class GalleryMorph {
     void reset() {
         cancelPendingClose();
         stopAnim();
-        if (view != null) moving(view.clock(), false);
         if (homeClock != null) homeClock.setAlpha(1f);
         if (dateColumn != null) {
             dateColumn.setAlpha(1f);

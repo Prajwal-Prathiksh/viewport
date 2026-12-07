@@ -99,6 +99,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         Layer(android.content.Context ctx, LiquidGlass glass, float density) {
             super(ctx);
             this.glass = glass;
+            glass.setHost(this);
             pad = Math.round(8 * density);
             setLayerType(LAYER_TYPE_HARDWARE, null);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -119,6 +120,10 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
                 invalidate();
             }
             float x = band.left - pad + dx, y = band.top - pad + dy;
+            // A refracting band shows the picture behind its new place: redraw the cached layer once it has moved.
+            if (glass.refracting() && (Math.abs(getTranslationX() - x) > 0.5f || Math.abs(getTranslationY() - y) > 0.5f)) {
+                invalidate();
+            }
             if (getTranslationX() != x) setTranslationX(x);
             if (getTranslationY() != y) setTranslationY(y);
         }

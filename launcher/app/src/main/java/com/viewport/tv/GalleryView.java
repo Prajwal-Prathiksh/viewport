@@ -182,8 +182,7 @@ final class GalleryView extends FrameLayout {
         if (corner != cornerLevel) {
             cornerLevel = corner;
             fadeTo(cornerShade, corner, ms);
-            int a = Math.round(0x66 + (0xCC - 0x66) * corner);
-            clock.setShadowLayer(SHADOW_PX + 4f * corner, 0, 3f, a << 24);
+            fadeClockShadow(Math.round(0x66 + (0x99 - 0x66) * corner), ms);
         }
         if (bottom != bottomLevel) {
             bottomLevel = bottom;
@@ -192,6 +191,33 @@ final class GalleryView extends FrameLayout {
             for (TextView t : new TextView[]{kicker, title, line}) t.setShadowLayer(SHADOW_PX, 0, 2.5f, a << 24);
             if (card != null) card.setShadowDepth(bottom);
         }
+    }
+
+    private android.animation.ValueAnimator clockShadowAnim;
+    private int clockShadowAlpha = 0x66;
+
+    /**
+     * The clock's shadow eases to {@code alpha} with the corner shade, in a few steps; never at once: a stepped shadow
+     * under the large glass digits reads as the clock suddenly darkening. The radius stays fixed, so the glass clock
+     * keeps its blurred shadow map and only the colour changes.
+     */
+    private void fadeClockShadow(int alpha, long ms) {
+        if (clockShadowAnim != null) clockShadowAnim.cancel();
+        int from = clockShadowAlpha;
+        if (ms <= 0 || from == alpha) {
+            clockShadowAlpha = alpha;
+            clock.setShadowLayer(SHADOW_PX + 2f, 0, 3f, alpha << 24);
+            return;
+        }
+        clockShadowAnim = android.animation.ValueAnimator.ofInt(from, alpha);
+        clockShadowAnim.setDuration(ms);
+        clockShadowAnim.addUpdateListener(x -> {
+            int v = (int) x.getAnimatedValue();
+            if (Math.abs(v - clockShadowAlpha) < 6 && v != alpha) return;   // a dozen redraws, not one per frame
+            clockShadowAlpha = v;
+            clock.setShadowLayer(SHADOW_PX + 2f, 0, 3f, v << 24);
+        });
+        clockShadowAnim.start();
     }
 
     /** Closing: the shades go quickly (the levels are kept, so a reopen eases back in). */
@@ -397,6 +423,15 @@ final class GalleryView extends FrameLayout {
         return backdrop;
     }
 
+    /** gallery_light_pass: the band of light, over the pictures and under the shades and the text. */
+    void addLightPass() {
+        LightPass l = new LightPass(getContext());
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int tall = Math.round((float) Math.hypot(dm.widthPixels, dm.heightPixels) * 1.1f);
+        backdrop.addView(l, backdrop.indexOfChild(slides) + 1,
+                new LayoutParams(l.bandWidth(), tall, Gravity.START | Gravity.CENTER_VERTICAL));
+    }
+
     /**
      * gallery_glass_clock: a large clock of glass digits (GlassClock) in place of the small thin one. Home's clock
      * still glides into it (GalleryMorph scales by the two text sizes).
@@ -414,25 +449,39 @@ final class GalleryView extends FrameLayout {
 
     static final float GLASS_CLOCK_SP = 104;
 
-    /**
-     * gallery_clock_4k: the glass clock also drawn at the panel's own resolution (Clock4K), where the panel has more
-     * pixels than the interface (a 4K TV running Google TV's 1080p interface). Nothing changes elsewhere.
-     */
-    void useClock4K() {
-        if (!(clock instanceof GlassClock) || Clock4K.panelFactor(getContext()) < 2) return;
-        Clock4K hi = new Clock4K(getContext(), (GlassClock) clock);
-        addView(hi, indexOfChild(clock) + 1, new LayoutParams(1, 1, Gravity.TOP | Gravity.START));
-    }
-
     private android.animation.ValueAnimator tintAnim;
-    private int clockTint = -1;
+    private int clockTint = -1, clockAccent = -1;
+    /** The clock's light now (x, y, amount, as GlassBackdrop's), eased between pictures; null before the first. */
+    private float[] clockLight;
+    /** Opening: the picture whose tint waits for the first layout. */
+    private GlassBackdrop pendingTint;
+    private boolean tintWaiting;
 
     /**
      * gallery_glass_clock: the frost takes the colour of the picture behind the clock (its thumbnail, read where the
      * clock sits), easing there in six steps with the crossfade: six redraws of the clock's layer, then none.
      */
     void tintClock(GlassBackdrop b, long ms) {
-        if (b == null || getWidth() == 0 || clock.getWidth() == 0) return;
+        if (b == null) return;
+        if (getWidth() == 0 || clock.getWidth() == 0) {
+            // Opening: not laid out yet. The tint goes on in the first layout, before the first frame draws the
+            // clock, so the clock never shows its untinted white first.
+            pendingTint = b;
+            if (!tintWaiting) {
+                tintWaiting = true;
+                clock.addOnLayoutChangeListener(new OnLayoutChangeListener() {
+                    @Override
+                    public void onLayoutChange(View v, int l, int t, int r, int bt, int ol, int ot, int or, int ob) {
+                        v.removeOnLayoutChangeListener(this);
+                        tintWaiting = false;
+                        if (pendingTint != null && getWidth() > 0) tintClock(pendingTint, 0);
+                        pendingTint = null;
+                    }
+                });
+            }
+            return;
+        }
+        pendingTint = null;
         float l = (clock.getLeft() + SHADOW_PAD) / (float) getWidth(), t = (clock.getTop() + SHADOW_PAD) / (float) getHeight();
         float r = (clock.getRight() - SHADOW_PAD) / (float) getWidth(), bt = (clock.getBottom() - SHADOW_PAD) / (float) getHeight();
         int to = b.average(l, t, r, bt);
@@ -440,9 +489,15 @@ final class GalleryView extends FrameLayout {
         if (tintAnim != null) tintAnim.cancel();
         int from = clockTint == -1 ? to : clockTint;
         GlassClock g = (GlassClock) clock;
-        if (from == to || ms <= 0) {
+        int accentTo = b.accent, accentFrom = clockAccent == -1 ? accentTo : clockAccent;
+        float[] lightFrom = clockLight != null ? clockLight.clone() : new float[]{b.lightX, b.lightY, b.lightAmount};
+        float[] lightTo = {b.lightX, b.lightY, b.lightAmount};
+        if (from == to && accentFrom == accentTo || ms <= 0) {
             clockTint = to;
-            g.setTint(to);
+            clockAccent = accentTo;
+            clockLight = lightTo;
+            g.setTint(to, accentTo);
+            g.setLight(lightTo[0], lightTo[1], lightTo[2]);
             return;
         }
         tintAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
@@ -453,7 +508,15 @@ final class GalleryView extends FrameLayout {
             if (q == last[0]) return;
             last[0] = q;
             clockTint = Look.mix(from, to, q);
-            g.setTint(clockTint);
+            // A colourless end (0) eases from or to the colour behind, as setTint itself falls back to it.
+            int a0 = accentFrom != 0 ? accentFrom : from, a1 = accentTo != 0 ? accentTo : to;
+            clockAccent = accentTo != 0 || accentFrom != 0 ? Look.mix(a0, a1, q) | 0xFF000000 : 0;
+            g.setTint(clockTint, clockAccent);
+            // The light eases with the colour: a light that jumped sides would move the digits' lit lip at once,
+            // which reads as the digits shifting.
+            clockLight = new float[]{lightFrom[0] + (lightTo[0] - lightFrom[0]) * q,
+                    lightFrom[1] + (lightTo[1] - lightFrom[1]) * q, lightFrom[2] + (lightTo[2] - lightFrom[2]) * q};
+            g.setLight(clockLight[0], clockLight[1], clockLight[2]);
         });
         tintAnim.start();
     }

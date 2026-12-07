@@ -35,7 +35,8 @@ final class Shaders {
         return out.toString();
     }
 
-    private static String read(AssetManager assets, String name) {
+    /** One file from assets/shaders/ as it is (AGSL needs no preparing). */
+    static String read(AssetManager assets, String name) {
         try (InputStream in = assets.open("shaders/" + name)) {
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] buf = new byte[4096];

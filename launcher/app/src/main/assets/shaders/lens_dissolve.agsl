@@ -1,0 +1,18 @@
+// The gallery's dissolve over Home: the view (`content`) shows behind a front that sweeps up the screen. Behind the
+// front it is shown in full; ahead of it, not at all. Across the front, it is seen through the thick edge of a pane
+// of glass: magnified a little toward the front, with a soft lit line on it. Premultiplied, like the view's layer.
+uniform shader content;
+uniform float2 dir;     // the front's normal (unit), pointing into the part not shown yet
+uniform float pos;      // the front's place along dir, in pixels
+uniform float soft;     // half the front's width, in pixels
+
+half4 main(float2 p) {
+    float d = pos - dot(p, dir);                    // > 0: behind the front, shown
+    float m = smoothstep(-soft, soft, d);
+    float e = exp(-d * d / (soft * soft * 0.6));    // 1 on the front, gone a front's width away
+    float2 q = p - dir * e * soft * 0.22;           // the edge bends the picture toward the front
+    half4 c = content.eval(q);
+    float line = exp(-(d - soft * 0.25) * (d - soft * 0.25) / (soft * soft * 0.04));
+    c.rgb += half3(line * 0.10 * c.a);
+    return c * half(m);
+}

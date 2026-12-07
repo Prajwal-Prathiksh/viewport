@@ -370,8 +370,8 @@ final class GalleryMode {
         hint.setAlpha(0f);
         hint.setTag(0f);
         view = new GalleryView(root.getContext(), clockFormat, cfg.calmMotion, cfg.cover);
+        if (cfg.lightPass && !cfg.calmMotion) view.addLightPass();
         if (cfg.glassClock) view.useGlassClock();
-        if (cfg.clock4k) view.useClock4K();
         view.backdrop().setAlpha(0f);   // fades in; the clock and the card morph in (or fade with it)
         // Under Home's chrome, over its wallpaper: the dock and the top bar fade off above the gallery, and what shows
         // through as the gallery fades in is Home's own blurred copy of the same picture, never an empty frame.
@@ -476,6 +476,9 @@ final class GalleryMode {
         resetBrowsing();
         if (owned) cache.put(p.file, p);   // the cache owns every decoded picture; slides show them unowned
         current = view.addSlide(p, false, false);
+        // The clock's colour at once, before its first frame (a few uniforms from the picture's cached thumbnail);
+        // waiting with the shade below showed the untinted white clock through the whole opening glide.
+        tintClock(p, 0);
         // The shade only once the open has settled, with the caption: during the open Home is still drawn under the
         // gallery and this TV's GPU has no room for more translucent fill (legibility measured 9% janky frames).
         int legGen = generation;
@@ -485,8 +488,8 @@ final class GalleryMode {
         seq.add(p.file);
         shownIndex = wantIndex = 0;
         GalleryView.setScale(current, homeScale);
-        // Sharp from the start, never blurred frame by frame: the gallery crossfades in over Home's wallpaper, which
-        // is this same picture blurred and dimmed, so the un-blur is one smooth dissolve (cheap at 60 fps).
+        // Sharp from the start, never blurred frame by frame: the gallery dissolves in over Home's wallpaper
+        // (LensDissolve), which is this same picture blurred and dimmed, so the un-blur is one smooth sweep.
         Fx.set(current.image, 0f, 0f);
 
         for (View c : chromeViews()) {
@@ -494,7 +497,7 @@ final class GalleryMode {
             c.animate().translationY(40 * density).alpha(0f).setStartDelay(0).setDuration(300).setInterpolator(Fx.LEAVE).withLayer().start();
         }
         fadeAbove();
-        view.backdrop().animate().alpha(1f).setStartDelay(60).setDuration(OPEN_FADE_MS).setInterpolator(Fx.EASE).start();
+        LensDissolve.run(view.backdrop(), true, 60, OPEN_FADE_MS, null);
         if (morph != null && morph.morphing()) {
             view.whenPlaced(() -> {   // every part laid out where it stays, the card on its rule
                 if (state == ENTERING || state == SHOWN) morph.open();
@@ -894,7 +897,7 @@ final class GalleryMode {
         if (state == SHOWN && (morph == null || !morph.morphing() || morphSettled)) fadeChrome(artOnly ? 0f : 1f);
     }
 
-    /** The gallery's clock (with its 4K copy, which follows its alpha) and the Now playing card's holder. */
+    /** The gallery's clock and the Now playing card's holder. */
     private void fadeChrome(float to) {
         if (view == null) return;
         View[] parts = {view.clock(), view.cardHolder()};
@@ -989,10 +992,9 @@ final class GalleryMode {
         if (view.cardHolder() != null && !(morphs && morph.ownsSlot())) {
             view.cardHolder().animate().alpha(0f).setStartDelay(200).setDuration(400).setInterpolator(Fx.EASE).start();
         }
-        view.backdrop().animate().alpha(0f).setStartDelay(0).setDuration(EXIT_FADE_MS).setInterpolator(Fx.EASE)
-                .withEndAction(() -> {
-                    if (!morphs) finish(closing);
-                }).start();
+        LensDissolve.run(view.backdrop(), false, 0, EXIT_FADE_MS, () -> {
+            if (!morphs) finish(closing);
+        });
     }
 
     /** At once, no motion: Home is leaving the screen (onPause) or something went wrong. */
@@ -1012,7 +1014,7 @@ final class GalleryMode {
         if (morph != null) morph.reset();
         showHome();
         restoreAbove(false);
-        if (view != null) view.backdrop().animate().cancel();
+        if (view != null) LensDissolve.cancel(view.backdrop());
         finish(view);
     }
 

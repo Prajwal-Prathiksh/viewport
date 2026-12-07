@@ -7,6 +7,20 @@ heading.
 ## Unreleased
 
 ### Added
+- Glass that reads the picture (`liquid_glass`, Android 13+): the dock and the Now playing card bend Home's picture
+  through their edges, frosted by a softer copy of it, and light their rims from the picture's own key light, in its
+  highlights' colour; an edge beside a bright part of the picture glows more. The card carries the album's colours
+  through its glass, and a soft glow of the album's colour when focused.
+- A focused tile or Now playing card catches a band of light that sweeps across it once, and a rim lit from above.
+- The full-screen Now playing scene opens inside a pane of glass that grows out of Home's card, with a lit edge, and
+  shrinks back into the card on Back.
+- The gallery opens and closes behind a soft glass edge that sweeps up (or down) the screen and bends the picture
+  slightly as it passes (Android 13+; a plain fade elsewhere).
+- Now and then a soft, warm band of light drifts across the gallery's picture (`gallery_light_pass`, on in this TV's
+  theme).
+- The gallery's glass clock is drawn as rounded glass digits (an AGSL bevel with a lit lip, a darker far side and a
+  soft sheen), nearly opaque and tinted with the picture's most vivid colour: a light frost over dark areas, a deeper
+  glass over bright ones.
 - OK on Home's Now playing card opens a full-screen Now playing scene (`now_playing_scene`, on in this TV's theme):
   the cover flies out of the card with a 3D turn, an equalizer mesh follows the song's bass, mids and treble and the
   TV's volume, and a glass seek bar seeks like a phone's. OK plays or pauses, Left and Right seek, Up and Down set
@@ -25,7 +39,15 @@ heading.
 - Release builds are signed with a dedicated Viewport release key, and a `v<version>` tag publishes a GitHub
   release with both signed APKs and notes from the merged pull requests.
 
+### Changed
+- The Now playing scene's equalizer reaches full height at volume 10.
+- Home's picture is less blurred (`wallpaper_blur` 16 in this TV's theme), so the glass over it reads as frosted.
+- The gallery clock is drawn at 1080p only: `gallery_clock_4k` and its 4K surface are gone, since the TV composes a
+  separate surface differently from the interface and the clock visibly changed when it handed over.
+
 ### Fixed
+- The gallery clock's shadow fades in with the corner shade instead of darkening in one step when the caption shows,
+  and the clock takes the picture's colour on its first frame when the gallery opens.
 - Home over the gallery plays the gallery's exit motion instead of cutting straight to Home.
 - The dock's "Now playing" and "Gallery" hint stays in one place when focus moves between the dock and the card.
 

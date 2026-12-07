@@ -12,6 +12,7 @@
 <p align="center">
   <a href="#screenshots">Screenshots</a> ·
   <a href="#what-is-on-the-tv">What is on the TV</a> ·
+  <a href="#install-from-a-release">Install</a> ·
   <a href="#setup">Setup</a> ·
   <a href="#everyday-commands">Commands</a> ·
   <a href="#undo">Undo</a>
@@ -55,6 +56,53 @@ debloat method and the tools that drive the TV over ADB. This repository keeps o
 | Weather helper (`apps/weather/`, `com.viewport.weather`) | A hidden app (no launcher entry) that fetches the weather for the chosen city and hands it to the launcher through a signature-protected provider | `api.open-meteo.com` only |
 | Theme (`theme/`) | `config.json` (every launcher setting for this TV), the gallery in collection folders, and Home's wallpapers. The default is five public-domain paintings | n/a |
 | Debloat list (`debloat.txt`) | The 25 packages disabled on this TV (disabled, never uninstalled) | n/a |
+
+## Install from a release
+
+The quickest way onto a Google TV or Android TV (Android 8 or later): the signed APKs from the
+[latest release](https://github.com/Prajwal-Prathiksh/viewport/releases/latest), installed over ADB. Nothing needs
+building. It is made for the TCL 55QM6K; on other TVs it runs, but some remote buttons and the TCL-only steps
+don't apply.
+
+1. On the TV, turn on Settings → System → Developer options → Network debugging (or USB debugging), and note the
+   TV's address.
+2. Download the APKs and check them:
+   ```sh
+   gh release download --repo Prajwal-Prathiksh/viewport --pattern '*.apk' --pattern SHA256SUMS
+   sha256sum -c SHA256SUMS
+   adb connect <tv ip>:5555          # accept the prompt on the TV
+   ```
+3. Install the weather helper first, then the launcher. Android grants the launcher its weather permission only
+   if the helper is already installed. The helper is optional; without it Home has no weather line.
+   ```sh
+   adb -s <tv ip>:5555 install -r viewport-weather-*.apk
+   adb -s <tv ip>:5555 shell 'appops set com.viewport.weather AUTO_START allow; appops write-settings'   # TCL only
+   adb -s <tv ip>:5555 install -r viewport-[0-9]*.apk
+   ```
+4. Make Viewport the Home screen and turn on its helpers. Google TV has no setting to choose a launcher, so its own
+   Home (`com.google.android.apps.tv.launcherx`; `com.google.android.tvlauncher` on Android TV) is disabled, never
+   uninstalled:
+   ```sh
+   adb -s <tv ip>:5555 shell cmd package set-home-activity --user 0 com.viewport.tv/.MainActivity
+   adb -s <tv ip>:5555 shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+   # The Now playing card reads media sessions through a notification listener
+   adb -s <tv ip>:5555 shell cmd notification allow_listener com.viewport.tv/com.viewport.tv.MediaListenerService
+   # The remote's remapped buttons (replaces the list of enabled accessibility services)
+   adb -s <tv ip>:5555 shell 'settings put secure enabled_accessibility_services com.viewport.tv/.HomeKeyService; settings put secure accessibility_enabled 1'
+   # The Now playing scene's equalizer reads the output mix (a Visualizer, filed under RECORD_AUDIO); the app-op set
+   # to ignore after the grant keeps any microphone unreadable, and the Visualizer working
+   adb -s <tv ip>:5555 shell 'pm grant com.viewport.tv android.permission.RECORD_AUDIO; appops set com.viewport.tv RECORD_AUDIO ignore'
+   ```
+   With this repository checked out and `tools/venv` set up (see Setup), `launcher/build-and-install.sh` does step 4
+   with checks and a rollback: put `viewport-1.5.apk` at `launcher/app/build/outputs/apk/release/app-release.apk`,
+   then run `TV_HOST=<tv ip> HOME_KEY_SERVICE=1 SKIP_BUILD=1 launcher/build-and-install.sh`.
+5. Add pictures. The APKs carry none, so Home starts on a plain background and the gallery is empty until a theme
+   is pushed: `TV_HOST=<tv ip> scripts/push_theme.sh` sends `theme/` (the public paintings and settings; it needs
+   ImageMagick 7 with AVIF). See [Your own pictures](#your-own-pictures).
+
+Later releases install over these with `adb install -r`, as long as both APKs come from releases: an APK signed with
+another key (your own build) is refused as an update. To go back to the TV's own Home:
+`adb -s <tv ip>:5555 shell pm enable com.google.android.apps.tv.launcherx`, or `tools/restore.sh` (see Undo).
 
 ## Setup
 

@@ -17,8 +17,9 @@
   <a href="#undo">Undo</a>
 </p>
 
-A calm, private Home screen for one TV: a TCL 55QM6K (G08) on Google TV 14. It has a frosted liquid-glass dock,
-a moving art gallery for a screensaver, a Spotify now-playing card, live weather, and Day, Night and Auto looks.
+A calm, private Home screen for one TV: a TCL 55QM6K (G08) on Google TV 14. It has a liquid-glass dock and Now
+playing card that bend and take their light from the picture behind them, a moving art gallery for a screensaver with
+a glass clock, a full-screen Now playing scene, live weather, and Day, Night and Auto looks.
 The launcher itself has no internet access.
 
 Viewport is built on [cleanyourtv](https://github.com/Gathin23/cleanyourtv) (MIT, by Gathin23): its launcher, its
@@ -29,13 +30,13 @@ debloat method and the tools that drive the TV over ADB. This repository keeps o
 | | |
 |---|---|
 | ![Home, Day](docs/screenshots/home-day.jpg) | ![Home, Night](docs/screenshots/home-night.jpg) |
-| **Home, Day:** the glass dock, live weather, the Spotify card | **Home, Night:** the warm Ember palette after sunset |
+| **Home, Day:** the glass dock and Now playing card, lit by the picture behind them; live weather | **Home, Night:** the warm Ember palette after sunset |
 | ![Gallery, Day](docs/screenshots/gallery-day.jpg) | ![Gallery, Night](docs/screenshots/gallery-night.jpg) |
-| **Gallery and screensaver:** Up from the dock, or after 5 minutes idle | **Gallery at night:** the warm palette; the night filter prefers dark pictures |
+| **Gallery and screensaver:** Up from the dock, or after 5 minutes idle; glass digits tinted from the picture, the song beside the caption, and now and then a slow band of light | **Gallery at night:** the warm palette; the night filter prefers dark pictures |
 | ![Settings panel](docs/screenshots/settings-panel.jpg) | ![Inputs](docs/screenshots/inputs.jpg) |
 | **Settings panel:** Appearance (Auto, Day or Night), clock, units, city, and the version under a breathing Leo | **Inputs:** connected HDMI ports with their devices, AirPlay, more inputs |
 | ![Now playing](docs/screenshots/now-playing.jpg) | ![Now playing, paused](docs/screenshots/now-playing-paused.jpg) |
-| **Now playing:** OK on the card; the cover flies in, and the mesh follows the song's bass, mids and treble | **Paused:** OK again; the scene turns grey, the mesh freezes, and a glint crosses it |
+| **Now playing:** OK on the card; the scene grows out of the card's glass, the cover flies in, and the mesh follows the song's bass, mids and treble | **Paused:** OK again; the scene turns grey, the mesh freezes, and a glint crosses it |
 
 ## What is on the TV
 

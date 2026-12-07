@@ -355,7 +355,9 @@ final class GalleryMorph {
                 // Home: the small card's words go first, while its art travels; Home's card (drawn above) fades in at
                 // its own size over the last 30%, once the art has landed on Home's, so no art or title shows twice.
                 View words = view.card().textView();
-                if (words != null) words.setAlpha(1f - Fx.LEAVE.getInterpolation(clamp(k / (cardMs * 0.35f))));
+                float wa = 1f - Fx.LEAVE.getInterpolation(clamp(k / (cardMs * 0.35f)));
+                if (words != null) words.setAlpha(wa);
+                view.card().setPlateAlpha(wa);
                 slot.setAlpha(lerp(slot0, slot1, Fx.EASE.getInterpolation(clamp((k - cardMs * 0.7f) / (cardMs * 0.3f)))));
                 slot.setScaleX(1f);
                 slot.setScaleY(1f);

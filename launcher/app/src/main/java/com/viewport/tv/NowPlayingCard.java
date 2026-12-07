@@ -281,6 +281,34 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
     }
 
     private int bandInset, alignedKey;
+
+    /** MINI's frosted plate behind the art and the two lines. */
+    private final MiniPlate plate = new MiniPlate();
+    private final RectF plateRect = new RectF();
+    private float plateAlpha = 1f;
+
+    /** MINI: the plate's alpha; GalleryMorph fades it with the words while the art lands on Home's card. */
+    void setPlateAlpha(float a) {
+        if (a == plateAlpha) return;
+        plateAlpha = a;
+        invalidate();
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas c) {
+        if (mode == MINI && plate.has() && art.getWidth() > 0) {
+            float tw = 0;
+            for (GlideText g : new GlideText[]{title, artist}) {
+                if (g.getVisibility() == VISIBLE) tw = Math.max(tw, Math.min(g.textWidth(), g.getWidth() - 2f * g.pad()));
+            }
+            float padX = dp(16), padY = dp(12);
+            float textLeft = text.getLeft() + title.pad();
+            plateRect.set(art.getLeft() - padX, art.getTop() - padY,
+                    Math.max(art.getRight(), textLeft + tw) + padX, art.getBottom() + padY);
+            plate.draw(c, plateRect, dp(16), plateAlpha);
+        }
+        super.dispatchDraw(c);
+    }
     private boolean bare;
 
     /** HOME: how far the glass reaches above the band (0 for the bare style). */
@@ -462,6 +490,11 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         return glass;
     }
 
+    /** The glass's corner radius in pixels, before the focus scale. */
+    float glassRadius() {
+        return glass.radius;
+    }
+
     void useLiquidGlass() {
         glass.liquid = new LiquidGlass(density);
         glass.setLayerType(LAYER_TYPE_HARDWARE, null);   // drawn once, then a quad per frame, not a dozen strokes
@@ -633,6 +666,9 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
                 setImage(tint, t.tint, shown);
                 glass.setWashArt(t.tint);
                 if (halo != null) halo.setArt(t.tint);
+            } else {
+                plate.setArt(t.tint);
+                invalidate();
             }
             art.setTag(t.art);
         }
@@ -837,6 +873,72 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
             float x = w * progress;
             c.drawRect(0, top, x, top + line, fill);
             c.drawCircle(Math.max(dot, Math.min(w - dot, x)), dot, dot, fill);
+        }
+    }
+
+    /**
+     * MINI's plate: the album's blurred art seen through frosted glass under a dark veil, a sheen along the top and a
+     * thin rim, so the small card reads over any picture. Drawn by the card itself (no view, no layer); the shader is
+     * rebuilt only when the art or the plate's size changes.
+     */
+    private static final class MiniPlate {
+        private final Paint wash = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Matrix m = new android.graphics.Matrix();
+        private android.graphics.BitmapShader shader;
+        private Bitmap art;
+        private float mappedW, mappedH, sheenH;
+
+        MiniPlate() {
+            veil.setColor(0x52000000);
+            rim.setStyle(Paint.Style.STROKE);
+            rim.setStrokeWidth(1.5f);
+        }
+
+        boolean has() {
+            return shader != null;
+        }
+
+        void setArt(Bitmap b) {
+            if (b == art) return;
+            art = b;
+            shader = b == null ? null : new android.graphics.BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            // A small blurred copy stretched over the plate bands without filtering.
+            if (shader != null && android.os.Build.VERSION.SDK_INT >= 33) shader.setFilterMode(android.graphics.BitmapShader.FILTER_MODE_LINEAR);
+            wash.setShader(shader);
+            mappedW = mappedH = 0;
+        }
+
+        void draw(Canvas c, RectF r, float radius, float alpha) {
+            if (alpha <= 0.01f) return;
+            if (r.width() != mappedW || r.height() != mappedH) {
+                mappedW = r.width();
+                mappedH = r.height();
+                float k = Math.max(mappedW / art.getWidth(), mappedH / art.getHeight());
+                m.setScale(k, k);
+                m.postTranslate((mappedW - art.getWidth() * k) / 2f, (mappedH - art.getHeight() * k) / 2f);
+                shader.setLocalMatrix(m);
+            }
+            if (sheenH != r.height()) {
+                sheenH = r.height();
+                sheen.setShader(new LinearGradient(0, 0, 0, sheenH * 0.5f, 0x33FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+                rim.setShader(new LinearGradient(0, 0, 0, sheenH, 0x73FFFFFF, 0x1AFFFFFF, Shader.TileMode.CLAMP));
+            }
+            int a = Math.round(255 * alpha);
+            c.save();
+            c.translate(r.left, r.top);
+            float w = r.width(), h = r.height();
+            wash.setAlpha(Math.round(a * 0.7f));
+            veil.setAlpha(Math.round(0x52 * alpha));
+            sheen.setAlpha(a);
+            rim.setAlpha(a);
+            c.drawRoundRect(0, 0, w, h, radius, radius, wash);
+            c.drawRoundRect(0, 0, w, h, radius, radius, veil);
+            c.drawRoundRect(0, 0, w, h, radius, radius, sheen);
+            c.drawRoundRect(0.75f, 0.75f, w - 0.75f, h - 0.75f, radius, radius, rim);
+            c.restore();
         }
     }
 

@@ -1577,7 +1577,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         View art = homeCard.artView();
         NowPlayingActivity.host = covered -> art.setAlpha(covered ? 0f : 1f);
         try {
-            startActivity(NowPlayingActivity.intent(this, t.pkg, art));
+            startActivity(NowPlayingActivity.intent(this, t.pkg, art, homeCard.glassView(), homeCard.glassRadius()));
             overridePendingTransition(0, 0);
             return true;
         } catch (RuntimeException e) {

@@ -93,7 +93,7 @@ final class GlideText extends FrameLayout {
     }
 
     /** The text's width at the size it has now (the card resizes its lines to the art, so never cached). */
-    private float textWidth() {
+    float textWidth() {
         CharSequence t = full.getText();
         return full.getPaint().measureText(t == null ? "" : t.toString());
     }

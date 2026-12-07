@@ -487,8 +487,8 @@ final class GalleryMode {
         seq.add(p.file);
         shownIndex = wantIndex = 0;
         GalleryView.setScale(current, homeScale);
-        // Sharp from the start, never blurred frame by frame: the gallery crossfades in over Home's wallpaper, which
-        // is this same picture blurred and dimmed, so the un-blur is one smooth dissolve (cheap at 60 fps).
+        // Sharp from the start, never blurred frame by frame: the gallery dissolves in over Home's wallpaper
+        // (LensDissolve), which is this same picture blurred and dimmed, so the un-blur is one smooth sweep.
         Fx.set(current.image, 0f, 0f);
 
         for (View c : chromeViews()) {
@@ -496,7 +496,7 @@ final class GalleryMode {
             c.animate().translationY(40 * density).alpha(0f).setStartDelay(0).setDuration(300).setInterpolator(Fx.LEAVE).withLayer().start();
         }
         fadeAbove();
-        view.backdrop().animate().alpha(1f).setStartDelay(60).setDuration(OPEN_FADE_MS).setInterpolator(Fx.EASE).start();
+        LensDissolve.run(view.backdrop(), true, 60, OPEN_FADE_MS, null);
         if (morph != null && morph.morphing()) {
             view.whenPlaced(() -> {   // every part laid out where it stays, the card on its rule
                 if (state == ENTERING || state == SHOWN) morph.open();
@@ -991,10 +991,9 @@ final class GalleryMode {
         if (view.cardHolder() != null && !(morphs && morph.ownsSlot())) {
             view.cardHolder().animate().alpha(0f).setStartDelay(200).setDuration(400).setInterpolator(Fx.EASE).start();
         }
-        view.backdrop().animate().alpha(0f).setStartDelay(0).setDuration(EXIT_FADE_MS).setInterpolator(Fx.EASE)
-                .withEndAction(() -> {
-                    if (!morphs) finish(closing);
-                }).start();
+        LensDissolve.run(view.backdrop(), false, 0, EXIT_FADE_MS, () -> {
+            if (!morphs) finish(closing);
+        });
     }
 
     /** At once, no motion: Home is leaving the screen (onPause) or something went wrong. */
@@ -1014,7 +1013,7 @@ final class GalleryMode {
         if (morph != null) morph.reset();
         showHome();
         restoreAbove(false);
-        if (view != null) view.backdrop().animate().cancel();
+        if (view != null) LensDissolve.cancel(view.backdrop());
         finish(view);
     }
 

@@ -17,6 +17,8 @@ heading.
 - The gallery opens and closes behind a soft glass edge that sweeps up (or down) the screen and bends the picture
   slightly as it passes (Android 13+; a plain fade elsewhere).
 - The gallery's Now playing card sits on a small frosted plate tinted with the album's colours.
+- Now and then a soft, warm band of light drifts across the gallery's picture (`gallery_light_pass`, on in this TV's
+  theme).
 - The gallery's glass clock is drawn as rounded glass digits (an AGSL bevel with a lit lip, a darker far side and a
   soft sheen), nearly opaque and tinted with the picture's most vivid colour: a light frost over dark areas, a deeper
   glass over bright ones.

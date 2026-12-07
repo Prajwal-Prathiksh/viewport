@@ -370,6 +370,7 @@ final class GalleryMode {
         hint.setAlpha(0f);
         hint.setTag(0f);
         view = new GalleryView(root.getContext(), clockFormat, cfg.calmMotion, cfg.cover);
+        if (cfg.lightPass && !cfg.calmMotion) view.addLightPass();
         if (cfg.glassClock) view.useGlassClock();
         view.backdrop().setAlpha(0f);   // fades in; the clock and the card morph in (or fade with it)
         // Under Home's chrome, over its wallpaper: the dock and the top bar fade off above the gallery, and what shows

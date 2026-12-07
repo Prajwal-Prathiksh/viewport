@@ -65,6 +65,7 @@
   ],
   "gallery_mode": true,
   "gallery_idle": true,
+  "gallery_light_pass": true,
   "gallery_seconds": 50,
   "gallery_fit": "cover",
   "gallery_legibility": true,

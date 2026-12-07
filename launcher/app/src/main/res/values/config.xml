@@ -592,6 +592,9 @@
     <bool name="gallery_idle">false</bool>
     <!-- Crossfades only in the gallery: no focus pull, no Ken Burns drift (for a TV that stutters). -->
     <bool name="gallery_calm_motion">false</bool>
+    <!-- Now and then a soft, warm band of light crosses the gallery's picture, slowly, like sunlight moving over a
+         window (LightPass). Off with gallery_calm_motion or with animations off. A theme: "gallery_light_pass". -->
+    <bool name="gallery_light_pass">false</bool>
     <!-- How gallery pictures that are not screen-shaped are shown: "fit" (whole picture over a blurred copy of itself)
          or "cover" (always fills the screen, cropped a little above centre; the Ken Burns drift pans through the
          cropped room and never shows an edge). A theme: "gallery_fit". -->

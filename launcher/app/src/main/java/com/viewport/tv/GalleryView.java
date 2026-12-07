@@ -423,6 +423,15 @@ final class GalleryView extends FrameLayout {
         return backdrop;
     }
 
+    /** gallery_light_pass: the band of light, over the pictures and under the shades and the text. */
+    void addLightPass() {
+        LightPass l = new LightPass(getContext());
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int tall = Math.round((float) Math.hypot(dm.widthPixels, dm.heightPixels) * 1.1f);
+        backdrop.addView(l, backdrop.indexOfChild(slides) + 1,
+                new LayoutParams(l.bandWidth(), tall, Gravity.START | Gravity.CENTER_VERTICAL));
+    }
+
     /**
      * gallery_glass_clock: a large clock of glass digits (GlassClock) in place of the small thin one. Home's clock
      * still glides into it (GalleryMorph scales by the two text sizes).

@@ -30,6 +30,8 @@ final class GalleryConfig {
     boolean liquidGlass;
     /** wallpaper_blur_baked: Home's blur is painted into each picture once, never a live effect. */
     boolean blurBaked;
+    /** gallery_light_pass: a soft band of light crosses the picture now and then (LightPass). */
+    boolean lightPass;
     /** gallery_glass_clock: the gallery's clock as large glass digits (GlassClock). */
     boolean glassClock;
     /** liquid_glass_adaptive: the glass follows the picture behind it (GlassBackdrop). */
@@ -64,6 +66,8 @@ final class GalleryConfig {
                 : res.getBoolean(R.bool.gallery_legibility);
         g.glassClock = json != null ? bool(json, "gallery_glass_clock", res.getBoolean(R.bool.gallery_glass_clock))
                 : res.getBoolean(R.bool.gallery_glass_clock);
+        g.lightPass = json != null ? bool(json, "gallery_light_pass", res.getBoolean(R.bool.gallery_light_pass))
+                : res.getBoolean(R.bool.gallery_light_pass);
         g.blurBaked = json != null ? bool(json, "wallpaper_blur_baked", res.getBoolean(R.bool.wallpaper_blur_baked))
                 : res.getBoolean(R.bool.wallpaper_blur_baked);
         g.liquidGlass = json != null ? bool(json, "liquid_glass", res.getBoolean(R.bool.liquid_glass))

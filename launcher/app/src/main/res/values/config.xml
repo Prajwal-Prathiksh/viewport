@@ -607,10 +607,6 @@
     <!-- With gallery_mode, the gallery's clock is large glass digits (a frosted fill and an outline lit from above,
          as iOS's lock screen) instead of the small thin clock. A theme: "gallery_glass_clock": true. -->
     <bool name="gallery_glass_clock">false</bool>
-    <!-- With gallery_glass_clock, on a 4K TV whose interface runs at 1080p, the clock is drawn at the panel's own
-         resolution on a surface of its own (as a video player's picture is), so its edges are 4K-sharp instead of
-         scaled up twice. A theme: "gallery_clock_4k": true. -->
-    <bool name="gallery_clock_4k">false</bool>
     <!-- With wallpaper_blur, blur (and dim) each picture once when it is decoded, also on Android 12 and later, which
          could blur it live: the live blur re-blurs the whole screen on the GPU on every frame anything moves (on a TCL
          QM6K, a 26 ms median frame against 16 ms). The baked picture is a small texture the GPU stretches smoothly.

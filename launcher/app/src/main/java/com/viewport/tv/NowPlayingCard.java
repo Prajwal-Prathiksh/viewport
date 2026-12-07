@@ -63,6 +63,8 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
     private final View progressFill, progressTrack;
     private final GlassLayer glass;
     private final FrameLayout slab;
+    /** HOME: the album-coloured light round the focused card; null in the other modes. */
+    private Halo halo;
     private final LinearLayout row;
     /** MINI: the progress track that sits on the gallery's caption rule (null on HOME). */
     private MiniRule rule;
@@ -112,7 +114,11 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         slab.addView(veil, match());
         glass = new GlassLayer(ctx, radius, density);
         slab.addView(glass, match());
-        if (home) addView(slab, match());
+        if (home) {
+            halo = new Halo(ctx, radius, density);
+            addView(halo, match());
+            addView(slab, match());
+        }
         else slab.setVisibility(GONE);
 
         row = new LinearLayout(ctx);
@@ -183,6 +189,7 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
             setOnKeyListener(this::onKey);
             setOnFocusChangeListener((v, f) -> {
                 glass.setFocused(f);
+                if (halo != null && !bare) halo.animate().alpha(f ? 1f : 0f).setDuration(f ? 260 : 180).setInterpolator(Fx.ARRIVE).start();
                 // Bare: no glass to light up, so the art takes a thin bright rim.
                 if (bare && android.os.Build.VERSION.SDK_INT >= 23) art.setForeground(f ? focusRim() : null);
                 animate().scaleX(f ? 1.04f : 1f).scaleY(f ? 1.04f : 1f).setDuration(160).setInterpolator(Fx.ARRIVE).start();
@@ -215,6 +222,7 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         if (ruleTop && art.getLayoutParams().height > 0) h = row.getPaddingTop() + art.getLayoutParams().height + row.getPaddingBottom();
         if (slab.getParent() == this) {
             slab.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+            if (halo != null) halo.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
         }
         setMeasuredDimension(resolveSize(w, widthSpec), resolveSize(h, heightSpec));
     }
@@ -440,8 +448,6 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
-    /** appearance: the glass (smokier, an amber rim by night), its veil and the progress rule at the palette. */
-    /** liquid_glass: the slab's glass drawn by LiquidGlass instead of the sheen and rim. */
     /** liquid_glass: the slab's LiquidGlass (null without it), and a redraw after it changed. */
     LiquidGlass liquidGlass() {
         return glass.liquid;
@@ -460,6 +466,7 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         glass.liquid = new LiquidGlass(density);
         glass.setLayerType(LAYER_TYPE_HARDWARE, null);   // drawn once, then a quad per frame, not a dozen strokes
         glass.liquid.setNight(glass.night);
+        glass.mapWash();
         glass.invalidate();
     }
 
@@ -622,7 +629,11 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         }
         if (newArt) {
             setImage(art, t.art, shown);
-            if (mode == HOME) setImage(tint, t.tint, shown);
+            if (mode == HOME) {
+                setImage(tint, t.tint, shown);
+                glass.setWashArt(t.tint);
+                if (halo != null) halo.setArt(t.tint);
+            }
             art.setTag(t.art);
         }
         shownKey = t.key;
@@ -778,8 +789,8 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
      * caption's decorative rule beside it is 1 px, dimmer and fixed), so the two read as different things.
      */
     private static final class MiniRule extends View {
-        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
         private final int line, dot;
         private float progress = -1f;
 
@@ -831,14 +842,14 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
 
     /** The glass over the tint: GlassView's sheen and rim, the rim brighter while focused. */
     private static final class GlassLayer extends View {
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint specular = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Paint specular = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
         private final RectF rect = new RectF();
         private final float radius, density;
         private boolean focused;
         private float night;
-        private final Paint smoke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint smoke = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
         LiquidGlass liquid;
 
         void setLook(Look look) {
@@ -859,6 +870,7 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         }
 
         void setFocused(boolean f) {
+            if (f && !focused && liquid != null && liquid.refracting()) liquid.sweep(this);
             focused = f;
             if (liquid != null) liquid.setFocused(f);
             rim.setStrokeWidth((f ? 1.5f : 1f) * density);
@@ -866,8 +878,39 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
             invalidate();
         }
 
+        /** The album's blurred art; the refracting glass shows it through its body (the tint view is hidden under it). */
+        private Bitmap washArt;
+
+        void setWashArt(Bitmap b) {
+            washArt = b;
+            mapWash();
+            invalidate();
+        }
+
+        /** Centre-crops the art onto this view, as the tint view's CENTER_CROP does. */
+        void mapWash() {
+            if (liquid == null) return;
+            int w = getWidth(), h = getHeight();
+            if (washArt == null || w == 0 || h == 0) {
+                liquid.setWash(null, 0f);
+                return;
+            }
+            android.graphics.BitmapShader sh = new android.graphics.BitmapShader(washArt, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            int bw = washArt.getWidth(), bh = washArt.getHeight();
+            float k = Math.max(w / (float) bw, h / (float) bh);
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setScale(k, k);
+            m.postTranslate((w - bw * k) / 2f, (h - bh * k) / 2f);
+            sh.setLocalMatrix(m);
+            // The art is a small blurred copy stretched over the wide card: read without filtering, its pixels show as
+            // bands across the glass.
+            if (android.os.Build.VERSION.SDK_INT >= 33) sh.setFilterMode(android.graphics.BitmapShader.FILTER_MODE_LINEAR);
+            liquid.setWash(sh, 0.62f);
+        }
+
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
+            mapWash();
             int fa = fill.getAlpha(), sa = specular.getAlpha();
             fill.setShader(new LinearGradient(0, 0, 0, h, 0x2EFFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP));
             specular.setShader(new LinearGradient(0, 0, 0, h * 0.45f, 0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
@@ -904,6 +947,71 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
                 c.drawColor(night > 0f ? Look.mix(0x14FFFFFF, 0x0CFFD9A8, night) : 0x14FFFFFF);
             }
             c.drawRoundRect(rect, radius, radius, rim);
+        }
+    }
+
+    /**
+     * The focused card's light: a soft glow of the album's colour spilling a little past the card's edges, as a lit
+     * glass object casts its colour round it. It fades with the focus (the card sets its alpha); the blur is drawn by
+     * Skia's mask filter, which caches the rounded rect's mask, so a fade costs no blur per frame.
+     */
+    private static final class Halo extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final RectF r = new RectF();
+        private final float radius, density;
+
+        Halo(Context ctx, float radius, float density) {
+            super(ctx);
+            this.radius = radius;
+            this.density = density;
+            setAlpha(0f);
+            paint.setMaskFilter(new android.graphics.BlurMaskFilter(20f * density, android.graphics.BlurMaskFilter.Blur.NORMAL));
+            paint.setColor(0x00000000);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        /** The glow takes the art's average hue at full brightness, softened towards white; none without art. */
+        void setArt(Bitmap b) {
+            int c = average(b);
+            if (c == 0) {
+                paint.setColor(0);
+            } else {
+                int red = (c >> 16) & 255, g = (c >> 8) & 255, bl = c & 255;
+                int max = Math.max(1, Math.max(red, Math.max(g, bl)));
+                int hue = 0xFF000000 | (red * 255 / max) << 16 | (g * 255 / max) << 8 | (bl * 255 / max);
+                paint.setColor(0x80000000 | (Look.mix(hue, 0xFFFFFFFF, 0.3f) & 0xFFFFFF));
+            }
+            invalidate();
+        }
+
+        /** Main thread; a hardware bitmap is copied first, since only a software one can be scaled down here. */
+        private static int average(Bitmap b) {
+            if (b == null) return 0;
+            try {
+                Bitmap src = b;
+                if (b.getConfig() == Bitmap.Config.HARDWARE) src = b.copy(Bitmap.Config.ARGB_8888, false);
+                Bitmap one = Bitmap.createScaledBitmap(src, 1, 1, true);
+                return one.getPixel(0, 0) | 0xFF000000;
+            } catch (RuntimeException e) {
+                return 0;
+            }
+        }
+
+        /**
+         * One draw, so the fade's alpha can go straight onto it. With overlapping rendering Android would draw a
+         * fading view into a layer of its own bounds, and the glow past the card would be cut to a hard rectangle.
+         */
+        @Override
+        public boolean hasOverlappingRendering() {
+            return false;
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            if ((paint.getColor() >>> 24) == 0) return;
+            float in = 6f * density;   // the glow starts inside the edge, so only its soft part shows past the glass
+            r.set(in, in + 3f * density, getWidth() - in, getHeight() - in + 3f * density);
+            c.drawRoundRect(r, radius, radius, paint);
         }
     }
 }

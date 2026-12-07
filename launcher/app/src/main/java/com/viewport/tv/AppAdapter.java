@@ -1010,6 +1010,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     static final class Holder extends RecyclerView.ViewHolder {
         final View card;
+        /** The focus light over the banner (FocusGlint); null without animations. */
+        private final FocusGlint glint;
         /** item_app.xml's tile_bg: the dark card behind an icon tile, or behind a banner that has transparent parts. */
         final Drawable cardBackground;
         final ImageView banner;
@@ -1063,6 +1065,14 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 }
             });
             card.setClipToOutline(true);
+            if (animations) {
+                glint = new FocusGlint(density);
+                card.setForeground(glint);
+                card.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) ->
+                        glint.setRadius(cornerRadius(r - l, density)));
+            } else {
+                glint = null;
+            }
 
             card.setOnKeyListener((view, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
@@ -1074,6 +1084,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
             card.setOnFocusChangeListener((view, focused) -> {
                 dim(focused);
+                if (glint != null) glint.setFocused(focused);
                 view.animate().cancel();
                 banner.animate().cancel();
                 name.animate().cancel();

@@ -32,8 +32,6 @@ final class GalleryConfig {
     boolean blurBaked;
     /** gallery_glass_clock: the gallery's clock as large glass digits (GlassClock). */
     boolean glassClock;
-    /** gallery_clock_4k: the glass clock at the panel's resolution (Clock4K). */
-    boolean clock4k;
     /** liquid_glass_adaptive: the glass follows the picture behind it (GlassBackdrop). */
     boolean liquidGlassAdaptive;
     /** liquid_glass_shine: the top light drifts towards the focused item along the dock. */
@@ -66,8 +64,6 @@ final class GalleryConfig {
                 : res.getBoolean(R.bool.gallery_legibility);
         g.glassClock = json != null ? bool(json, "gallery_glass_clock", res.getBoolean(R.bool.gallery_glass_clock))
                 : res.getBoolean(R.bool.gallery_glass_clock);
-        g.clock4k = g.glassClock && (json != null ? bool(json, "gallery_clock_4k", res.getBoolean(R.bool.gallery_clock_4k))
-                : res.getBoolean(R.bool.gallery_clock_4k));
         g.blurBaked = json != null ? bool(json, "wallpaper_blur_baked", res.getBoolean(R.bool.wallpaper_blur_baked))
                 : res.getBoolean(R.bool.wallpaper_blur_baked);
         g.liquidGlass = json != null ? bool(json, "liquid_glass", res.getBoolean(R.bool.liquid_glass))

@@ -50,7 +50,7 @@
   "home_idle_clock_minutes": 5,
   "clock_wallpaper": true,
   "clock_wallpaper_dim": 20,
-  "wallpaper_blur": 36,
+  "wallpaper_blur": 16,
   "wallpaper_blur_baked": true,
   "dock_buttons": true,
   "hidden_apps": [
@@ -69,7 +69,6 @@
   "gallery_fit": "cover",
   "gallery_legibility": true,
   "gallery_glass_clock": true,
-  "gallery_clock_4k": true,
   "liquid_glass": true,
   "liquid_glass_adaptive": true,
   "liquid_glass_shine": true,

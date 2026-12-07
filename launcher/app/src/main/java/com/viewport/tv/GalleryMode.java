@@ -371,7 +371,6 @@ final class GalleryMode {
         hint.setTag(0f);
         view = new GalleryView(root.getContext(), clockFormat, cfg.calmMotion, cfg.cover);
         if (cfg.glassClock) view.useGlassClock();
-        if (cfg.clock4k) view.useClock4K();
         view.backdrop().setAlpha(0f);   // fades in; the clock and the card morph in (or fade with it)
         // Under Home's chrome, over its wallpaper: the dock and the top bar fade off above the gallery, and what shows
         // through as the gallery fades in is Home's own blurred copy of the same picture, never an empty frame.
@@ -476,6 +475,9 @@ final class GalleryMode {
         resetBrowsing();
         if (owned) cache.put(p.file, p);   // the cache owns every decoded picture; slides show them unowned
         current = view.addSlide(p, false, false);
+        // The clock's colour at once, before its first frame (a few uniforms from the picture's cached thumbnail);
+        // waiting with the shade below showed the untinted white clock through the whole opening glide.
+        tintClock(p, 0);
         // The shade only once the open has settled, with the caption: during the open Home is still drawn under the
         // gallery and this TV's GPU has no room for more translucent fill (legibility measured 9% janky frames).
         int legGen = generation;
@@ -894,7 +896,7 @@ final class GalleryMode {
         if (state == SHOWN && (morph == null || !morph.morphing() || morphSettled)) fadeChrome(artOnly ? 0f : 1f);
     }
 
-    /** The gallery's clock (with its 4K copy, which follows its alpha) and the Now playing card's holder. */
+    /** The gallery's clock and the Now playing card's holder. */
     private void fadeChrome(float to) {
         if (view == null) return;
         View[] parts = {view.clock(), view.cardHolder()};

@@ -501,19 +501,43 @@ final class WallpaperPlayer {
      * to read behind itself; null while there is none or the blur is the view's live effect (then the bitmap is
      * sharp, unlike the screen). A new shader per call: callers ask again after setOnPicture's runnable.
      */
+    /**
+     * The glass's frost, in px at 1080p, on top of the wallpaper's own blur: the glass reads a far softer copy of the
+     * picture than Home shows, so it looks frosted over a picture that stays nearly in focus, as iOS's glass does.
+     */
+    private static final float FROST_PX = 44f;
+    /** Each decoded picture's frost (a ~1/8 size, more blurred copy); weak keys, so it goes with its picture. */
+    private static final java.util.Map<Bitmap, Bitmap> FROSTS = new java.util.WeakHashMap<>();
+
+    private float scaleToScreen() {
+        return image.getResources().getDisplayMetrics().heightPixels / 1080f;
+    }
+
     android.graphics.Shader backdropShader() {
         if (current == null || current.isRecycled() || live && blur > 0 || image.getWidth() == 0) return null;
+        Bitmap frost;
+        synchronized (FROSTS) {
+            frost = FROSTS.get(current);
+        }
+        Bitmap read = frost != null ? frost : current;
         toRoot.set(image.getImageMatrix());
+        // The frost is a small copy of the picture on screen: stretched to its size, it lands exactly over it.
+        toRoot.preScale(current.getWidth() / (float) read.getWidth(), current.getHeight() / (float) read.getHeight());
         float px = image.getPivotX(), py = image.getPivotY();
         toRoot.postTranslate(-px, -py);
         toRoot.postScale(image.getScaleX(), image.getScaleY());
         toRoot.postTranslate(px + image.getLeft() + image.getTranslationX(), py + image.getTop() + image.getTranslationY());
-        android.graphics.BitmapShader s = new android.graphics.BitmapShader(current,
+        android.graphics.BitmapShader s = new android.graphics.BitmapShader(read,
                 android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
         s.setLocalMatrix(toRoot);
         // The picture is a small blurred copy stretched over the screen: sampled without filtering it would be blocks.
         if (android.os.Build.VERSION.SDK_INT >= 33) s.setFilterMode(android.graphics.BitmapShader.FILTER_MODE_LINEAR);
         return s;
+    }
+
+    /** The thumbnail of the picture on screen, or null until it is made (or while nobody listens). */
+    GlassBackdrop backdrop() {
+        return backdrop;
     }
 
     void setOnBackdrop(Runnable r) {
@@ -648,6 +672,7 @@ final class WallpaperPlayer {
             Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);
             if (decoded == null) return null;
             if (dimColor != 0) new Canvas(decoded).drawColor(dimColor);
+            Bitmap frost = Fx.softBlur(decoded, Math.max(blur, 1f) + FROST_PX * scaleToScreen());
             if (blur > 0 && !live) {
                 Bitmap soft = Fx.softBlur(decoded, blur);
                 if (soft != decoded) decoded.recycle();
@@ -656,8 +681,11 @@ final class WallpaperPlayer {
             // One copy in GPU memory instead of a software bitmap plus its texture; the decode stays off the UI
             // thread for rotations, and Home's return no longer uploads 4-8 MB to the GPU.
             Bitmap gpu = decoded.copy(Bitmap.Config.HARDWARE, false);
-            if (gpu == null) return decoded;
-            decoded.recycle();
+            if (gpu == null) gpu = decoded;
+            else decoded.recycle();
+            synchronized (FROSTS) {
+                FROSTS.put(gpu, frost);
+            }
             return gpu;
         } catch (Exception | OutOfMemoryError failure) {
             return null;

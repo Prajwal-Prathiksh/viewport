@@ -32,14 +32,14 @@ import androidx.annotation.NonNull;
 final class LiquidGlass {
     private static final int GLOW_RINGS = 5;
     private final float density;
-    private final Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint body = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     /** The lit edge: light from above, brightest along the top's middle (see lit()). */
-    private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint lift = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private final Paint lift = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     /** By night, a crisp dark hairline just outside the edge: iOS's dark glass is drawn by its shadow edge, not a white ring. */
-    private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final RectF r = new RectF();
     private float cachedL = Float.NaN, cachedT, cachedR, cachedB;
     private float night;
@@ -156,7 +156,7 @@ final class LiquidGlass {
     /** The view whose canvas this glass draws in: its place on screen maps the canvas onto the picture. */
     private View host;
     private Object runtime;   // a RuntimeShader, kept untyped so the class loads on Android 12 and older
-    private final Paint refract = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint refract = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final int[] hostXY = new int[2], rootXY = new int[2];
 
     /**
@@ -169,6 +169,60 @@ final class LiquidGlass {
         sceneBack = back;
         sceneRoot = root;
         sceneTint = tint;
+    }
+
+    /** The Now playing card's album art through the refracting body (in the host's canvas), and how much; null: none. */
+    private Shader wash;
+    private float washAmt;
+    /** The focus glint's place along the diagonal (see liquid_glass.agsl); far outside -0.3..1.3 when there is none. */
+    private float glint = -9f;
+    private static Shader noWash;
+
+    /** The album's blurred art for the refracting body; the caller maps it onto the glass's rect and redraws. */
+    void setWash(Shader art, float amount) {
+        wash = art;
+        washAmt = art == null ? 0f : amount;
+    }
+
+    /**
+     * Sweeps a band of light across the refracting glass once (focus gained), redrawing {@code v} each frame for
+     * about 0.7 s; main thread. Without refraction nothing is drawn, and the animation only costs the redraws.
+     */
+    void sweep(View v) {
+        if (glintAnim != null) glintAnim.cancel();
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(-0.3f, 1.3f);
+        a.setDuration(720);
+        a.setInterpolator(new android.view.animation.DecelerateInterpolator(1.2f));
+        a.addUpdateListener(x -> {
+            glint = (float) x.getAnimatedValue();
+            v.invalidate();
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator x) {
+                glint = -9f;
+                v.invalidate();
+            }
+        });
+        glintAnim = a;
+        a.start();
+    }
+
+    private android.animation.ValueAnimator glintAnim;
+
+    /** The picture's key light (GlassBackdrop): direction towards it, its colour, how strongly it leads. */
+    private static float lightX, lightY = -1f, lightAmount;
+    private static int lightColour = 0xFFFFFFFF;
+
+    /**
+     * Turns every refracting glass's light towards the picture's own (its direction, colour and strength); null
+     * returns it to the default light from above. Main thread; the callers redraw the glass afterwards.
+     */
+    static void setLight(GlassBackdrop b) {
+        lightX = b == null ? 0f : b.lightX;
+        lightY = b == null ? -1f : b.lightY;
+        lightAmount = b == null ? 0f : b.lightAmount;
+        lightColour = b == null ? 0xFFFFFFFF : b.lightColour;
     }
 
     /** liquid_glass_refraction: this glass bends the picture behind it, drawn in {@code v}'s canvas. */
@@ -287,6 +341,14 @@ final class LiquidGlass {
                 s.setFloatUniform("night", g.night);
                 s.setFloatUniform("focus", g.focused ? 1f : 0f);
                 s.setFloatUniform("bright", g.bright);
+                if (noWash == null) noWash = new LinearGradient(0, 0, 1, 0, 0, 0, Shader.TileMode.CLAMP);   // a plain colour (ColorShader is not public)
+                s.setInputShader("wash", g.wash != null ? g.wash : noWash);
+                s.setFloatUniform("washAmt", g.washAmt);
+                s.setFloatUniform("glint", g.glint);
+                s.setFloatUniform("lightDir", lightX, lightY);
+                s.setFloatUniform("lightAmt", lightAmount);
+                s.setColorUniform("lightCol", android.graphics.Color.pack(((lightColour >> 16) & 255) / 255f,
+                        ((lightColour >> 8) & 255) / 255f, (lightColour & 255) / 255f, 1f));
                 int t = sceneTint;
                 s.setColorUniform("tint", android.graphics.Color.argb((t >>> 24) / 255f, ((t >> 16) & 255) / 255f,
                         ((t >> 8) & 255) / 255f, (t & 255) / 255f));

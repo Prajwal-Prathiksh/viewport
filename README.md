@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://prajwal-prathiksh.github.io/viewport/"><b>Website and live demo</b></a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#what-is-on-the-tv">What is on the TV</a> ·
   <a href="#install-from-a-release">Install</a> ·
@@ -22,6 +23,9 @@ A calm, private Home screen for one TV: a TCL 55QM6K (G08) on Google TV 14. It h
 playing card that bend and take their light from the picture behind them, a moving art gallery for a screensaver with
 a glass clock, a full-screen Now playing scene, live weather, and Day, Night and Auto looks.
 The launcher itself has no internet access.
+
+**[Try it in your browser](https://prajwal-prathiksh.github.io/viewport/):** the website has the walkthrough, the
+install steps, and an interactive demo of Home, the gallery and the Now playing scene.
 
 Viewport is built on [cleanyourtv](https://github.com/Gathin23/cleanyourtv) (MIT, by Gathin23): its launcher, its
 debloat method and the tools that drive the TV over ADB. This repository keeps only what this TV needs.

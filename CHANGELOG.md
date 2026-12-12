@@ -18,10 +18,8 @@ heading.
   and More apps; Info opens the gallery as a carousel; Up rises to the weather and Down opens Now playing. Home draws
   nothing while it is still.
 - In Now playing, Up returns to Home, Left and Right seek in the track, and holding OK opens the visual-sync control.
-- The dock is a slimmer bar of the same smoked glass as the music pill; Inputs, Settings and More apps are icons
-  without names.
-- Dock logos are sized by their visible ink, so wordmarks and icons read alike, and a focused app's name starts
-  after its logo instead of running into it.
+- The slimmer dock uses the same smoked glass as the music pill. Logos are sized by their visible ink.
+- Focus glides across fixed dock icons. The name and last-opened time fade in on the left when focus settles.
 - Skipping a track with Channel Up or Down on Home raises the music pill alone for a few seconds, as a picture
   change raises its caption.
 - Holding OK on Home pins the date, weather, music pill and caption until it is held again; the choice is saved.

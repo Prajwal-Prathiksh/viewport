@@ -63,8 +63,6 @@ final class AmbientHome extends View {
     /** The dock hides when no key has come for this long. */
     private static final long DOCK_IDLE_MS = 6500;
     /** The date, pills and hints stay this long after OK, then fade over {@link #CHROME_FADE_MS}. */
-    /** Inset of the focused slot's logo and name from its edges, and the gap between them, in design pixels. */
-    private static final float SLOT_PAD = 26, LABEL_GAP = 20;
     private static final long CHROME_MS = 9300, CHROME_FADE_MS = 700;
     /** A new picture's caption shows this long, then fades over 550 ms. */
     private static final long CAPTION_MS = 4450;
@@ -105,8 +103,8 @@ final class AmbientHome extends View {
     private PictureRoll roll;
     private List<DockApps.App> apps = java.util.Collections.emptyList();
     private String[] opened = new String[0];
-    private float[] weight = new float[3], from = new float[3];
-    private int selected;
+    private DockFocus focus = new DockFocus(3, 0);
+    private final String[] toolNames;
     private boolean night, clock24, running;
     private long gallerySeconds = 50;
 
@@ -116,7 +114,7 @@ final class AmbientHome extends View {
 
     private int target = HOME;
     private float show, gallery, sourceGallery, direction;
-    private long motion, slide, moved, pressed, touched, revealed, captionAt, trackAt = Long.MIN_VALUE / 2, deadline, browseAt, last;
+    private long motion, slide, pressed, touched, revealed, captionAt, trackAt = Long.MIN_VALUE / 2, deadline, browseAt, last;
     private long minute = -1;
     private String dayText = "", dateText = "", counter = "";
     private boolean holding;
@@ -150,6 +148,8 @@ final class AmbientHome extends View {
             varied.setFontVariationSettings("'wght' " + w * 100);
             font[w] = varied.getTypeface();
         }
+        toolNames = new String[]{ctx.getString(R.string.inputs), ctx.getString(R.string.home_settings),
+                ctx.getString(R.string.app_library)};
         Locale locale = Locale.getDefault();
         dayFormat = new java.text.SimpleDateFormat("EEEE", locale);
         dateFormat = new java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMMd"), locale);
@@ -209,11 +209,9 @@ final class AmbientHome extends View {
     void setApps(List<DockApps.App> apps) {
         this.apps = apps;
         int n = apps.size() + 3;
-        weight = new float[n];
-        from = new float[n];
         opened = new String[apps.size()];
-        selected = Math.min(selected, n - 1);
-        from[selected] = 1;
+        focus = new DockFocus(n, Math.min(focus.selected(), n - 1));
+        if (target == DOCK) refreshOpened();
         invalidate();
     }
 
@@ -436,6 +434,7 @@ final class AmbientHome extends View {
             revealed = now;
             pressed = now;
             int n = apps.size();
+            int selected = focus.selected();
             if (selected < n) host.open(selected);
             else {
                 float x = 1512 + (selected - n) * 120;
@@ -446,11 +445,7 @@ final class AmbientHome extends View {
                 else host.library();
             }
         }
-        if (arrow) {
-            System.arraycopy(weight, 0, from, 0, weight.length);
-            selected = Math.floorMod(selected + dir, weight.length);
-            moved = now - 14;
-        }
+        if (arrow) focus.move(dir, now);
         invalidate();
     }
 
@@ -769,51 +764,54 @@ final class AmbientHome extends View {
 
     // ---- the dock --------------------------------------------------------------------------------
 
-    /**
-     * The focused app's slot widens to show its name and when it was last opened; the others share the rest. A logo
-     * sits centred in a narrow slot and glides to the left edge of the focused one, and the name starts after the
-     * logo's visible ink, so a wide wordmark never runs into it.
-     */
-    private void flow(float a, float press) {
+    /** The detail column owns the space for the longest name, so focus never displaces a neighbour. */
+    private void details(float a) {
+        int i = focus.label(), n = apps.size();
+        String name = i < n ? apps.get(i).label : toolNames[i - n];
+        String when = i < n ? opened[i] : null;
+        boolean seen = when != null && !when.isEmpty();
+        float ink = a * focus.opacity();
+        text(name, 130, seen ? 799 : 811, fit(name, 42, 4, -.02f, 336), 4, alpha(WHITE, ink), false, -.02f);
+        if (seen) text(when, 131, 826, fit(when, 19, 3, 0, 336), 3, alpha(WHITE, ink * .86f), false, 0);
+    }
+
+    /** Keep the tool centres aligned with their popup anchors even if an app is missing. */
+    private float centre(int i) {
         int n = apps.size();
-        if (n == 0) return;
-        float spread = 388f / n;
-        float sum = 0;
-        for (int i = 0; i < n; i++) sum += weight[i];
-        float x = 112;
-        for (int i = 0; i < n; i++) {
-            float q = weight[i];
+        return i < n ? 496 + (i + .5f) * 930 / n : 1512 + (i - n) * 120;
+    }
+
+    /** Fade between the two ends on wrap. All other steps share a single moving outline. */
+    private void highlight(float a, float press) {
+        int n = apps.size();
+        float pos = focus.position();
+        int floor = (int) Math.floor(pos);
+        int i = Math.floorMod(floor, n + 3);
+        float t = pos - floor;
+        if (i == n + 2) {
+            slab(centre(i), 1, a * (1 - t), press);
+            slab(centre(0), n == 0 ? 1 : 0, a * t, press);
+        } else {
+            slab(mix(centre(i), centre(i + 1), t), clamp(i + t - n + 1), a, press);
+        }
+    }
+
+    /** Only the narrower utility icons need a change in outline width. */
+    private void slab(float cx, float tool, float a, float press) {
+        float w = mix(138, 88, tool), h = 96 - 4 * tool - 6 * press;
+        float x = cx - w / 2, y = 796 - h / 2, radius = 25 - 3 * tool;
+        rect(x, y, w, h, radius, alpha(0xff081724, (night ? .70f : .56f) * a));
+        edge(x, y, w, h, radius, alpha(WHITE, (night ? .76f : .82f) * a), 2);
+    }
+
+    /** Anchor each mark by its visible ink, independent of transparent padding in the source bitmap. */
+    private void logos(float a) {
+        for (int i = 0; i < apps.size(); i++) {
             DockApps.App app = apps.get(i);
-            float width = 155 + 388 * q + spread * (1 - sum);
-            float rest = x + 77 + spread / 2 * (1 - sum);
-            float grow = 1 + .12f * q - .06f * press * q;
-            float inkW = app.inkWidth * grow;
-            float e = smooth(clamp((q - .25f) / .75f));
-            float cx = rest + (x + SLOT_PAD + inkW / 2 - rest) * e;
-            if (q > .005f) {
-                float y = 748 + 3 * press;
-                float h = 96 - 6 * press;
-                rect(x, y, width, h, 25, alpha(0xff081724, (night ? .70f : .56f) * q * a));
-                edge(x, y, width, h, 25, alpha(WHITE, (night ? .76f : .82f) * q * a), 2);
-                if (q > .4f) {
-                    float ink = clamp((q - .4f) / .6f) * a;
-                    float tx = x + SLOT_PAD + inkW + LABEL_GAP;
-                    float room = x + width - SLOT_PAD - tx;
-                    boolean seen = !opened[i].isEmpty();
-                    c.save();
-                    c.clipRect(tx - 2, y, x + width - 12, y + h);
-                    text(app.label, tx, seen ? 799 : 811, fit(app.label, 42, 4, -.02f, room), 4, alpha(WHITE, ink), false,
-                            -.02f);
-                    if (seen) text(opened[i], tx + 1, 826, fit(opened[i], 19, 3, 0, room), 3, alpha(WHITE, ink * .86f),
-                            false, 0);
-                    c.restore();
-                }
-            }
-            // white marks on the smoked glass, by day too; drawn by their ink box, not the padded bitmap
-            float k = inkW / (app.ink[2] - app.ink[0]) / DockApps.LOGO_W;
-            float bw = DockApps.LOGO_W * k, bh = DockApps.LOGO_H * k;
-            blit(app.logos[1], cx - (app.ink[0] + app.ink[2]) / 2 * bw, 796 - (app.ink[1] + app.ink[3]) / 2 * bh, bw, bh, a);
-            x += width;
+            float bw = app.inkWidth / (app.ink[2] - app.ink[0]);
+            float bh = bw * DockApps.LOGO_H / DockApps.LOGO_W;
+            blit(app.logos[1], centre(i) - (app.ink[0] + app.ink[2]) / 2 * bw,
+                    796 - (app.ink[1] + app.ink[3]) / 2 * bh, bw, bh, a);
         }
     }
 
@@ -825,17 +823,12 @@ final class AmbientHome extends View {
         blit(current != null ? current.dock : fallbackDock, r.left, r.top, r.width(), r.height(), a);
         // The same smoked glass as the music pill; by night a darker inset, inside the baked rim.
         if (night) rect(r.left + 2, r.top + 2, r.width() - 4, r.height() - 4, PictureRoll.DOCK_R - 1, alpha(0xff071320, .26f * a));
-        flow(a, press);
+        details(a);
+        line(488, 758, 488, 834, alpha(WHITE, .26f * a), 2);
         line(1441, 758, 1441, 834, alpha(WHITE, .26f * a), 2);
-        int n = apps.size();
-        for (int i = 0; i < 3; i++) {
-            float q = weight[n + i], x = 1512 + i * 120;
-            if (q > .01f) {
-                rect(x - 44, 750, 88, 92, 22, alpha(0xff081724, (night ? .70f : .56f) * q * a));
-                edge(x - 44, 750, 88, 92, 22, alpha(WHITE, (night ? .76f : .82f) * q * a), 2);
-            }
-            blit(tools[i], x - 49, 754, 98, 83, a);
-        }
+        highlight(a, press);
+        logos(a);
+        for (int i = 0; i < 3; i++) blit(tools[i], centre(apps.size() + i) - 49, 754, 98, 83, a);
         c.restore();
     }
 
@@ -1042,9 +1035,7 @@ final class AmbientHome extends View {
         float dt = Math.min(48, now - last);
         last = now;
         float seconds = (now % 600000) / 1000f;
-        float travel = clamp((now - moved) / 318f);
-        float t = 1 - (1 - travel) * (1 - travel) * (1 - travel) * (1 - travel);
-        for (int i = 0; i < weight.length; i++) weight[i] = mix(from[i], i == selected ? 1 : 0, t);
+        boolean focusing = focus.advance(now);
         float pressAge = (now - pressed) / 282f;
         float press = pressAge < 1 ? sin(Math.PI * Math.max(0, pressAge)) : 0;   // sin(π) is 1e-16, not 0
         show = clamp(show + dt * (target == DOCK ? 1 / 213f : -1 / 255f));
@@ -1087,7 +1078,7 @@ final class AmbientHome extends View {
             if (solo > info) c.translate(0, 26 * (1 - solo));   // alone, the pill rises into place and sinks away
             player(Math.max(info, solo) * a, seconds);
             c.restore();
-            animating |= show > 0 && show < 1 || press > 0 || f < 1 || travel < 1
+            animating |= show > 0 && show < 1 || press > 0 || f < 1 || focusing
                     || Math.max(info, solo) * a > 0 && playing && trackTitle != null;
             if (solo > 0 && (told < 400 || told >= TRACK_MS)) animating = true;
             else if (solo > 0) next = Math.min(next, trackAt + TRACK_MS);

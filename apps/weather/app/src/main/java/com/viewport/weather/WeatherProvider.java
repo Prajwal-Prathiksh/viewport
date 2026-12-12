@@ -14,13 +14,16 @@ import java.util.concurrent.Executors;
 
 /**
  * content://com.viewport.weather.provider/current[?lat=..&lon=..]: the cached reading for that place at once, or no
- * row. A missing or old reading starts one fetch in the background; when it lands, observers of /current are told
- * to query again. Nothing runs between queries: no schedule, no service, no receiver.
+ * row. /forecast answers the same way with the whole Open-Meteo reply as one JSON column (hourly and daily too). A
+ * missing or old reading starts one fetch in the background; when it lands, observers of both paths are told to
+ * query again. Nothing runs between queries: no schedule, no service, no receiver.
  */
 public final class WeatherProvider extends ContentProvider {
     static final String AUTHORITY = "com.viewport.weather.provider";
     static final Uri CURRENT = Uri.parse("content://" + AUTHORITY + "/current");
+    static final Uri FORECAST = Uri.parse("content://" + AUTHORITY + "/forecast");
     static final String[] COLUMNS = {"temp_c", "code", "high_c", "low_c", "is_day", "updated_at", "lat", "lon"};
+    static final String[] FORECAST_COLUMNS = {"json", "updated_at", "lat", "lon"};
     private static final String TAG = "ViewportWeather";
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -50,7 +53,8 @@ public final class WeatherProvider extends ContentProvider {
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
-        if (!"/current".equals(uri.getPath())) return null;
+        boolean forecast = "/forecast".equals(uri.getPath());
+        if (!forecast && !"/current".equals(uri.getPath())) return null;
         SharedPreferences p = prefs();
         double[] at = Policy.place(uri.getQueryParameter("lat"), uri.getQueryParameter("lon"),
                 Double.longBitsToDouble(p.getLong("last_lat", Double.doubleToRawLongBits(Double.NaN))),
@@ -62,15 +66,23 @@ public final class WeatherProvider extends ContentProvider {
         }
         Reading cached = load(p);
         long now = System.currentTimeMillis();
-        if (Policy.needsFetch(cached, at[0], at[1], now, p.getString("failed_key", null), p.getLong("failed_at", 0))) {
+        String json = p.getString("forecast", null);
+        // A reading can be cached without the reply (a helper that stored only the reading wrote it): /forecast then
+        // fetches at once instead of answering no row until the reading is 30 minutes old.
+        Reading checked = forecast && json == null ? null : cached;
+        if (Policy.needsFetch(checked, at[0], at[1], now, p.getString("failed_key", null), p.getLong("failed_at", 0))) {
             fetch(at[0], at[1]);
         }
-        MatrixCursor c = new MatrixCursor(COLUMNS, 1);
         Reading r = Policy.forPlace(cached, at[0], at[1]);
-        if (r != null) {
-            c.addRow(new Object[] {r.tempC, r.code, r.highC, r.lowC, r.day ? 1 : 0, r.updatedAt, r.lat, r.lon});
+        MatrixCursor c;
+        if (forecast) {
+            c = new MatrixCursor(FORECAST_COLUMNS, 1);
+            if (r != null && json != null) c.addRow(new Object[] {json, r.updatedAt, r.lat, r.lon});
+        } else {
+            c = new MatrixCursor(COLUMNS, 1);
+            if (r != null) c.addRow(new Object[] {r.tempC, r.code, r.highC, r.lowC, r.day ? 1 : 0, r.updatedAt, r.lat, r.lon});
         }
-        c.setNotificationUri(getContext().getContentResolver(), CURRENT);
+        c.setNotificationUri(getContext().getContentResolver(), forecast ? FORECAST : CURRENT);
         return c;
     }
 
@@ -84,8 +96,10 @@ public final class WeatherProvider extends ContentProvider {
             SharedPreferences.Editor e = prefs().edit();
             boolean ok = false;
             try {
-                Reading r = OpenMeteo.fetch(lat, lon, System.currentTimeMillis());
+                String body = OpenMeteo.fetch(lat, lon);
+                Reading r = OpenMeteo.parse(body, lat, lon, System.currentTimeMillis());
                 save(e, r);
+                e.putString("forecast", body);
                 e.remove("failed_key").remove("failed_at");
                 ok = true;
                 Log.i(TAG, "fetched " + key + ": " + r.tempC + " C, code " + r.code);
@@ -98,7 +112,10 @@ public final class WeatherProvider extends ContentProvider {
                     inFlight = null;
                 }
             }
-            if (ok) getContext().getContentResolver().notifyChange(CURRENT, null);
+            if (ok) {
+                getContext().getContentResolver().notifyChange(CURRENT, null);
+                getContext().getContentResolver().notifyChange(FORECAST, null);
+            }
         });
     }
 
@@ -117,7 +134,7 @@ public final class WeatherProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
-        return "vnd.android.cursor.item/vnd." + AUTHORITY + ".current";
+        return "vnd.android.cursor.item/vnd." + AUTHORITY + ("/forecast".equals(uri.getPath()) ? ".forecast" : ".current");
     }
 
     @Override

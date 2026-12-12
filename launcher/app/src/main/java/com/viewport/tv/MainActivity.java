@@ -375,6 +375,7 @@ public class MainActivity extends Activity {
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_CHANNEL_UP) nowPlaying.next();
             else nowPlaying.previous();
+            home.trackChanged();
         }
         return true;
     }

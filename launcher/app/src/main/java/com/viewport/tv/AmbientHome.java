@@ -61,9 +61,13 @@ final class AmbientHome extends View {
     /** The dock hides when no key has come for this long. */
     private static final long DOCK_IDLE_MS = 6500;
     /** The date, pills and hints stay this long after OK, then fade over {@link #CHROME_FADE_MS}. */
+    /** Inset of the focused slot's logo and name from its edges, and the gap between them, in design pixels. */
+    private static final float SLOT_PAD = 26, LABEL_GAP = 20;
     private static final long CHROME_MS = 9300, CHROME_FADE_MS = 700;
     /** A new picture's caption shows this long, then fades over 550 ms. */
     private static final long CAPTION_MS = 4450;
+    /** How long the music pill stays up alone after the track changes, like the caption after a picture change. */
+    private static final long TRACK_MS = 4450;
 
     private final Host host;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -98,7 +102,7 @@ final class AmbientHome extends View {
 
     private int target = HOME;
     private float show, gallery, sourceGallery, direction;
-    private long motion, slide, moved, pressed, touched, revealed, captionAt, deadline, browseAt, last;
+    private long motion, slide, moved, pressed, touched, revealed, captionAt, trackAt = Long.MIN_VALUE / 2, deadline, browseAt, last;
     private long minute = -1;
     private String dayText = "", dateText = "", counter = "";
     private boolean holding;
@@ -219,6 +223,7 @@ final class AmbientHome extends View {
      */
     void setTrack(String title, String artist, Bitmap art, boolean playing) {
         boolean same = title != null && title.equals(trackTitle);
+        if (title != null && trackTitle != null && !same) trackChanged();
         if (title == null || art == null) {
             if (!same) trackArt = null;   // a new track's art can arrive after its title
         } else if (!same || art != trackSource) {
@@ -228,6 +233,15 @@ final class AmbientHome extends View {
         trackTitle = title;
         trackArtist = artist;
         this.playing = playing;
+        invalidate();
+    }
+
+    /**
+     * Raises the music pill alone for {@link #TRACK_MS}, then lowers it. Called on a skip key, so the pill answers
+     * the press at once, and again when the new title arrives, which restarts the hold.
+     */
+    void trackChanged() {
+        trackAt = SystemClock.uptimeMillis();
         invalidate();
     }
 
@@ -359,7 +373,7 @@ final class AmbientHome extends View {
             if (selected < n) host.open(selected);
             else {
                 float x = 1512 + (selected - n) * 120;
-                int right = Math.round((x + 55) * getWidth() / 1920f);
+                int right = Math.round((x + 44) * getWidth() / 1920f);
                 int bottom = Math.round((PictureRoll.DOCK.top - 14) * getHeight() / 1080f);
                 if (selected == n) host.inputs(right, bottom);
                 else if (selected == n + 1) host.settings(right, bottom);
@@ -641,7 +655,11 @@ final class AmbientHome extends View {
 
     // ---- the dock --------------------------------------------------------------------------------
 
-    /** The focused app's slot widens to show its name and when it was last opened; the others share the rest. */
+    /**
+     * The focused app's slot widens to show its name and when it was last opened; the others share the rest. A logo
+     * sits centred in a narrow slot and glides to the left edge of the focused one, and the name starts after the
+     * logo's visible ink, so a wide wordmark never runs into it.
+     */
     private void flow(float a, float press) {
         int n = apps.size();
         if (n == 0) return;
@@ -649,29 +667,38 @@ final class AmbientHome extends View {
         float sum = 0;
         for (int i = 0; i < n; i++) sum += weight[i];
         float x = 112;
-        int fg = WHITE;
         for (int i = 0; i < n; i++) {
             float q = weight[i];
+            DockApps.App app = apps.get(i);
             float width = 155 + 388 * q + spread * (1 - sum);
-            float cx = x + 77 + spread / 2 * (1 - sum);
+            float rest = x + 77 + spread / 2 * (1 - sum);
+            float grow = 1 + .12f * q - .06f * press * q;
+            float inkW = app.inkWidth * grow;
+            float e = smooth(clamp((q - .25f) / .75f));
+            float cx = rest + (x + SLOT_PAD + inkW / 2 - rest) * e;
             if (q > .005f) {
                 float y = 748 + 3 * press;
                 float h = 96 - 6 * press;
                 rect(x, y, width, h, 25, alpha(0xff081724, (night ? .70f : .56f) * q * a));
                 edge(x, y, width, h, 25, alpha(WHITE, (night ? .76f : .82f) * q * a), 2);
                 if (q > .4f) {
-                    float e = clamp((q - .4f) / .6f) * a;
+                    float ink = clamp((q - .4f) / .6f) * a;
+                    float tx = x + SLOT_PAD + inkW + LABEL_GAP;
+                    float room = x + width - SLOT_PAD - tx;
+                    boolean seen = !opened[i].isEmpty();
                     c.save();
-                    c.clipRect(x + 108, y, x + width - 8, y + 96);
-                    DockApps.App app = apps.get(i);
-                    text(app.label, x + 114, 799, app.label.length() > 9 ? 39 : 44, 4, alpha(fg, e), false, -.03f);
-                    text(opened[i], x + 116, 827, 19, 3, alpha(fg, e * .91f), false, 0);
+                    c.clipRect(tx - 2, y, x + width - 12, y + h);
+                    text(app.label, tx, seen ? 799 : 811, fit(app.label, 42, 4, -.02f, room), 4, alpha(WHITE, ink), false,
+                            -.02f);
+                    if (seen) text(opened[i], tx + 1, 826, fit(opened[i], 19, 3, 0, room), 3, alpha(WHITE, ink * .86f),
+                            false, 0);
                     c.restore();
                 }
             }
-            float s = .54f + .13f * q - .06f * press * q;
-            Bitmap logo = apps.get(i).logos[1];   // white marks on the smoked glass, by day too
-            blit(logo, cx - 75 * s, 796 - 63 * s, 150 * s, 126 * s, a);
+            // white marks on the smoked glass, by day too; drawn by their ink box, not the padded bitmap
+            float k = inkW / (app.ink[2] - app.ink[0]) / DockApps.LOGO_W;
+            float bw = DockApps.LOGO_W * k, bh = DockApps.LOGO_H * k;
+            blit(app.logos[1], cx - (app.ink[0] + app.ink[2]) / 2 * bw, 796 - (app.ink[1] + app.ink[3]) / 2 * bh, bw, bh, a);
             x += width;
         }
     }
@@ -913,6 +940,8 @@ final class AmbientHome extends View {
         long age = now - revealed;
         float chrome = Math.max(show, (1 - smooth((age - CHROME_MS) / (float) CHROME_FADE_MS)) * ease(age / 240f));
         float note = 1 - smooth((now - captionAt - CAPTION_MS) / 550f);
+        long told = now - trackAt;
+        float tune = told < 0 || told > TRACK_MS + 550 ? 0 : ease(told / 400f) * (1 - smooth((told - TRACK_MS) / 550f));
         float a = 1 - smooth(gallery * 3.8f);
         boolean animating = u < 1 || now - browseAt < 480;
         // The earliest moment something changes while nothing moves: a fade starting, the dock timing out.
@@ -929,9 +958,15 @@ final class AmbientHome extends View {
                 text(dateText, 107, 159, 29, 3, alpha(WHITE, a * chrome * .89f), false, 0);
             }
             weather(chrome * a);
-            player(chrome * a, seconds);
+            float solo = target == HOME ? tune : 0;
+            c.save();
+            if (solo > chrome) c.translate(0, 26 * (1 - solo));   // alone, the pill rises into place and sinks away
+            player(Math.max(chrome, solo) * a, seconds);
+            c.restore();
             animating |= show > 0 && show < 1 || press > 0 || f < 1 || travel < 1
-                    || chrome * a > 0 && playing && trackTitle != null;
+                    || Math.max(chrome, solo) * a > 0 && playing && trackTitle != null;
+            if (solo > 0 && (told < 400 || told >= TRACK_MS)) animating = true;
+            else if (solo > 0) next = Math.min(next, trackAt + TRACK_MS);
             if (age < 240 || age >= CHROME_MS && age < CHROME_MS + CHROME_FADE_MS) animating = true;
             else if (age < CHROME_MS) next = revealed + CHROME_MS;
             long shown = now - captionAt;

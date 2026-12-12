@@ -20,6 +20,10 @@ heading.
 - In Now playing, Up returns to Home, Left and Right seek in the track, and holding OK opens the visual-sync control.
 - The dock is a slimmer bar of the same smoked glass as the music pill; Inputs, Settings and More apps are icons
   without names.
+- Dock logos are sized by their visible ink, so wordmarks and icons read alike, and a focused app's name starts
+  after its logo instead of running into it.
+- Skipping a track with Channel Up or Down on Home raises the music pill alone for a few seconds, as a picture
+  change raises its caption.
 - The Now playing scene has three new spectrum designs, Orbit, Tide and Prism, switched with Down; the
   cover takes its colours across the whole scene, and the scene runs at a steady 60 fps.
 - The Now playing scene takes its accent the way Android takes one from the wallpaper (Material You's colour

@@ -37,12 +37,19 @@ final class DockApps {
     /** Dock slots the design has room for. */
     static final int MAX = 6;
 
+    /** Bounds of a resting logo's ink, in design pixels: a wide wordmark and a square icon read the same size. */
+    private static final float INK_MAX_W = 96, INK_MAX_H = 52, INK_AREA = 3000;
+
     /** One dock entry. {@code logos[0]} is the Day mark, {@code logos[1]} the Night one. */
     static final class App {
         final String pkg, label;
         final Bitmap[] logos;
         final ComponentName component;
         final boolean leanback;
+        /** The night mark's visible ink as fractions of the bitmap: left, top, right, bottom. */
+        final float[] ink;
+        /** The ink's width at rest, in design pixels, after {@link #INK_MAX_W}, {@link #INK_MAX_H} and the area cap. */
+        final float inkWidth;
 
         App(String pkg, String label, Bitmap[] logos, ComponentName component, boolean leanback) {
             this.pkg = pkg;
@@ -50,7 +57,30 @@ final class DockApps {
             this.logos = logos;
             this.component = component;
             this.leanback = leanback;
+            ink = ink(logos[1]);
+            float w = (ink[2] - ink[0]) * LOGO_W, h = (ink[3] - ink[1]) * LOGO_H;
+            float k = Math.min(Math.min(INK_MAX_W / w, INK_MAX_H / h), (float) Math.sqrt(INK_AREA / (w * h)));
+            inkWidth = w * k;
         }
+    }
+
+    /** Scans the alpha channel for the mark's bounding box; the asset logos carry wide transparent margins. */
+    static float[] ink(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        int l = w, t = h, r = -1, btm = -1;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if ((px[y * w + x] >>> 24) < 24) continue;
+                if (x < l) l = x;
+                if (x > r) r = x;
+                if (y < t) t = y;
+                if (y > btm) btm = y;
+            }
+        }
+        if (r < l || btm < t) return new float[]{0, 0, 1, 1};
+        return new float[]{l / (float) w, t / (float) h, (r + 1) / (float) w, (btm + 1) / (float) h};
     }
 
     private DockApps() {

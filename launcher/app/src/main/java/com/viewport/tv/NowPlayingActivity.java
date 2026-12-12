@@ -1,6 +1,5 @@
 package com.viewport.tv;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AppOpsManager;
 import android.content.ComponentName;
@@ -8,7 +7,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
@@ -22,26 +20,25 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
-import android.os.SystemClock;
 import android.util.Log;
-import android.view.Choreographer;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.FrameLayout;
 
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * now_playing_scene: the full-screen Now playing scene, opened by OK on Home's Now playing card. The cover flies out
- * of the card's art and turns once in 3D while the scene fades in over Home (the window is translucent); Back plays it
- * in reverse into the card. The moving parts are drawn by {@link NowPlayingRenderer}; the text sits in
- * {@link NowPlayingText} above it.
+ * of the card's art while the scene fades in over Home (the window is translucent); Back or Home flies it back into
+ * the card. Everything on screen is drawn by {@link NowPlayingRenderer}, in one of three designs: Orbit, Tide and
+ * Prism.
  *
- * Remote: OK plays or pauses, Left and Right seek (hold to scrub), Up and Down move the equalizer later or earlier
- * against the sound (kept in preferences), Channel Up and Down skip tracks.
+ * Remote: Left and Right switch the design (kept in preferences), OK plays or pauses, Up and Down move the spectrum
+ * later or earlier against the sound (kept in preferences), Channel Up and Down skip tracks.
  *
- * Privacy: the equalizer reads the output mix through a Visualizer, which Android files under RECORD_AUDIO.
+ * Privacy: the spectrum comes from a Visualizer on the output mix, which Android files under RECORD_AUDIO.
  * build-and-install grants the permission with its app-op set to {@code ignore}, but Android resets the uid's mode to
  * {@code foreground} at every boot, and an app cannot set it back. So the guarantee that no microphone is read is the
  * code's: nothing in the launcher opens one, and CI fails a build that names AudioRecord, MediaRecorder or
@@ -54,9 +51,7 @@ public class NowPlayingActivity extends Activity {
     static final String EXTRA_PACKAGE = "package";
     /** float[]{centre x, centre y, size, corner radius} of the Home card's art, in screen pixels. */
     static final String EXTRA_FROM = "from";
-    /** The Home card's glass: left, top, width, height and corner radius in screen pixels; the scene grows out of it. */
-    static final String EXTRA_CARD = "card";
-    private static final String PREFS = "now_playing_scene", SYNC_MS = "sync_ms";
+    private static final String PREFS = "now_playing_scene", SYNC_MS = "sync_ms", DESIGN = "design";
 
     /** Home's side of the flight; set by MainActivity before it starts the scene, main thread only. */
     interface Host {
@@ -81,46 +76,35 @@ public class NowPlayingActivity extends Activity {
 
     private NowPlayingRenderer gl;
     private final Handler main = new Handler(Looper.getMainLooper());
+    /** Builds each track's sleeve, lettering and palette off the main and GL threads. */
+    private final ExecutorService loader = Executors.newSingleThreadExecutor();
     private GLSurfaceView surface;
-    private NowPlayingText words;
     private Visualizer vis;
     private MediaController controller;
-    private Bitmap shownArt;
     private AudioManager audio;
     private boolean closing, covered;
 
     private final MediaController.Callback cb = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata m) { applyMeta(m); }
-        @Override public void onPlaybackStateChanged(PlaybackState s) { gl.state = s; showPaused(isPaused(s)); }
+        @Override public void onPlaybackStateChanged(PlaybackState s) { gl.state = s; }
         @Override public void onSessionDestroyed() { close(); }
     };
 
+    /** The music stream's volume, polled: volume keys never reach the app, and the Visualizer's data is normalised. */
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            words.setTimes(gl.position(), gl.duration);
-            int v = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
-            boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
-            // The Visualizer's data is normalised, so the loudness comes from the volume. Volume steps are about equal
-            // steps in decibels: 1.5 dB a step, full height at 10 (the usual listening level), a faint ripple at 1.
-            gl.volume = muted || v == 0 ? 0f : (float) Math.pow(10, 1.5 * (Math.min(v, 10) - 10) / 20.0);
-            words.setVolume(v, muted);
+            int step = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+            boolean quiet = step == 0 || audio.isStreamMute(AudioManager.STREAM_MUSIC);
+            // Most travel in the low steps of the TV's 100-step scale, where it is usually listened to.
+            gl.output = quiet ? 0 : (float) (1.48 * step / (step + 4.8));
             main.postDelayed(this, 100);
-        }
-    };
-
-    /** Keeps the text's fade in step with the GL scene's while the cover flies; idle once it has settled. */
-    private final Choreographer.FrameCallback fadeText = new Choreographer.FrameCallback() {
-        @Override public void doFrame(long frameTimeNanos) {
-            long ms = SystemClock.uptimeMillis();
-            words.setAlpha(gl.wordsFade(gl.appear(ms)));
-            if (!gl.settled(ms) || closing) Choreographer.getInstance().postFrameCallback(this);
         }
     };
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        gl = new NowPlayingRenderer(getAssets());
+        gl = new NowPlayingRenderer(this, prefs().getInt(DESIGN, 0));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         audio = getSystemService(AudioManager.class);
         gl.delayMs = prefs().getInt(SYNC_MS, 60);
@@ -130,14 +114,15 @@ public class NowPlayingActivity extends Activity {
             float k = 1920f / getResources().getDisplayMetrics().widthPixels;
             gl.flyFrom(from[0] * k, from[1] * k, from[2] * k, from[3] * k);
         }
-        float[] card = getIntent().getFloatArrayExtra(EXTRA_CARD);
-        if (card != null && card.length == 5) {
-            float k = 1920f / getResources().getDisplayMetrics().widthPixels;
-            gl.growFrom(card[0] * k, card[1] * k, card[2] * k, card[3] * k, card[4] * k);
-        }
         gl.onFirstFrame = () -> setCovered(true);
+        // Once open, the scene is made opaque: while it is translucent, SurfaceFlinger composites Home under it on the
+        // GPU every frame, as two 4K layers, and on this TV the spectrum then misses frames. Opaque, Home stops (as for
+        // any app in front, but keeping its focus: TileRefresh.onStopUnderScene) and the scene is a single layer the
+        // display scales without the GPU.
+        gl.onEntered = () -> {
+            if (!closing && Build.VERSION.SDK_INT >= 30) setTranslucent(false);
+        };
 
-        FrameLayout root = new FrameLayout(this);
         surface = new GLSurfaceView(this);
         surface.setEGLContextClientVersion(3);
         // An alpha channel, so Home shows through the scene while it fades in and out.
@@ -146,17 +131,11 @@ public class NowPlayingActivity extends Activity {
         surface.setPreserveEGLContextOnPause(true);
         surface.setRenderer(gl);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
-        root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
-        words = new NowPlayingText(this);
-        words.setSync(gl.delayMs, false);
-        words.setAlpha(0);
-        root.addView(words, new FrameLayout.LayoutParams(-1, -1));
-        setContentView(root);
-        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        setContentView(surface);
+        surface.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         attachSession(getIntent().getStringExtra(EXTRA_PACKAGE));
         startVisualizer();
-        Choreographer.getInstance().postFrameCallback(fadeText);
     }
 
     @Override
@@ -187,6 +166,7 @@ public class NowPlayingActivity extends Activity {
     protected void onDestroy() {
         if (vis != null) vis.release();
         if (controller != null) controller.unregisterCallback(cb);
+        loader.shutdownNow();
         setCovered(false);
         super.onDestroy();
     }
@@ -210,7 +190,8 @@ public class NowPlayingActivity extends Activity {
     private void close() {
         if (closing) return;
         closing = true;
-        main.removeCallbacks(sendSeek);
+        // Home starts drawing again under the flight back; the scene stays nearly opaque for its first frames.
+        if (Build.VERSION.SDK_INT >= 30) setTranslucent(true);
         gl.close(() -> {
             setCovered(false);
             // One more frame for Home to draw its art before this window, with the cover on top of it, goes.
@@ -219,16 +200,26 @@ public class NowPlayingActivity extends Activity {
                 overridePendingTransition(0, 0);
             }, 32);
         });
-        Choreographer.getInstance().postFrameCallback(fadeText);
     }
 
+    /** Held keys act once: a design switch or a transport command per press, so nothing piles up behind a hold. */
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
         if (closing) return true;
+        if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (e.getRepeatCount() == 0) {
+                int n = NowPlayingRenderer.DESIGNS.length;
+                int design = Math.floorMod(gl.variant + (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1), n);
+                gl.variant = design;
+                gl.toast("0" + (design + 1) + "   " + NowPlayingRenderer.DESIGNS[design]);
+                prefs().edit().putInt(DESIGN, design).apply();
+            }
+            return true;
+        }
         if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
             gl.delayMs = Math.max(0, Math.min(600, gl.delayMs + (code == KeyEvent.KEYCODE_DPAD_UP ? 20 : -20)));
+            gl.toast("SYNC   " + gl.delayMs + " MS");
             prefs().edit().putInt(SYNC_MS, gl.delayMs).apply();
-            words.setSync(gl.delayMs, true);
             return true;
         }
         if (controller == null) return super.onKeyDown(code, e);
@@ -237,15 +228,9 @@ public class NowPlayingActivity extends Activity {
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 if (e.getRepeatCount() == 0) {
-                    // The look changes at the press; the player's own state follows a moment later and agrees.
-                    if (shownPaused) controller.getTransportControls().play();
-                    else controller.getTransportControls().pause();
-                    showPaused(!shownPaused);
+                    if (gl.playing()) controller.getTransportControls().pause();
+                    else controller.getTransportControls().play();
                 }
-                return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT:
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
-                seekKey(code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1, e.getRepeatCount());
                 return true;
             case KeyEvent.KEYCODE_CHANNEL_UP:
             case KeyEvent.KEYCODE_CHANNEL_DOWN:
@@ -257,83 +242,6 @@ public class NowPlayingActivity extends Activity {
             default:
                 return super.onKeyDown(code, e);
         }
-    }
-
-    @Override
-    public boolean onKeyUp(int code, KeyEvent e) {
-        if ((code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && scrubDir != 0) {
-            long end = gl.position();
-            scrubDir = 0;
-            gl.previewSentAt = Long.MAX_VALUE;
-            gl.previewPos = end;
-            gl.endScrub();
-            seekTarget = end;
-            main.postDelayed(sendSeek, SETTLE_MS);
-            return true;
-        }
-        return super.onKeyUp(code, e);
-    }
-
-    // ---- seeking ----
-
-    /** How long the bar must rest after the last tap or release before the one seek is sent. */
-    private static final long SETTLE_MS = 800;
-    private long seekTarget = -1;
-    private int scrubDir;
-    private final Runnable sendSeek = () -> {
-        if (controller == null || seekTarget < 0) return;
-        controller.getTransportControls().seekTo(seekTarget);
-        gl.previewSentAt = SystemClock.elapsedRealtime();
-        seekTarget = -1;
-    };
-
-    /**
-     * Seeking as on a phone: the song plays on where it was while the bar moves, and only once the bar has rested for
-     * SETTLE_MS does a single seek go to the player. A tap moves the bar 10 s (it glides there); holding the key
-     * slides it on the renderer's own clock, faster the longer it is held.
-     */
-    private void seekKey(int dir, int repeat) {
-        if (repeat > 0) {
-            if (scrubDir != 0) return;
-            main.removeCallbacks(sendSeek);
-            long base = seekTarget >= 0 ? seekTarget : gl.position();
-            seekTarget = -1;
-            scrubDir = dir;
-            gl.scrub(base, dir);
-            return;
-        }
-        long base = seekTarget >= 0 ? seekTarget : gl.position();
-        long d = gl.duration;
-        seekTarget = Math.max(0, Math.min(d > 0 ? d - 1000 : Long.MAX_VALUE, base + dir * 10_000L));
-        gl.previewSentAt = Long.MAX_VALUE;
-        gl.previewPos = seekTarget;
-        words.setTimes(seekTarget, d);
-        main.removeCallbacks(sendSeek);
-        main.postDelayed(sendSeek, SETTLE_MS);
-    }
-
-    // ---- play and pause ----
-
-    private boolean shownPaused;
-    private ValueAnimator pauseAnim;
-
-    /** Buffering after a play still counts as playing, so the look doesn't flicker grey while the player starts. */
-    private static boolean isPaused(PlaybackState s) {
-        return s == null || s.getState() == PlaybackState.STATE_PAUSED || s.getState() == PlaybackState.STATE_STOPPED
-                || s.getState() == PlaybackState.STATE_NONE;
-    }
-
-    /** Eases the whole scene into or out of the paused look: grey, dimmer, the strings frozen, the text held. */
-    private void showPaused(boolean p) {
-        if (p == shownPaused) return;
-        shownPaused = p;
-        gl.paused = p;
-        words.setFrozen(p);
-        float from = pauseAnim == null ? (p ? 0 : 1) : (float) pauseAnim.getAnimatedValue();
-        if (pauseAnim != null) pauseAnim.cancel();
-        pauseAnim = ValueAnimator.ofFloat(from, p ? 1 : 0).setDuration(p ? 660 : 360);
-        pauseAnim.addUpdateListener(a -> words.setPause((float) a.getAnimatedValue()));
-        pauseAnim.start();
     }
 
     // ---- the session ----
@@ -359,27 +267,16 @@ public class NowPlayingActivity extends Activity {
         }
         controller.registerCallback(cb, main);
         gl.state = controller.getPlaybackState();
-        showPaused(isPaused(gl.state));
         applyMeta(controller.getMetadata());
     }
 
+    /** Each new recording replaces the scene's track once its sleeve is built; refreshes of the same one are dropped. */
     private void applyMeta(MediaMetadata m) {
         if (m == null) return;
-        Bitmap art = null;
-        for (String k : new String[]{MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART,
-                MediaMetadata.METADATA_KEY_DISPLAY_ICON}) {
-            art = m.getBitmap(k);
-            if (art != null) break;
-        }
-        gl.duration = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
-        if (art != null && (shownArt == null || !art.sameAs(shownArt))) {
-            shownArt = art;
-            Bitmap soft = art.copy(Bitmap.Config.ARGB_8888, false);
-            // The backdrop's blur: 48 px square, box-blurred three times; the GPU stretches it to the screen.
-            gl.setArt(soft, Fx.softBlur(Bitmap.createScaledBitmap(soft, 384, 384, true), 41));
-        }
-        words.setTrack(m.getString(MediaMetadata.METADATA_KEY_TITLE), m.getString(MediaMetadata.METADATA_KEY_ARTIST),
-                m.getString(MediaMetadata.METADATA_KEY_ALBUM), gl.color1());
+        loader.execute(() -> {
+            NowPlayingTrack track = new NowPlayingTrack(this, m);
+            if (!track.matches(gl.next)) gl.next = track;
+        });
     }
 
     // ---- the equalizer ----
@@ -419,24 +316,14 @@ public class NowPlayingActivity extends Activity {
         }
     }
 
-    /**
-     * The intent that opens the scene from the card whose art is {@code art}; {@code card} (its glass, with a corner
-     * radius of {@code cardRadius} unscaled pixels) is where the scene grows from, or null to fade in without it.
-     */
-    static Intent intent(Context ctx, String pkg, View art, View card, float cardRadius) {
+    /** The intent that opens the scene from the Home card whose art is {@code art}: the cover flies out of it. */
+    static Intent intent(Context ctx, String pkg, View art) {
         int[] at = new int[2];
         art.getLocationOnScreen(at);
         float w = art.getWidth() * art.getScaleX();
         float r = Math.min(10 * ctx.getResources().getDisplayMetrics().density, art.getWidth() * 0.12f) * art.getScaleX();
-        Intent i = new Intent(ctx, NowPlayingActivity.class)
+        return new Intent(ctx, NowPlayingActivity.class)
                 .putExtra(EXTRA_PACKAGE, pkg)
                 .putExtra(EXTRA_FROM, new float[]{at[0] + w / 2, at[1] + art.getHeight() * art.getScaleY() / 2, w, r});
-        if (card != null && card.getWidth() > 0) {
-            int[] c = new int[2];
-            card.getLocationOnScreen(c);   // includes the focus scale, as the card is drawn
-            float s = card.getScaleX();
-            i.putExtra(EXTRA_CARD, new float[]{c[0], c[1], card.getWidth() * s, card.getHeight() * card.getScaleY(), cardRadius * s});
-        }
-        return i;
     }
 }

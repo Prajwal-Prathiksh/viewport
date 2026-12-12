@@ -10,6 +10,7 @@
     "4184:com.spotify.tv.android",
     "4099:com.amazon.amazonvideo.livingroom",
     "4160:com.apple.atve.androidtv.appletv",
+    "4141:input:com.tcl.tvinput/.TvPassThroughService/HW15",
     "4001:inputs"
   ],
   "dock_apps": [

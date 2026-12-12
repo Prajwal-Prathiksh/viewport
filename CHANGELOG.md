@@ -9,6 +9,7 @@ heading.
 ### Added
 - A Blu-ray tile after Apple TV that switches straight to the player on HDMI 1, with its own 4K Ultra HD
   artwork; the dock has six columns, so its tiles are a little smaller.
+- The remote's Disney+ button switches straight to the Blu-ray player on HDMI 1.
 
 ## 1.5 (2026-12-06)
 

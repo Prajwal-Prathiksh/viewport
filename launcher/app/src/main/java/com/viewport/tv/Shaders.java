@@ -9,9 +9,9 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Reads GLSL ES shaders from {@code assets/shaders/} and prepares them for the driver, which knows neither of the two
- * things the files use: a line {@code #include "name"} is replaced by that file (one level, for shared snippets such as
- * grade.glsl), and {@code defines} (e.g. {@code "#define PTS 192\n"}) go in right after the {@code #version} line, so
- * sizes stay defined once, in Java. scripts/check_shaders.py prepares them the same way and compiles them with
+ * things the files use: a line {@code #include "name"} is replaced by that file (one level, for shared snippets), and
+ * {@code defines} (lines such as {@code "#define N 64\n"}) go in right after the {@code #version} line, so sizes can stay
+ * defined once, in Java. scripts/check_shaders.py prepares them the same way and compiles them with
  * glslangValidator in CI; keep the two in step.
  */
 final class Shaders {

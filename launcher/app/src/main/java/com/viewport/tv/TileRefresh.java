@@ -25,6 +25,14 @@ final class TileRefresh {
         refocus = true;
     }
 
+    /**
+     * The launcher's own Now playing scene went opaque over Home: the tiles stay, and the focus stays on the card the
+     * scene opened from, where its cover lands on the way back.
+     */
+    void onStopUnderScene() {
+        started = false;
+    }
+
     /** Home pressed while Home is in front: back to the first tile. */
     void onHomeAgain() {
         refocus = true;

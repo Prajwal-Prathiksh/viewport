@@ -463,11 +463,6 @@ final class NowPlayingCard extends FrameLayout implements NowPlaying.Listener {
         return glass;
     }
 
-    /** The glass's corner radius in pixels, before the focus scale. */
-    float glassRadius() {
-        return glass.radius;
-    }
-
     void useLiquidGlass() {
         glass.liquid = new LiquidGlass(density);
         glass.setLayerType(LAYER_TYPE_HARDWARE, null);   // drawn once, then a quad per frame, not a dozen strokes

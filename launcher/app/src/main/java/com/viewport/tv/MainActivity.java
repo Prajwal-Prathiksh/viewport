@@ -1454,7 +1454,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         clockRefresh.stop();
         handler.removeCallbacks(clockCheck);
         stopped = true;
-        tileRefresh.onStop();
+        if (NowPlayingActivity.inFront()) tileRefresh.onStopUnderScene();
+        else tileRefresh.onStop();
         // With a key helper on, the process stays in the foreground: Android sends RUNNING_LOW once, often while
         // Home is still in front (which keeps everything), and calls onTrimMemory again only when the level
         // changes. Read the level now that Home is gone, so the tiles go even when the callback came too early.
@@ -1577,7 +1578,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         View art = homeCard.artView();
         NowPlayingActivity.host = covered -> art.setAlpha(covered ? 0f : 1f);
         try {
-            startActivity(NowPlayingActivity.intent(this, t.pkg, art, homeCard.glassView(), homeCard.glassRadius()));
+            startActivity(NowPlayingActivity.intent(this, t.pkg, art));
             overridePendingTransition(0, 0);
             return true;
         } catch (RuntimeException e) {

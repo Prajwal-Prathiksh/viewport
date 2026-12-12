@@ -14,6 +14,10 @@ heading.
 - The remote's Disney+ button switches straight to the Blu-ray player on HDMI 1.
 
 ### Changed
+- The Now playing scene has three new spectrum designs, Orbit, Tide and Prism, switched with Left and Right; the
+  cover takes its colours across the whole scene, and the scene runs at a steady 60 fps.
+- The Now playing scene takes its accent the way Android takes one from the wallpaper (Material You's colour
+  scorer): the colour that covers the cover wins over a small bright logo, and a muted cover gives a soft accent.
 - The screensaver opens behind a reflected edge sweeping over Home, pictures change with a depth dissolve, and the
   glass clock reflects the picture's colour and light.
 

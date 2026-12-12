@@ -1,677 +1,437 @@
 package com.viewport.tv;
 
+import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.media.session.PlaybackState;
 import android.opengl.GLES30;
 import android.opengl.GLSurfaceView;
 import android.opengl.GLUtils;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
-import java.nio.ShortBuffer;
+import java.util.HashMap;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
+import static android.opengl.GLES30.*;
+
 /**
- * Everything that moves in the Now playing scene, drawn by the GPU in 1920x1080 design pixels. The strings' geometry
- * is fixed: one static vertex buffer of (point, line, side) triples, whose vertex shader rebuilds every line's shape,
- * perspective and carrier wave from a history texture of spectrum rows. The backdrop is baked into a texture and
- * re-drawn only when the cover, the palette or the paused look changes.
- * Runs on the GLSurfaceView's render thread; the setters are called from the main and visualizer threads.
+ * Everything in the Now playing scene, on one GL timeline in 1920x1080 design pixels: the atmosphere at quarter
+ * resolution, then one of three spectrum designs (Orbit, a tilted ring of filaments; Tide, a sheet of silk beside the
+ * cover; Prism, glass fins on either side), the sleeve, the lettering and the progress rail at display resolution.
+ * Left and Right cross-fade between the designs; a track change morphs the cover, the lettering and the palette.
+ *
+ * The window is translucent: the atmosphere's alpha carries the scene's fade over Home, and the cover flies from the
+ * Home card's art ({@link #flyFrom}) and back into it ({@link #close}). Runs on the GLSurfaceView's render thread; the
+ * volatile fields and the setters are written from the main and visualizer threads.
  */
 final class NowPlayingRenderer implements GLSurfaceView.Renderer {
-    /** PTS and HIST also size the strings' vertex shader: Shaders inserts them as #defines (see onSurfaceCreated). */
-    static final int BANDS = 64, HIST = 48, PTS = 192;
-    private final android.content.res.AssetManager assets;
+    static final String[] DESIGNS = {"ORBIT", "TIDE", "PRISM"};
+    private static final int BANDS = 64, ROWS = 48;
+    private static final long ENTER_MS = 1000, EXIT_MS = 700, TOAST_MS = 2100;
+    private static final float CORNER = 22;
 
-    /** The shaders are read from {@code assets/shaders/} whenever the GL surface is created. */
-    NowPlayingRenderer(android.content.res.AssetManager assets) {
-        this.assets = assets;
-    }
-    static final float COVER_X = 150, COVER_Y = 150, COVER = 470, TEXT_X = COVER_X + COVER + 110, PROG_Y = 560, RIGHT = 1770;
-
-    private final float[] target = new float[BANDS];
-    // Raw band levels in dB from the visualizer thread, timestamped, so the picture can be held back to meet the
-    // sound: the soundbar plays the mix later than Android hands it to the Visualizer.
-    private final float[][] frameDb = new float[32][BANDS];
-    private final long[] frameAt = new long[32];
-    private int frameN;
-    private long usedAt;
-    private final float[] ceil = new float[BANDS];
-    private float globalCeil = 30, bassAvg, kick, meanDb;
-    volatile int delayMs = 120;
-    /** 0..1 from the TV's volume: the Visualizer's data is normalised, so loudness has to come from here. */
-    volatile float volume = 1;
-    /** A seek sent to the player and not yet confirmed: the bar shows it at once instead of jumping back. */
-    volatile long previewPos = -1, previewSentAt = Long.MAX_VALUE;
-    private volatile long scrubBase = -1, scrubAt;
-    private volatile int scrubDir;
-    private float shownF;
-    /** The paused look, set from the main thread the moment OK is pressed; the scene eases into it on its own. */
-    volatile boolean paused;
-    private float pauseT, pauseE, sat = 1, dim = 1, bakedSat = -1;
-    private double strClock;
-    private long lastDrawMs;
-
-    /** Starts a scrub from {@code base}: the position then runs on its own, faster the longer the key is held. */
-    void scrub(long base, int dir) {
-        scrubAt = SystemClock.uptimeMillis();
-        scrubDir = dir;
-        scrubBase = base;
-    }
-
-    void endScrub() { scrubBase = -1; }
+    private final Context context;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    volatile NowPlayingTrack next;
     volatile PlaybackState state;
-    volatile long duration;
-    private volatile float[] c1 = rgb(0xFF8C7CFF), c2 = rgb(0xFF4FD1FF), c3 = rgb(0xFFFFC6E0);
-    private volatile Bitmap pendingCover, pendingBlur;
-
-    private final float[][] layer = new float[3][BANDS];
-    private final FloatBuffer row = floats(PTS);
-    /** The whole history on the CPU, uploaded in full each frame into the next of three textures (see draw). */
-    private final FloatBuffer histCpu = floats(PTS * HIST);
-    private final int[] histTex = new int[3];
-    private int histIdx;
-    private int head;
-    private float squigAmp;
-    private long changeAt = -100_000;
-    private boolean hasArt, hasPrev;
-    private int cur;
-
-    private int quadVbo, strVbo, strIbo;
-    private final int[] blurTex = new int[2], coverTex = new int[2];
-    private Prog bg, str, cover, prog, blit, glow, meter, reveal, rim;
-    private float level;
-    private int fbo, fboTex, bakedCur = -1;
-    private float[] bakedC1;
-
-
-    // ---- opening from the Home card, and closing back into it ----
-
-    /** The flight: the cover leaves the Home card's art, turns once in 3D and lands as the big cover. */
-    static final long OPEN_MS = 950, CLOSE_MS = 700;
-    /** The Home card's art in design pixels (centre, size, corner radius); size < 0 when there is none to fly from. */
-    private volatile float fromX, fromY, fromSize = -1, fromRad;
-    private volatile long openAt = -1, closeAt = -1;
-    private volatile Runnable onClosed;
-    /** Run on the main thread once the first frame, with the cover still on the Home card's art, is drawn. */
+    volatile int variant;
+    /** 0..~1.2 from the TV's volume: the Visualizer's data is normalised, so loudness has to come from here. */
+    volatile float output;
+    /** How far the spectrum is held back to meet the sound: a soundbar plays the mix later than Android hands it over. */
+    volatile int delayMs;
+    /** Posted to the main thread once the cover is drawn over the Home card's art. */
     volatile Runnable onFirstFrame;
-    private final android.os.Handler mainThread = new android.os.Handler(android.os.Looper.getMainLooper());
+    /** Posted to the main thread once the scene is fully open and opaque, so Home behind it can stop being drawn. */
+    volatile Runnable onEntered;
+    private volatile Runnable onClosed;
+    private volatile long closeAt;
+    private volatile float[] from;
+    private volatile String toast;
+    private volatile long toastAt;
 
-    /** The Home card's glass in design pixels (left, top, width, height, corner radius); width < 0 when there is none. */
-    private volatile float growX, growY, growW = -1, growH, growR;
+    private float gain;
+    private final float[][] rows = new float[ROWS][BANDS];
+    private final long[] rowAt = new long[ROWS];
+    private int head;
+    private final float[] bands = new float[BANDS], raw = new float[BANDS], peak = new float[BANDS];
+    private final float[] filtered = new float[BANDS];
+    private final float[] colors = new float[6];
+    private final int[] art = new int[2], words = new int[2];
+    private int outgoing, style, width, height, layer, atmosphere, label, index;
+    private Prog prism, air, blit, flow, face, type, rail, badge;
+    private NowPlayingTrack current, previous;
+    private long start, last, change, switched = -5000, audioAt;
+    private float time, energy, alive, mode, fade, light;
+    private String toastShown;
+    private boolean firstShown, enteredPosted, closedPosted;
 
-    /**
-     * Where the scene grows from: it opens inside a pane of glass that starts as the Home card's and stretches to the
-     * whole screen, and shrinks back into the card on close. Main thread, before the first frame.
-     */
-    void growFrom(float x, float y, float w, float h, float radius) {
-        growX = x;
-        growY = y;
-        growH = h;
-        growR = radius;
-        growW = w;
+    NowPlayingRenderer(Context context, int design) {
+        this.context = context;
+        variant = style = outgoing = Math.floorMod(design, DESIGNS.length);
     }
 
-    /** Where the flight starts, in the scene's 1920×1080 design pixels; main thread, before the first frame. */
-    void flyFrom(float cx, float cy, float size, float radius) {
-        fromX = cx;
-        fromY = cy;
-        fromRad = radius;
-        fromSize = size;
+    /** Main thread, before the first frame: the Home card's art, in design pixels, that the cover flies out of. */
+    void flyFrom(float cx, float cy, float size, float corner) {
+        from = new float[]{cx, cy, size / 2, corner};
     }
 
-    /**
-     * Plays the opening backwards from wherever it is, then runs {@code done} on the main thread (the activity
-     * finishing): the cover lands on the Home card's art as this window fades to nothing.
-     */
+    /** Main thread: flies the cover back and fades the scene out; {@code done} runs on the main thread after. */
     void close(Runnable done) {
-        long ms = SystemClock.uptimeMillis();
-        float a = appear(ms);
         onClosed = done;
-        closeAt = ms - Math.round((1 - a) * CLOSE_MS);
+        closeAt = SystemClock.elapsedRealtime();
     }
 
-    /** 0 (only Home showing) to 1 (the whole scene), from the open and close clocks; any thread. */
-    float appear(long ms) {
-        if (closeAt >= 0) return 1 - Math.min(1, Math.max(0, (ms - closeAt) / (float) CLOSE_MS));
-        if (openAt < 0) return 0;
-        return Math.min(1, Math.max(0, (ms - openAt) / (float) OPEN_MS));
+    /** Main thread: a short message in the top-right corner, such as the design's name or the sync delay. */
+    void toast(String text) {
+        toastAt = SystemClock.elapsedRealtime();
+        toast = text;
     }
 
-    private static float easeInOut(float t) {
-        return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
-    }
-
-    /** How much of the scene shows at {@code appear}: it fades in around the middle of the flight. */
-    static float fade(float appear) {
-        return smooth(Math.max(0, Math.min(1, (appear - 0.12f) / 0.7f)));
-    }
-
-    /**
-     * The words' alpha (an Android view over the scene, which the glass cannot clip): growing from the card, they wait
-     * until the glass has nearly filled the screen; otherwise they follow {@link #fade}.
-     */
-    float wordsFade(float appear) {
-        if (growW <= 0) return fade(appear);
-        return smooth(Math.max(0, Math.min(1, (appear - 0.62f) / 0.3f)));
-    }
-
-    /** True once the close has finished, or while nothing is flying. */
-    boolean settled(long ms) {
-        float a = appear(ms);
-        return openAt >= 0 && (a >= 1 || a <= 0);
-    }
-
-    private static float smooth(float t) { return t * t * (3 - 2 * t); }
-
-    // ---- inputs ----
-
-    void fft(byte[] f) {
-        int n = f.length / 2;
-        for (int i = 0; i < BANDS; i++) {
-            int a = (int) Math.max(1, Math.round(Math.pow(380, i / (double) BANDS)));
-            int b = (int) Math.max(a + 1, Math.round(Math.pow(380, (i + 1) / (double) BANDS)));
-            double sum = 0;
-            for (int k = a; k < b && k < n; k++) sum = Math.max(sum, Math.hypot(f[2 * k], f[2 * k + 1]));
-            db[i] = (float) (20 * Math.log10(sum + 1)) + 6f * i / BANDS;   // a gentle tilt: highs carry less energy
-        }
-        synchronized (frameDb) {
-            int slot = frameN % frameDb.length;
-            System.arraycopy(db, 0, frameDb[slot], 0, BANDS);
-            frameAt[slot] = SystemClock.uptimeMillis();
-            frameN++;
-        }
-    }
-
-    private final float[] db = new float[BANDS], pick = new float[BANDS];
-
-    /**
-     * Turns the newest frame old enough for the delay into targets. Each band is scaled against its own recent
-     * peak (a slow automatic gain), so a beat stands out against the song's own loudness instead of saturating;
-     * below a floor of overall level everything falls to zero, so silence or a muted stream leaves the strings flat.
-     */
-    private void takeAudio(boolean on) {
-        long want = SystemClock.uptimeMillis() - delayMs, at = -1;
-        synchronized (frameDb) {
-            for (int j = 0; j < frameDb.length && j < frameN; j++) {
-                int slot = (frameN - 1 - j) % frameDb.length;
-                if (frameAt[slot] <= want) { at = frameAt[slot]; System.arraycopy(frameDb[slot], 0, pick, 0, BANDS); break; }
-            }
-        }
-        if (at < 0 || at == usedAt) {
-            if (!on) java.util.Arrays.fill(target, 0);
-            return;
-        }
-        usedAt = at;
-        float mean = 0, max = 0;
-        for (float v : pick) { mean += v; max = Math.max(max, v); }
-        mean /= BANDS;
-        meanDb = mean;
-        globalCeil = Math.max(max, globalCeil - 0.08f);
-        float gate = Math.max(0, Math.min(1, (mean - 12f) / 8f)) * volume * (on ? 1 : 0);
-        float bass = 0;
-        for (int i = 0; i < BANDS; i++) {
-            ceil[i] = Math.max(pick[i], Math.max(ceil[i] - 0.05f, 24f));
-            float c = Math.max(ceil[i], globalCeil - 9f);
-            float v = Math.max(0, Math.min(1, (pick[i] - 16f) / (c - 16f)));
-            v = v * v;                      // squared: quiet bands sink, peaks stand up
-            target[i] = v * gate;
-            if (i < 6) bass += target[i];
-        }
-        bass /= 6;
-        // The kick: bass rising faster than its own running average.
-        kick = Math.max(kick, Math.max(0, bass - bassAvg) * 2.5f);
-        bassAvg += (bass - bassAvg) * 0.15f;
-    }
-
-    private volatile Bitmap lastCover, lastBlur;
-
-    /** Hands a new cover to the render thread; {@code blur} is its pre-blurred thumbnail. Main thread. */
-    void setArt(Bitmap art, Bitmap blur) {
-        lastCover = art;
-        lastBlur = blur;
-        int[] p = palette(art);
-        c1 = rgb(p[0]);
-        c2 = rgb(p[1]);
-        c3 = rgb(p[2]);
-        pendingBlur = blur;
-        pendingCover = art;
-    }
-
-    int color1() {
-        float[] c = c1;
-        return Color.rgb(c[0], c[1], c[2]);
-    }
-
-    private boolean playing() {
+    boolean playing() {
         PlaybackState s = state;
         return s != null && s.getState() == PlaybackState.STATE_PLAYING;
     }
 
-    long position() {
-        PlaybackState s = state;
-        long sb = scrubBase;
-        if (sb >= 0) {
-            // 12 s of track per second held for the first 1.5 s, then 40 s per second.
-            float t = (SystemClock.uptimeMillis() - scrubAt) / 1000f;
-            float sec = t < 1.5f ? 12 * t : 18 + 40 * (t - 1.5f);
-            long d = duration;
-            return Math.max(0, Math.min(d > 0 ? d - 1000 : Long.MAX_VALUE, sb + scrubDir * (long) (sec * 1000)));
-        }
-        long pp = previewPos;
-        if (pp >= 0) {
-            long sent = previewSentAt;
-            // Long.MAX_VALUE: chosen but not sent yet, so it holds however long the user takes.
-            if (sent == Long.MAX_VALUE) return pp;
-            boolean answered = s != null && s.getLastPositionUpdateTime() >= sent;
-            if (!answered && SystemClock.elapsedRealtime() < sent + 3000) return pp;
-            if (pp == previewPos) previewPos = -1;
-        }
-        if (s == null) return 0;
-        long pos = s.getPosition();
-        if (s.getState() == PlaybackState.STATE_PLAYING) {
-            pos += (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
-        }
-        long d = duration;
-        return Math.max(0, Math.min(d > 0 ? d : pos, pos));
-    }
-
-    // ---- GL ----
-
-    @Override
-    public void onSurfaceCreated(GL10 unused, EGLConfig config) {
-        String quad = shader("quad.vert");
-        bg = new Prog(quad, shader("backdrop.frag"));
-        str = new Prog(shader("strings.vert"), shader("strings.frag"));
-        cover = new Prog(quad, shader("cover.frag"));
-        prog = new Prog(quad, shader("progress.frag"));
-        blit = new Prog(quad, shader("blit.frag"));
-        glow = new Prog(quad, shader("glow.frag"));
-        meter = new Prog(quad, shader("meter.frag"));
-        reveal = new Prog(quad, shader("reveal.frag"));
-        rim = new Prog(quad, shader("glass_rim.frag"));
-        quadVbo = buffer(GLES30.GL_ARRAY_BUFFER, floats(new float[]{0, 0, 1, 0, 0, 1, 1, 1}), 4);
-
-        // The strings: (point, line, side) for each vertex, two per point; indices make a quad per segment.
-        FloatBuffer v = floats(HIST * PTS * 2 * 3);
-        for (int i = 0; i < HIST; i++) {
-            for (int x = 0; x < PTS; x++) {
-                v.put(x).put(i).put(-1);
-                v.put(x).put(i).put(1);
-            }
-        }
-        v.position(0);
-        ShortBuffer ix = ByteBuffer.allocateDirect(HIST * (PTS - 1) * 6 * 2).order(ByteOrder.nativeOrder()).asShortBuffer();
-        for (int i = 0; i < HIST; i++) {
-            for (int x = 0; x < PTS - 1; x++) {
-                short a = (short) ((i * PTS + x) * 2);
-                ix.put(a).put((short) (a + 1)).put((short) (a + 2)).put((short) (a + 1)).put((short) (a + 3)).put((short) (a + 2));
-            }
-        }
-        ix.position(0);
-        strVbo = buffer(GLES30.GL_ARRAY_BUFFER, v, 4);
-        strIbo = buffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ix, 2);
-
-        for (int i = 0; i < histTex.length; i++) {
-            histTex[i] = texture(GLES30.GL_NEAREST);
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, PTS, HIST, 0, GLES30.GL_RED, GLES30.GL_FLOAT, histCpu);
-        }
-        for (int i = 0; i < 2; i++) {
-            blurTex[i] = texture(GLES30.GL_LINEAR);
-            coverTex[i] = texture(GLES30.GL_LINEAR);
-        }
-        hasArt = hasPrev = false;
-        // A texture uploaded before a lost context is gone: take the current cover again.
-        if (pendingCover == null && lastCover != null) {
-            pendingBlur = lastBlur;
-            pendingCover = lastCover;
-        }
-    }
-
-    @Override
-    public void onSurfaceChanged(GL10 unused, int w, int h) {
-        GLES30.glViewport(0, 0, w, h);
-        int[] id = new int[1];
-        GLES30.glGenFramebuffers(1, id, 0);
-        fbo = id[0];
-        fboTex = texture(GLES30.GL_LINEAR);
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null);
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo);
-        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, fboTex, 0);
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0);
-        bakedCur = -1;
-    }
-
-    @Override
-    public void onDrawFrame(GL10 unused) {
-        takeArt();
-        step();
-        draw();
-    }
-
-    private void takeArt() {
-        Bitmap c = pendingCover, b = pendingBlur;
-        if (c == null || b == null) return;
-        pendingCover = null;
-        pendingBlur = null;
-        hasPrev = hasArt;
-        cur = hasArt ? 1 - cur : cur;
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverTex[cur]);
-        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, c, 0);
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, blurTex[cur]);
-        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, b, 0);
-        hasArt = true;
-        changeAt = hasPrev ? SystemClock.uptimeMillis() : -100_000;
-    }
-
-    private void step() {
-        boolean on = playing();
-        takeAudio(on);
-        kick *= 0.86f;
-        for (int l = 0; l < 3; l++) {
-            float up = K[l][0], down = K[l][1];
-            float[] L = layer[l];
-            for (int i = 0; i < BANDS; i++) {
-                float tg = on ? target[i] : 0f;
-                L[i] += (tg - L[i]) * (tg > L[i] ? up : down);
-            }
-        }
-        squigAmp += ((on ? 1f : 0f) - squigAmp) * 0.06f;
-        pauseT = Math.max(0, Math.min(1, pauseT + (paused ? 1 / 40f : -1 / 22f)));
-        pauseE = pauseT * pauseT * (3 - 2 * pauseT);
-        // Paused, the strings keep the shape they had at the press: no new rows, so the sheet holds still.
-        if (paused) return;
-        // The newest strings row: bass in the middle, highs out to both sides.
-        head = (head + 1) % HIST;
-        // Neighbouring bands are softened into each other first, then a Catmull-Rom spline runs through them, so the
-        // line is a curve rather than a polyline with a corner at every band.
-        float[] L = layer[0];
+    /**
+     * Visualizer thread: keeps one row of logarithmic band peaks, stamped, in a short ring that {@link #envelope}
+     * reads {@link #delayMs} behind. No waveform or capture buffer leaves the callback.
+     */
+    synchronized void fft(byte[] data) {
+        int end = Math.min(380, data.length / 2);
+        float[] row = rows[head];
         for (int i = 0; i < BANDS; i++) {
-            soft[i] = 0.25f * L[Math.max(0, i - 1)] + 0.5f * L[i] + 0.25f * L[Math.min(BANDS - 1, i + 1)];
+            int lo = (int) Math.pow(end, i / (double) BANDS);
+            int hi = Math.min(end, Math.max(lo + 1, (int) Math.pow(end, (i + 1) / (double) BANDS)));
+            int power = 0;
+            for (int k = lo * 2; k < hi * 2; k += 2) power = Math.max(power, data[k] * data[k] + data[k + 1] * data[k + 1]);
+            row[i] = (float) Math.log1p(power);
         }
-        float boost = 1 + 0.7f * Math.min(1, kick);
-        for (int x = 0; x < PTS; x++) {
-            float band = Math.abs(x / (float) (PTS - 1) - 0.5f) * 2 * (BANDS - 1);
-            int b1 = (int) band;
-            float t = band - b1;
-            float p0 = soft[Math.max(0, b1 - 1)], p1 = soft[b1], p2 = soft[Math.min(BANDS - 1, b1 + 1)], p3 = soft[Math.min(BANDS - 1, b1 + 2)];
-            float v = 0.5f * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
-            row.put(x, Math.max(0, v) * boost);
-        }
-    }
-
-    private final float[] soft = new float[BANDS];
-
-    float meanDb() { return meanDb; }
-
-    private static final float[][] K = {{0.38f, 0.16f}, {0.28f, 0.07f}, {0.12f, 0.035f}};
-
-    private void draw() {
-        long ms = SystemClock.uptimeMillis();
-        float now = (ms % 1_000_000) / 1000f;
-        // The strings' carrier wave runs on its own clock, which slows to a stop as the pause look comes in.
-        float dt = lastDrawMs == 0 ? 0 : Math.min(0.05f, (ms - lastDrawMs) / 1000f);
-        lastDrawMs = ms;
-        strClock = (strClock + dt * (1 - pauseE)) % 1_000_000;
-        // Paused: colour drains to a cool silver-grey and the scene dims a little.
-        sat = 1 - pauseE;
-        dim = 1 - 0.5f * pauseE;
-        float bass = 0;
-        for (int i = 0; i < 6; i++) bass += layer[0][i];
-        bass /= 6;
-        long since = SystemClock.uptimeMillis() - changeAt;
-        float coverT = Math.min(1, since / 1100f), coverE = coverT * coverT * (3 - 2 * coverT);
-        float backT = Math.min(1, since / 1600f), backE = backT * backT * (3 - 2 * backT);
-        boolean changing = hasPrev && coverT < 1;
-        int prev = 1 - cur;
-        float[] k1 = c1, k2 = c2, k3 = c3;
-        float cx = COVER_X + COVER / 2, cy = COVER_Y + COVER / 2;
-        if (openAt < 0) {
-            openAt = ms;
-            if (onFirstFrame != null) mainThread.post(onFirstFrame);
-        }
-        float a = appear(ms);
-        if (closeAt >= 0 && a <= 0 && onClosed != null) {
-            Runnable done = onClosed;
-            onClosed = null;
-            mainThread.post(done);
-        }
-        // The scene fades in around the middle of the flight, so the cover leaves Home before the scene covers it.
-        float fade = fade(a);
-        float fly = easeInOut(a);
-
-        GLES30.glDisable(GLES30.GL_DEPTH_TEST);
-        GLES30.glDisable(GLES30.GL_BLEND);
-
-        // The backdrop barely changes, so it is drawn into a texture only during a cover change or a new palette, and
-        // every other frame just copies that texture: running the full-screen shader every frame misses 60 fps on this GPU.
-        if (bakedCur != cur || bakedC1 != k1 || (hasPrev && since < 1700) || bakedSat != sat) {
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo);
-            bg.use();
-            tex(bg, "uA", 0, blurTex[hasPrev ? prev : cur]);
-            tex(bg, "uB", 1, blurTex[cur]);
-            GLES30.glUniform1f(bg.u("uMix"), hasPrev ? backE : 1f);
-            GLES30.glUniform1f(bg.u("uRotA"), (float) Math.toRadians(4));
-            GLES30.glUniform1f(bg.u("uRotB"), (float) Math.toRadians(hasPrev ? -4 + 8 * backE : 4));
-            GLES30.glUniform1f(bg.u("uBack"), hasArt ? 0.45f : 0f);
-            GLES30.glUniform3fv(bg.u("uC1"), 1, k1, 0);
-            grade(bg);
-            quad(bg, 0, 0, 1920, 1080);
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0);
-            bakedCur = cur;
-            bakedC1 = k1;
-            bakedSat = sat;
-        }
-        blit.use();
-        tex(blit, "uTex", 0, fboTex);
-        quad(blit, 0, 0, 1920, 1080);
-
-        // The cover's halo, breathing with the bass.
-        GLES30.glEnable(GLES30.GL_BLEND);
-        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA);
-        if (hasArt) {
-            float gr = COVER * (0.95f + 0.1f * bass);
-            glow.use();
-            tex(glow, "uA", 0, blurTex[hasPrev ? prev : cur]);
-            tex(glow, "uB", 1, blurTex[cur]);
-            GLES30.glUniform1f(glow.u("uGMix"), hasPrev ? coverE : 1f);
-            GLES30.glUniform3f(glow.u("uGlow"), cx, cy, gr);
-            GLES30.glUniform1f(glow.u("uGlowA"), (0.5f + 0.4f * bass) * (1 - 0.4f * pauseE));
-            grade(glow);
-            quad(glow, cx - gr, cy - gr, 2 * gr, 2 * gr);
-        }
-
-        // Strings, added light on light.
-        GLES30.glEnable(GLES30.GL_BLEND);
-        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE);
-        // Never write into a texture the GPU may still be reading from the last frame: the driver would stall this
-        // thread until that frame finished. The full 37 KB history goes into the next of three textures instead.
-        for (int x = 0; x < PTS; x++) histCpu.put(head * PTS + x, row.get(x));
-        histIdx = (histIdx + 1) % histTex.length;
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, histTex[histIdx]);
-        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, PTS, HIST, GLES30.GL_RED, GLES30.GL_FLOAT, histCpu);
-        str.use();
-        tex(str, "uHist", 0, histTex[histIdx]);
-        GLES30.glUniform1i(str.u("uHead"), head);
-        GLES30.glUniform1f(str.u("uNow"), (float) strClock);
-        grade(str);
-        GLES30.glUniform1f(str.u("uPause"), pauseE);
-        GLES30.glUniform1f(str.u("uRise"), fade * fade);
-        // While paused, a glint of light crosses the frozen sheet every 5 s, like light across glass.
-        GLES30.glUniform1f(str.u("uGlint"), -500 + (ms % 4200) / 4200f * 2900);
-        GLES30.glUniform3fv(str.u("uC1"), 1, k1, 0);
-        GLES30.glUniform3fv(str.u("uC2"), 1, k2, 0);
-        GLES30.glUniform3fv(str.u("uC3"), 1, k3, 0);
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, strVbo);
-        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, strIbo);
-        GLES30.glEnableVertexAttribArray(0);
-        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 12, 0);
-        GLES30.glUniform2f(str.u("uOff"), 0, 0);
-        GLES30.glUniform4f(str.u("uTint"), 0, 0, 0, -1);
-        GLES30.glDrawElements(GLES30.GL_TRIANGLES, HIST * (PTS - 1) * 6, GLES30.GL_UNSIGNED_SHORT, 0);
-        // The prism fringe on the newest ten lines: a red and a blue copy a hair apart.
-        int fringe = 10 * (PTS - 1) * 6;
-        GLES30.glUniform2f(str.u("uOff"), 2.2f, 0.6f);
-        GLES30.glUniform4f(str.u("uTint"), 1f, 0.19f, 0.31f, 0.27f);
-        GLES30.glDrawElements(GLES30.GL_TRIANGLES, fringe, GLES30.GL_UNSIGNED_SHORT, 0);
-        GLES30.glUniform2f(str.u("uOff"), -2.2f, -0.6f);
-        GLES30.glUniform4f(str.u("uTint"), 0.19f, 0.44f, 1f, 0.27f);
-        GLES30.glDrawElements(GLES30.GL_TRIANGLES, fringe, GLES30.GL_UNSIGNED_SHORT, 0);
-        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, 0);
-
-        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA);
-
-        // The progress line.
-        long d = duration;
-        float f = d > 0 ? position() / (float) d : 0;
-        // The head glides to a new position (a tap's 10 s, a new track) in about a quarter second instead of
-        // jumping; in normal play the gap is under a pixel and the head simply follows.
-        shownF += (f - shownF) * 0.2f;
-        float hx = TEXT_X + (RIGHT - TEXT_X) * shownF;
-        prog.use();
-        tex(prog, "uBg", 0, fboTex);
-        GLES30.glUniform4f(prog.u("uLine"), TEXT_X, PROG_Y, RIGHT, hx);
-        GLES30.glUniform1f(prog.u("uNow"), now);
-        GLES30.glUniform1f(prog.u("uPause"), pauseE);
-        grade(prog);
-        GLES30.glUniform3fv(prog.u("uC1"), 1, k1, 0);
-        GLES30.glUniform3fv(prog.u("uC2"), 1, k2, 0);
-        GLES30.glUniform3fv(prog.u("uC3"), 1, k3, 0);
-        // The groove, the bead, their shadows and the bead's halo, which fades out HR (39 px) from the bead's centre:
-        // the quad covers that radius above and below, so nothing is cut off.
-        quad(prog, TEXT_X - 42, PROG_Y - 41, RIGHT - TEXT_X + 84, 82);
-
-        // The level pill's meter: what the strings are being fed, so it falls to nothing when they go flat.
-        float sum = 0;
-        for (float v : layer[0]) sum += v;
-        level += (Math.min(1f, sum / BANDS * 2.2f) - level) * 0.25f;
-        meter.use();
-        GLES30.glUniform1f(meter.u("uLevel"), level);
-        grade(meter);
-        GLES30.glUniform3fv(meter.u("uC1"), 1, k1, 0);
-        GLES30.glUniform3fv(meter.u("uC2"), 1, k2, 0);
-        float mx = NowPlayingText.LEVEL_X + 112, my = NowPlayingText.PILL_Y + 14;
-        GLES30.glUniform4f(meter.u("uBox"), mx, my, 80, 20);
-        quad(meter, mx, my, 80, 20);
-
-        // Opening or closing: everything drawn so far is scaled by the fade, colour and alpha alike. The window is
-        // translucent, so Home shows through what is left. The pass runs only during the flight, and the cover comes
-        // after it, so the cover stays solid all the way from the Home card.
-        if (growW > 0 && a < 1) {
-            // Growing from the card: the scene shows inside the glass at once (it reads as the card's glass coming
-            // forward) and the glass stretches to the screen a little behind the cover's flight.
-            float g = easeInOut(Math.min(1, a / 0.85f));
-            float bx = growX * (1 - g), by = growY * (1 - g);
-            float bw = growW + (1920 - growW) * g, bh = growH + (1080 - growH) * g, br = growR * (1 - g);
-            float inA = smooth(Math.min(1, a / 0.22f));
-            GLES30.glBlendFunc(GLES30.GL_ZERO, GLES30.GL_SRC_ALPHA);
-            reveal.use();
-            GLES30.glUniform4f(reveal.u("uBox"), bx, by, bw, bh);
-            GLES30.glUniform1f(reveal.u("uRad"), br);
-            GLES30.glUniform1f(reveal.u("uA"), inA);
-            quad(reveal, 0, 0, 1920, 1080);
-            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA);
-            // The lit edge, gone by the time the glass meets the screen's edges.
-            float rimA = inA * (1 - smooth(Math.max(0, (g - 0.7f) / 0.3f)));
-            if (rimA > 0) {
-                rim.use();
-                GLES30.glUniform4f(rim.u("uBox"), bx, by, bw, bh);
-                GLES30.glUniform1f(rim.u("uRad"), br);
-                GLES30.glUniform1f(rim.u("uA"), rimA);
-                GLES30.glUniform3fv(rim.u("uTint"), 1, k1, 0);
-                quad(rim, bx - 2, by - 2, bw + 4, bh + 4);
-            }
-        } else if (fade < 1) {
-            GLES30.glBlendFunc(GLES30.GL_ZERO, GLES30.GL_CONSTANT_ALPHA);
-            GLES30.glBlendColor(0, 0, 0, fade);
-            blit.use();
-            quad(blit, 0, 0, 1920, 1080);
-            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA);
-        }
-
-        // Cover on glass: premultiplied over.
-        cover.use();
-        grade(cover);
-        if (a < 1 && fromSize > 0) {
-            float ex = fromX + (cx - fromX) * fly, ey = fromY + (cy - fromY) * fly;
-            float size = fromSize + (COVER - fromSize) * fly;
-            float rad = fromRad + (36 - fromRad) * fly;
-            coverQuad(coverTex[cur], ex, ey, size, 1f, -1, (float) (2 * Math.PI * fly), rad, fade);
-        } else {
-            if (changing) coverQuad(coverTex[prev], cx, cy, COVER * (1 - 0.1f * coverE), (1 - coverE) * fade, -1, 0, -1, 1);
-            coverQuad(coverTex[cur], cx, cy, COVER * (changing ? 1.08f - 0.08f * coverE : 1f) * (1 + bass * 0.015f) * (1 - 0.03f * pauseE),
-                    (changing ? coverE : 1f) * fade, changing ? coverT : -1, 0, -1, 1);
-        }
-    }
-
-    private void grade(Prog p) {
-        GLES30.glUniform1f(p.u("uSat"), sat);
-        GLES30.glUniform1f(p.u("uDim"), dim);
+        rowAt[head] = SystemClock.elapsedRealtime();
+        head = (head + 1) % ROWS;
     }
 
     /**
-     * One cover: {@code angle} turns it about its vertical axis (radians), {@code radius} < 0 is the scene's own
-     * corner, and {@code shadow} scales its drop shadow, which fades in with the scene during the flight.
+     * The newest row at least {@link #delayMs} old, spatially filtered so isolated bins don't flicker, with a quick
+     * attack and a longer release; silence (no row in 350 ms) settles everything to rest.
      */
-    private void coverQuad(int t, float cx, float cy, float size, float alpha, float sweep, float angle, float radius,
-                           float shadow) {
-        float h = size / 2;
-        tex(cover, "uTex", 0, t);
-        tex(cover, "uBackTex", 1, blurTex[cur]);
-        GLES30.glUniform3f(cover.u("uBox"), cx, cy, h);
-        GLES30.glUniform1f(cover.u("uAlpha"), alpha);
-        GLES30.glUniform1f(cover.u("uSweep"), sweep);
-        GLES30.glUniform1f(cover.u("uHas"), hasArt ? 1 : 0);
-        GLES30.glUniform1f(cover.u("uAngle"), angle);
-        GLES30.glUniform1f(cover.u("uRad"), radius < 0 ? 36 * h / 235 : radius);
-        GLES30.glUniform1f(cover.u("uShadow"), shadow);
-        // A turned cover's near edge projects larger than the cover: up to 8/7 with the camera four covers away.
-        float e = angle == 0 ? h : h * 1.15f;
-        quad(cover, cx - e - 40, cy - e - 40, 2 * e + 80, 2 * e + 100);
+    private synchronized void envelope(long now, float dt, boolean live) {
+        long due = now - delayMs;
+        for (int n = 1; n <= ROWS; n++) {
+            int i = Math.floorMod(head - n, ROWS);
+            if (rowAt[i] != 0 && rowAt[i] <= due) {
+                System.arraycopy(rows[i], 0, raw, 0, BANDS);
+                audioAt = rowAt[i] + delayMs;
+                break;
+            }
+        }
+        float sum = 0;
+        float attack = 1 - (float) Math.exp(-dt * 16), decay = 1 - (float) Math.exp(-dt * 4.8);
+        for (int i = 0; i < BANDS; i++) {
+            float x = (raw[Math.max(0, i - 2)] + raw[Math.max(0, i - 1)] + 2 * raw[i]
+                    + raw[Math.min(BANDS - 1, i + 1)] + raw[Math.min(BANDS - 1, i + 2)]) / 6;
+            peak[i] = Math.max(x, peak[i] * (1 - .26f * dt));
+            float goal = live && now - audioAt < 350 ? Math.max(0, (x - .5f) / Math.max(2.5f, peak[i] - .5f)) : 0;
+            goal *= goal;
+            bands[i] += (goal - bands[i]) * (goal > bands[i] ? attack : decay);
+            sum += bands[i];
+        }
+        for (int i = 0; i < BANDS; i++) {
+            float total = 0;
+            for (int j = -4; j <= 4; j++) total += bands[Math.max(0, Math.min(BANDS - 1, i + j))] * (5 - Math.abs(j));
+            filtered[i] = total * gain / 25;
+        }
+        energy += (sum * gain / BANDS - energy) * Math.min(1, dt * 7);
+    }
+
+    /** All GL resources are recreated together after a context loss; the entry does not replay. */
+    @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+        String q = source("quad.vert");
+        air = new Prog(q, source("nowplaying_air.frag"));
+        blit = new Prog(q, source("nowplaying_blit.frag"));
+        prism = new Prog(source("nowplaying_prism.vert"), source("nowplaying_prism.frag"));
+        flow = new Prog(source("nowplaying_flow.vert"), source("nowplaying_flow.frag"));
+        type = new Prog(q, source("nowplaying_type.frag"));
+        face = new Prog(q, source("nowplaying_face.frag"));
+        rail = new Prog(q, source("nowplaying_rail.frag"));
+        badge = new Prog(q, source("nowplaying_label.frag"));
+        buffer(floats(new float[]{0, 0, 1, 0, 0, 1, 1, 1}));
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, 0);
+        for (int i = 0; i < 2; i++) {
+            art[i] = texture();
+            words[i] = texture();
+        }
+        label = texture();
+        toastShown = null;
+        atmosphere = texture();
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 480, 270, 0, GL_RGBA, GL_UNSIGNED_BYTE, null);
+        int[] names = new int[1];
+        glGenFramebuffers(1, names, 0);
+        layer = names[0];
+        glBindFramebuffer(GL_FRAMEBUFFER, layer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, atmosphere, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        current = null;
+        glClearColor(0, 0, 0, 0);
+    }
+
+    @Override public void onSurfaceChanged(GL10 gl, int w, int h) {
+        width = w;
+        height = h;
+    }
+
+    /** The previous pair stays resident until the new sleeve and both text layouts are uploaded. */
+    private void swap(NowPlayingTrack card, long now) {
+        previous = current;
+        current = card;
+        index = 1 - index;
+        upload(art[index], card.art);
+        upload(words[index], card.words);
+        change = now;
+        if (previous == null) {
+            previous = card;
+            change -= 2000;
+            if (start == 0) start = now;
+        }
+    }
+
+    private static float smooth(float x) {
+        x = Math.max(0, Math.min(1, x));
+        return x * x * (3 - 2 * x);
+    }
+
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    /** The session's timestamp, advanced locally, so the pin never waits for a playback-state callback. */
+    private float position(long now) {
+        PlaybackState s = state;
+        if (s == null || current.duration <= 0) return 0;
+        long dt = s.getLastPositionUpdateTime() > 0 && s.getState() == PlaybackState.STATE_PLAYING
+                ? now - s.getLastPositionUpdateTime() : 0;
+        return Math.max(0, Math.min(1, (s.getPosition() + dt * s.getPlaybackSpeed()) / current.duration));
+    }
+
+    @Override public void onDrawFrame(GL10 gl) {
+        long now = SystemClock.elapsedRealtime();
+        NowPlayingTrack card = next;
+        long closing = closeAt;
+        float exit = closing == 0 ? 0 : smooth((now - closing) / (float) EXIT_MS);
+        if (card == null || exit >= 1) {
+            glClear(GL_COLOR_BUFFER_BIT);
+            if (closing != 0 && !closedPosted && (card == null || exit >= 1)) {
+                closedPosted = true;
+                Runnable done = onClosed;
+                if (done != null) main.post(done);
+            }
+            return;
+        }
+        if (card != current) swap(card, now);
+        float dt = Math.min(.05f, (now - last) * .001f);
+        last = now;
+        boolean live = playing();
+        float target = live ? output : 0;
+        gain += (target - gain) * (1 - (float) Math.exp(-dt * (target > gain ? 6.5 : 8.5)));
+        envelope(now, dt, live && target > 0);
+        alive += ((live ? 1 : 0) - alive) * dt * 3;
+        time += dt * (.15f + .85f * gain + .29f * energy);
+        fade = smooth((now - change) / 1080f);
+        float flip = 4 * fade * (1 - fade);
+        float entry = smooth((now - start) / (float) ENTER_MS) * (1 - exit);
+        int design = variant;
+        if (design != style) {
+            outgoing = style;
+            style = design;
+            switched = now;
+        }
+        float move = smooth((now - switched) / 780f);
+        mode = (outgoing == 1 ? 1 - move : 0) + (style == 1 ? move : 0);
+        int layout = move < .5 ? outgoing : style;
+        float visibility = Math.abs(move * 2 - 1);
+        // A calm breath while paused, so the still scene is never frozen.
+        float glow = .77f + .23f * alive + .044f * (1 - alive) * (float) Math.sin(now * .0013);
+        light = entry * glow;
+        for (int i = 0; i < 6; i++) {
+            int shift = 16 - (i % 3) * 8;
+            int a = (previous.colors[i / 3] >> shift) & 255, b = (current.colors[i / 3] >> shift) & 255;
+            colors[i] = (a + (b - a) * fade) / 255f;
+        }
+        glDisable(GL_BLEND);
+        glBindFramebuffer(GL_FRAMEBUFFER, layer);
+        glViewport(0, 0, 480, 270);
+        use(air, 1);
+        quad(air, 0, 0, 1920, 1080);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, width, height);
+        blit.use();
+        glUniform1f(blit.u("lit"), glow);
+        glUniform1f(blit.u("alpha"), entry);
+        bind(blit, "image", 0, atmosphere);
+        quad(blit, 0, 0, 1920, 1080);
+
+        glEnable(GL_BLEND);
+        // Light adds to the colour and leaves the alpha as the atmosphere set it, so a glow never darkens Home.
+        glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE);
+        if (layout == 2) {
+            use(prism, light * visibility * entry);
+            glUniform1f(prism.u("gain"), gain);
+            glUniform1fv(prism.u("amp"), BANDS, filtered, 0);
+            glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, 112);
+        } else {
+            // The filaments and particles are generated from gl_VertexID; the quad's 4-vertex attribute stays off so
+            // these longer draws never read past its buffer.
+            glDisableVertexAttribArray(0);
+            use(flow, light * visibility * entry);
+            glUniform1f(flow.u("gain"), gain);
+            glUniform1fv(flow.u("amp"), BANDS, filtered, 0);
+            glUniform1i(flow.u("variant"), layout);
+            glUniform1i(flow.u("dust"), 0);
+            glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 770, 36);
+            glUniform1i(flow.u("dust"), 1);
+            glDrawArrays(GL_POINTS, 0, 3700);
+            glEnableVertexAttribArray(0);
+        }
+        use(rail, light * visibility);
+        glUniform1f(rail.u("amount"), position(now));
+        if (layout != 1) quad(rail, 574, 929, 772, 56);
+        else quad(rail, 850, 876, 918, 56);
+
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        float x = 960 - 505 * mode;
+        float y = 415 + 93 * mode + 60 * (1 - entry) + (float) Math.sin(time * .71) * 4;
+        float r = (243 + 53 * mode) * (.9f + .1f * entry - .034f * flip - .04f * (1 - visibility));
+        float corner = CORNER, opacity = entry, coverLight = light;
+        float[] f = from;
+        if (f != null) {
+            // The cover is opaque throughout the flight and lands exactly on the card's art, so the swap is unseen.
+            x = lerp(f[0], x, entry);
+            y = lerp(f[1], y, entry);
+            r = lerp(f[2], r, entry);
+            corner = lerp(f[3], CORNER, entry);
+            opacity = 1;
+            coverLight = lerp(1, glow, entry);
+        }
+        use(face, coverLight);
+        glUniform4f(face.u("box"), x, y, r, opacity);
+        glUniform1f(face.u("flip"), flip);
+        glUniform1f(face.u("corner"), corner);
+        pair(face, art);
+        quad(face, x - r - 86, y - r - 86, 2 * r + 172, 2 * r + 172);
+        use(type, light * visibility * entry);
+        glUniform1f(type.u("mode"), layout == 1 ? 1 : 0);
+        pair(type, words);
+        quad(type, layout != 1 ? 320 : 866, (layout != 1 ? 696 : 211) + 26 * (1 - entry), 1280, 200);
+        drawToast(now, entry);
+        if (!firstShown) {
+            firstShown = true;
+            Runnable first = onFirstFrame;
+            if (first != null) main.post(first);
+        }
+        if (!enteredPosted && closing == 0 && entry >= 1) {
+            enteredPosted = true;
+            Runnable entered = onEntered;
+            if (entered != null) main.post(entered);
+        }
+    }
+
+    /** Rasterises the message once per change; it fades in over 200 ms and out after 1.4 s. */
+    private void drawToast(long now, float entry) {
+        String text = toast;
+        long age = now - toastAt;
+        if (text == null || age >= TOAST_MS) return;
+        if (!text.equals(toastShown)) {
+            Bitmap b = Bitmap.createBitmap(520, 64, Bitmap.Config.ARGB_8888);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setTypeface(UiFont.get(context, R.string.font_medium));
+            p.setTextSize(23);
+            p.setLetterSpacing(.15f);
+            p.setColor(0xdfffffff);
+            p.setTextAlign(Paint.Align.RIGHT);
+            new Canvas(b).drawText(text, 514, 42, p);
+            upload(label, b);
+            b.recycle();
+            toastShown = text;
+        }
+        use(badge, entry * smooth(age / 200f) * (1 - smooth((age - 1400) / 600f)));
+        bind(badge, "image", 0, label);
+        quad(badge, 1302, 60, 520, 64);
+    }
+
+    /** One palette and phase shared by every pass. */
+    private void use(Prog p, float brightness) {
+        p.use();
+        glUniform3fv(p.u("a"), 1, colors, 0);
+        glUniform3fv(p.u("b"), 1, colors, 3);
+        glUniform1f(p.u("t"), time);
+        glUniform1f(p.u("energy"), energy);
+        glUniform1f(p.u("mode"), mode);
+        glUniform1f(p.u("lit"), brightness);
+    }
+
+    private void pair(Prog p, int[] ids) {
+        bind(p, "oldArt", 0, ids[previous == current ? index : 1 - index]);
+        bind(p, "newArt", 1, ids[index]);
+        glUniform1f(p.u("fade"), fade);
+    }
+
+    private void bind(Prog p, String name, int unit, int id) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glBindTexture(GL_TEXTURE_2D, id);
+        glUniform1i(p.u(name), unit);
+    }
+
+    private void upload(int id, Bitmap bitmap) {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, id);
+        GLUtils.texImage2D(GL_TEXTURE_2D, 0, bitmap, 0);
     }
 
     private void quad(Prog p, float x, float y, float w, float h) {
-        GLES30.glUniform4f(p.u("uRect"), x, y, w, h);
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, quadVbo);
-        GLES30.glEnableVertexAttribArray(0);
-        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 8, 0);
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4);
+        glUniform4f(p.u("uRect"), x, y, w, h);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
-    private static void tex(Prog p, String name, int unit, int t) {
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit);
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t);
-        GLES30.glUniform1i(p.u(name), unit);
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
+    private String source(String file) {
+        return Shaders.load(context.getAssets(), file, "");
     }
-
-    // ---- helpers ----
 
     /** A compiled program with its uniform locations cached by name, so the frame loop never asks GL for one twice. */
     private static final class Prog {
         final int id;
-        private final java.util.HashMap<String, Integer> loc = new java.util.HashMap<>();
+        private final HashMap<String, Integer> loc = new HashMap<>();
 
         Prog(String vs, String fs) {
             id = GLES30.glCreateProgram();
-            GLES30.glAttachShader(id, shader(GLES30.GL_VERTEX_SHADER, vs));
-            GLES30.glAttachShader(id, shader(GLES30.GL_FRAGMENT_SHADER, fs));
+            int v = shader(GLES30.GL_VERTEX_SHADER, vs), f = shader(GLES30.GL_FRAGMENT_SHADER, fs);
+            GLES30.glAttachShader(id, v);
+            GLES30.glAttachShader(id, f);
             GLES30.glLinkProgram(id);
+            GLES30.glDeleteShader(v);
+            GLES30.glDeleteShader(f);
             int[] ok = new int[1];
             GLES30.glGetProgramiv(id, GLES30.GL_LINK_STATUS, ok, 0);
-            if (ok[0] == 0) throw new RuntimeException("link: " + GLES30.glGetProgramInfoLog(id));
+            if (ok[0] == 0) throw new IllegalStateException("link: " + GLES30.glGetProgramInfoLog(id));
         }
 
-        void use() { GLES30.glUseProgram(id); }
+        void use() {
+            GLES30.glUseProgram(id);
+        }
 
         int u(String name) {
             Integer l = loc.get(name);
-            if (l == null) { l = GLES30.glGetUniformLocation(id, name); loc.put(name, l); }
+            if (l == null) {
+                l = GLES30.glGetUniformLocation(id, name);
+                loc.put(name, l);
+            }
             return l;
         }
 
@@ -681,81 +441,32 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
             GLES30.glCompileShader(s);
             int[] ok = new int[1];
             GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0);
-            if (ok[0] == 0) throw new RuntimeException("shader: " + GLES30.glGetShaderInfoLog(s));
+            if (ok[0] == 0) throw new IllegalStateException("shader: " + GLES30.glGetShaderInfoLog(s));
             return s;
         }
     }
 
-    private static int texture(int filter) {
+    private static int texture() {
         int[] t = new int[1];
         GLES30.glGenTextures(1, t, 0);
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t[0]);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, filter);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, filter);
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
         return t[0];
     }
 
-    private static int buffer(int target, java.nio.Buffer data, int unit) {
+    private static void buffer(FloatBuffer data) {
         int[] b = new int[1];
         GLES30.glGenBuffers(1, b, 0);
-        GLES30.glBindBuffer(target, b[0]);
-        GLES30.glBufferData(target, data.capacity() * unit, data, GLES30.GL_STATIC_DRAW);
-        return b[0];
-    }
-
-    private static FloatBuffer floats(int n) {
-        return ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, b[0]);
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, data.capacity() * 4, data, GLES30.GL_STATIC_DRAW);
     }
 
     private static FloatBuffer floats(float[] a) {
-        FloatBuffer b = floats(a.length);
+        FloatBuffer b = ByteBuffer.allocateDirect(a.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         b.put(a).position(0);
         return b;
-    }
-
-    private static float[] rgb(int c) {
-        return new float[]{Color.red(c) / 255f, Color.green(c) / 255f, Color.blue(c) / 255f};
-    }
-
-    /** The cover's two most vivid, distinct hues, lifted so they glow on black, and a pale third from the first. */
-    static int[] palette(Bitmap b) {
-        Bitmap s = Bitmap.createScaledBitmap(b, 24, 24, true);
-        float bestScore = -1, secondScore = -1, bestHue = 0;
-        int best = 0xFF8C7CFF, second = 0xFF4FD1FF;
-        float[] hsv = new float[3];
-        int[] px = new int[24 * 24];
-        s.getPixels(px, 0, 24, 0, 0, 24, 24);
-        for (int c : px) {
-            Color.colorToHSV(c, hsv);
-            float score = hsv[1] * hsv[2] * (0.3f + hsv[2]);
-            if (score > bestScore) { bestScore = score; best = c; bestHue = hsv[0]; }
-        }
-        for (int c : px) {
-            Color.colorToHSV(c, hsv);
-            float d = Math.abs(hsv[0] - bestHue);
-            d = Math.min(d, 360 - d);
-            float score = hsv[1] * hsv[2] * (0.3f + hsv[2]) * (d > 35 ? 1f : 0.15f);
-            if (score > secondScore) { secondScore = score; second = c; }
-        }
-        int a = lift(best, 0.8f, 0.98f), b2 = lift(second, 0.65f, 0.95f);
-        float[] h = new float[3];
-        Color.colorToHSV(a, h);
-        h[1] *= 0.3f;
-        h[2] = 1f;
-        return new int[]{a, b2, Color.HSVToColor(h)};
-    }
-
-    private static int lift(int c, float minS, float minV) {
-        float[] h = new float[3];
-        Color.colorToHSV(c, h);
-        if (h[1] > 0.12f) h[1] = Math.max(h[1], minS);
-        h[2] = Math.max(h[2], minV);
-        return Color.HSVToColor(h);
-    }
-
-    private String shader(String name) {
-        return Shaders.load(assets, name, "#define PTS " + PTS + "\n#define HIST " + HIST + "\n");
     }
 }

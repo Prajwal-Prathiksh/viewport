@@ -25,6 +25,23 @@ public class TileRefreshTest {
     }
 
     @Test
+    public void backFromTheNowPlayingSceneKeepsTheFocus() {
+        TileRefresh r = shown();
+        r.onStopUnderScene();
+        r.onStart();
+        assertEquals(TileRefresh.Action.NOTHING, r.onResume(false));
+    }
+
+    @Test
+    public void anAppChangedUnderTheSceneStillRebuilds() {
+        TileRefresh r = shown();
+        r.onStopUnderScene();
+        assertFalse(r.onPackagesChanged());
+        r.onStart();
+        assertEquals(TileRefresh.Action.REBUILD, r.onResume(false));
+    }
+
+    @Test
     public void anAppChangedInTheBackgroundRebuildsOnceOnReturn() {
         TileRefresh r = shown();
         r.onStop();

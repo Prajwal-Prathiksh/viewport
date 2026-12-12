@@ -26,6 +26,8 @@ heading.
   change raises its caption.
 - Holding OK on Home pins the date, weather, music pill and caption until it is held again; the choice is saved.
 - The weather pill is as wide as the music pill, with its icon and chevron in line with the pill's art and chevron.
+- A long title or artist in the music pill fades at its edge instead of being cut, and scrolls once per showing,
+  title first, then artist. The pill's art has rounder corners.
 - The Now playing scene has three new spectrum designs, Orbit, Tide and Prism, switched with Down; the
   cover takes its colours across the whole scene, and the scene runs at a steady 60 fps.
 - The Now playing scene takes its accent the way Android takes one from the wallpaper (Material You's colour

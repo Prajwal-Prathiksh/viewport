@@ -76,6 +76,13 @@ final class AmbientHome extends View {
      */
     private static final long PIN_HOLD_MS = 600, PIN_FADE_MS = 420;
     private static final String PREFS = "ambient_home", PREF_PINNED = "pinned";
+    /**
+     * The music pill's long title or artist scrolls once per showing: after a rest, title first, then artist, at a
+     * reading pace, holds at its end, and cross-fades back to its start. Edge fades hide the cut either side.
+     */
+    private static final long MARQUEE_REST_MS = 3000, MARQUEE_EASE_MS = 350, MARQUEE_HOLD_MS = 2000,
+            MARQUEE_RETURN_MS = 450;
+    private static final float MARQUEE_PX_PER_S = 26, FADE_LEFT = 16, FADE_RIGHT = 28;
 
     private final Host host;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -127,6 +134,8 @@ final class AmbientHome extends View {
     /** When OK went down on Home, or -1; Home waits for the key to come up or be held before it acts. */
     private long okDownAt = -1;
     private boolean okUsed;
+    /** When the music pill's scroll timeline starts: a new track, the chrome coming up, or the corners pinned. */
+    private long marqueeAt;
 
     AmbientHome(Context ctx, Host host) {
         super(ctx);
@@ -239,10 +248,11 @@ final class AmbientHome extends View {
     void setTrack(String title, String artist, Bitmap art, boolean playing) {
         boolean same = title != null && title.equals(trackTitle);
         if (title != null && trackTitle != null && !same) trackChanged();
+        if (!same) marqueeAt = SystemClock.uptimeMillis();
         if (title == null || art == null) {
             if (!same) trackArt = null;   // a new track's art can arrive after its title
         } else if (!same || art != trackSource) {
-            trackArt = rounded(art, 134, 20);
+            trackArt = rounded(art, 134, 32);   // 16 px corners at 67 px: nearer the pill's 36 than a sharp tile
         }
         trackSource = art;
         trackTitle = title;
@@ -256,7 +266,7 @@ final class AmbientHome extends View {
      * the press at once, and again when the new title arrives, which restarts the hold.
      */
     void trackChanged() {
-        trackAt = SystemClock.uptimeMillis();
+        trackAt = marqueeAt = SystemClock.uptimeMillis();
         invalidate();
     }
 
@@ -372,6 +382,7 @@ final class AmbientHome extends View {
         // Reversing mid-fade starts from where the corners are, not from the end.
         long into = Math.min(PIN_FADE_MS, now - pinAt);
         pinAt = now - (PIN_FADE_MS - into);
+        if (pinned) marqueeAt = now;
         getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_PINNED, pinned).apply();
         invalidate();
     }
@@ -411,6 +422,7 @@ final class AmbientHome extends View {
         touched = now;
         if (target == HOME) {
             if (ok) {
+                if (now - revealed > CHROME_MS) marqueeAt = now;
                 revealed = now - CHROME_MS < revealed ? now - 240 : now;
                 refreshOpened();
                 go(DOCK);
@@ -557,6 +569,64 @@ final class AmbientHome extends View {
     }
 
     /** Text shrunk to fit {@code max} pixels. */
+    private float width(String s, float size, int w, float spacing) {
+        p.setTypeface(font[w]);
+        p.setTextSize(size);
+        p.setLetterSpacing(spacing);
+        return p.measureText(s);
+    }
+
+    /** How long one line's scroll, hold and return take; zero for a line that fits. */
+    private static long marqueeSpan(float over) {
+        if (over <= 0) return 0;
+        return Math.round(over / MARQUEE_PX_PER_S * 1000) + MARQUEE_EASE_MS + MARQUEE_HOLD_MS + MARQUEE_RETURN_MS;
+    }
+
+    /**
+     * One line of the music pill at time {@code t} into its own scroll (negative: resting at its start). An
+     * overflowing line fades out over its last {@link #FADE_RIGHT} px instead of being cut, and over its first
+     * {@link #FADE_LEFT} px once it has moved.
+     */
+    private void marqueeLine(String s, float x, float y, float size, int w, float spacing, int col, float end,
+            float over, long t) {
+        if (s.isEmpty()) return;
+        long scroll = marqueeSpan(over) - MARQUEE_HOLD_MS - MARQUEE_RETURN_MS;
+        if (over <= 0 || t < 0 || t >= marqueeSpan(over)) {
+            fadedText(s, x, y, size, w, col, spacing, 0, end, over);
+        } else if (t < scroll) {
+            fadedText(s, x, y, size, w, col, spacing, over * smooth(t / (float) scroll), end, over);
+        } else if (t < scroll + MARQUEE_HOLD_MS) {
+            fadedText(s, x, y, size, w, col, spacing, over, end, over);
+        } else {
+            float k = smooth((t - scroll - MARQUEE_HOLD_MS) / (float) MARQUEE_RETURN_MS);
+            fadedText(s, x, y, size, w, alpha(col, Color.alpha(col) / 255f * (1 - k)), spacing, over, end, over);
+            fadedText(s, x, y, size, w, alpha(col, Color.alpha(col) / 255f * k), spacing, 0, end, over);
+        }
+    }
+
+    /** Draws a line shifted left by {@code offset}, its colour fading at whichever edge still hides text. */
+    private void fadedText(String s, float x, float y, float size, int w, int col, float spacing, float offset,
+            float end, float over) {
+        if (Color.alpha(col) == 0) return;
+        float left = FADE_LEFT * clamp(offset / FADE_LEFT), right = FADE_RIGHT * clamp((over - offset) / FADE_RIGHT);
+        if (left <= 0 && right <= 0) {
+            text(s, x - offset, y, size, w, col, false, spacing);
+            return;
+        }
+        p.setTypeface(font[w]);
+        p.setTextSize(size);
+        p.setLetterSpacing(spacing);
+        p.setTextAlign(Paint.Align.LEFT);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(WHITE);   // the shader carries the colour; the paint's own alpha would multiply it
+        int clear = col & 0x00ffffff;
+        p.setShader(new LinearGradient(x, 0, end, 0,
+                new int[]{left > 0 ? clear : col, col, col, right > 0 ? clear : col},
+                new float[]{0, left / (end - x), 1 - right / (end - x), 1}, Shader.TileMode.CLAMP));
+        c.drawText(s, x - offset, y, p);
+        p.setShader(null);
+    }
+
     private float fit(String s, float size, int w, float spacing, float max) {
         p.setTypeface(font[w]);
         p.setTextSize(size);
@@ -936,17 +1006,23 @@ final class AmbientHome extends View {
         cue(x + 362, y + 48, false, a);
         if (trackTitle != null) {
             if (!artCovered) blit(trackArt, x + 16, y + 14, 67, 67, a);
-            float tx = trackArt != null ? x + 99 : x + 30, end = x + 275;
-            // Long titles shrink a little, then are cut short of the bars rather than shrinking further.
-            c.save();
-            c.clipRect(tx - 4, y, end, y + r.height());
-            text(trackTitle, tx, y + 40, Math.max(24, fit(trackTitle, 29, 5, -.015f, end - tx)), 5, alpha(WHITE, a), false, -.015f);
+            float tx = trackArt != null ? x + 99 : x + 30, end = x + 280;
             String artist = trackArtist == null ? "" : trackArtist;
-            text(artist, tx + 1, y + 69, Math.max(19, fit(artist, 22, 3, 0, end - tx)), 3, alpha(WHITE, .91f * a), false, 0);
+            float room = end - tx;
+            float titleOver = Math.max(0, width(trackTitle, 28, 5, -.015f) - room);
+            float artistOver = Math.max(0, width(artist, 21, 3, 0) - room);
+            long t = SystemClock.uptimeMillis() - marqueeAt - MARQUEE_REST_MS;
+            // A paused track rests at its start: the pill then draws nothing that moves, so Home stops redrawing.
+            if (!playing) t = -1;
+            long titleSpan = marqueeSpan(titleOver);
+            c.save();
+            c.clipRect(tx - 2, y, end, y + r.height());
+            marqueeLine(trackTitle, tx, y + 41, 28, 5, -.015f, alpha(WHITE, a), end, titleOver, t);
+            marqueeLine(artist, tx + 1, y + 69, 21, 3, 0, alpha(WHITE, .86f * a), end, artistOver, t - titleSpan);
             c.restore();
             for (int i = 0; i < 4; i++) {
                 float h = playing ? 8 + 8 * (1 + sin(seconds * (3 + i * .24) + i)) : 6;
-                rect(x + 285 + i * 8, y + 47 - h / 2, 4, h, 2, alpha(0xfff7dcac, a));
+                rect(x + 300 + i * 8, y + 47 - h / 2, 4, h, 2, alpha(0xfff7dcac, a));
             }
         } else {
             blit(current != null ? current.preview : null, x + 18, y + 17, 110, 62, a);

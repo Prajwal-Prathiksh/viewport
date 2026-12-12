@@ -37,7 +37,7 @@ final class PictureRoll {
     static final int W = 1920, H = 1080;
     /** Dock glass and pill rectangles, in design pixels; AmbientHome draws the baked sheets at these places. */
     static final Rect DOCK = new Rect(88, 738, 88 + 1744, 738 + 116),
-            WEATHER = new Rect(1494, 78, 1494 + 326, 78 + 82),
+            WEATHER = new Rect(1416, 78, 1416 + 404, 78 + 82),
             MUSIC = new Rect(1416, 912, 1416 + 404, 912 + 96);
     static final int DOCK_R = 36, WEATHER_R = 37, MUSIC_R = 36;
     /** Full prints kept on each side of the cursor: the next picture and a held key's landing are ready. */

@@ -24,6 +24,8 @@ heading.
   after its logo instead of running into it.
 - Skipping a track with Channel Up or Down on Home raises the music pill alone for a few seconds, as a picture
   change raises its caption.
+- Holding OK on Home pins the date, weather, music pill and caption until it is held again; the choice is saved.
+- The weather pill is as wide as the music pill, with its icon and chevron in line with the pill's art and chevron.
 - The Now playing scene has three new spectrum designs, Orbit, Tide and Prism, switched with Down; the
   cover takes its colours across the whole scene, and the scene runs at a steady 60 fps.
 - The Now playing scene takes its accent the way Android takes one from the wallpaper (Material You's colour

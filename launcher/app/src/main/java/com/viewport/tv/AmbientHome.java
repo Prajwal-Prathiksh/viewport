@@ -27,14 +27,16 @@ import java.util.Locale;
 
 /**
  * Home: one picture from the gallery filling the screen, a glass clock tinted by the picture, and a glass dock that
- * OK raises. Left and Right change the picture without showing anything else; the picture also changes by itself
+ * a short OK raises. Holding OK pins the date, weather, music pill and caption in their corners until it is held
+ * again; the choice is saved, so it holds across the weather, Now playing, the dock and restarts. Left and Right change the picture without showing anything else; the picture also changes by itself
  * every {@code gallery_seconds}. Info or Menu opens the gallery, a carousel of prints in depth where OK sets the
  * picture. Up and Down leave this view (the weather level and the Now playing scene, both run by MainActivity).
  *
  * <p>Everything is drawn on one Canvas in 1920×1080 design pixels, scaled to the view. Text and glass that depend
  * only on the picture or the minute are baked into bitmaps off the frame loop (the picture's sheets by
  * {@link PictureRoll}, the clock once a minute), so a frame is a few bitmap draws and short strings. The view
- * redraws every vsync only while something moves; at rest it wakes for the next minute or the next picture.
+ * redraws every vsync only while something moves; at rest it wakes for the next minute or the next picture. The
+ * music pill's level bars move while a track plays, so a visible pill (pinned, for one) keeps the frames coming.
  * Main thread only.
  */
 final class AmbientHome extends View {
@@ -68,6 +70,12 @@ final class AmbientHome extends View {
     private static final long CAPTION_MS = 4450;
     /** How long the music pill stays up alone after the track changes, like the caption after a picture change. */
     private static final long TRACK_MS = 4450;
+    /**
+     * Holding OK on Home pins the date, weather, music pill and caption, or unpins them: at the system's long-press
+     * flag on the key repeat, or after this long for a remote that sends none.
+     */
+    private static final long PIN_HOLD_MS = 600, PIN_FADE_MS = 420;
+    private static final String PREFS = "ambient_home", PREF_PINNED = "pinned";
 
     private final Host host;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -113,6 +121,12 @@ final class AmbientHome extends View {
     private boolean playing, artCovered;
     private Bitmap trackArt, trackSource;
     private final Runnable wake = this::invalidate;
+    /** Pinned: the four corners stay up instead of fading with the rest of the chrome. Saved, so it outlives Home. */
+    private boolean pinned;
+    private long pinAt = Long.MIN_VALUE / 2;
+    /** When OK went down on Home, or -1; Home waits for the key to come up or be held before it acts. */
+    private long okDownAt = -1;
+    private boolean okUsed;
 
     AmbientHome(Context ctx, Host host) {
         super(ctx);
@@ -146,6 +160,7 @@ final class AmbientHome extends View {
         long now = SystemClock.uptimeMillis();
         touched = last = now;
         revealed = now - CHROME_MS - CHROME_FADE_MS;
+        pinned = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_PINNED, false);
     }
 
     // ---- data from the activity ------------------------------------------------------------------
@@ -281,6 +296,7 @@ final class AmbientHome extends View {
     void reset(boolean animate) {
         if (target == GALLERY) picture(galleryOpenedAt, false);
         go(HOME);
+        okDownAt = -1;
         if (!animate) {
             show = 0;
             gallery = sourceGallery = 0;
@@ -311,6 +327,18 @@ final class AmbientHome extends View {
         boolean mine = ok || arrow || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
                 || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_BACK;
         if (!mine) return false;
+        if (ok && target == HOME) {
+            // OK on Home acts when it comes up (the dock) or once it has been held (the pin), never on the press.
+            long now = SystemClock.uptimeMillis();
+            if (e.getRepeatCount() == 0) {
+                okDownAt = now;
+                okUsed = false;
+            } else if (okDownAt >= 0 && !okUsed && (e.isLongPress() || now - okDownAt >= PIN_HOLD_MS)) {
+                okUsed = true;
+                togglePin();
+            }
+            return true;
+        }
         if (e.getRepeatCount() > 0) {
             long now = SystemClock.uptimeMillis();
             if (!arrow && code != KeyEvent.KEYCODE_DPAD_UP && code != KeyEvent.KEYCODE_DPAD_DOWN) return true;
@@ -319,6 +347,33 @@ final class AmbientHome extends View {
         }
         route(code, ok, arrow);
         return true;
+    }
+
+    /**
+     * Handles a key up; true when it was Home's. A short OK on Home raises the dock. A held OK pins on its key
+     * repeat; the check here covers a remote that sends no repeats.
+     */
+    boolean keyUp(KeyEvent e) {
+        int code = e.getKeyCode();
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (!ok || okDownAt < 0) return false;
+        long held = SystemClock.uptimeMillis() - okDownAt;
+        okDownAt = -1;
+        if (okUsed || target != HOME) return true;
+        if (held >= PIN_HOLD_MS) togglePin();
+        else route(code, true, false);
+        return true;
+    }
+
+    private void togglePin() {
+        pinned = !pinned;
+        long now = SystemClock.uptimeMillis();
+        // Reversing mid-fade starts from where the corners are, not from the end.
+        long into = Math.min(PIN_FADE_MS, now - pinAt);
+        pinAt = now - (PIN_FADE_MS - into);
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_PINNED, pinned).apply();
+        invalidate();
     }
 
     private void route(int code, boolean ok, boolean arrow) {
@@ -863,13 +918,13 @@ final class AmbientHome extends View {
         Rect r = PictureRoll.WEATHER;
         blit(current != null ? current.weather : fallbackWeather, r.left, r.top, r.width(), r.height(), a);
         c.saveLayerAlpha(r.left, r.top, r.right, r.bottom, Math.round(255 * a));
-        glyphs.draw(c, reading.code, reading.day, r.left + 42, r.top + 41, 50);
+        glyphs.draw(c, reading.code, reading.day, r.left + 50, r.top + 41, 50);   // centred over the music pill's art
         c.restore();
         float temp = fahrenheit ? reading.tempC * 9 / 5 + 32 : reading.tempC;
-        text(Math.round(temp) + "°", r.left + 79, r.top + 55, 40, 4, alpha(WHITE, a), false, -.035f);
+        text(Math.round(temp) + "°", r.left + 89, r.top + 55, 40, 4, alpha(WHITE, a), false, -.035f);
         String label = Weather.label(reading.code);
-        text(label, r.left + 164, r.top + 52, fit(label, 28, 4, 0, 104), 4, alpha(WHITE, .92f * a), false, 0);
-        cue(r.left + 284, r.top + 40, true, a);
+        text(label, r.left + 176, r.top + 52, fit(label, 28, 4, 0, r.width() - 256), 4, alpha(WHITE, .92f * a), false, 0);
+        cue(r.right - 42, r.top + 40, true, a);   // the chevron lines up with the music pill's, 42 px in
     }
 
     /** The music pill, bottom right: the track while one is up, else a shortcut to the gallery. */
@@ -942,29 +997,33 @@ final class AmbientHome extends View {
         float note = 1 - smooth((now - captionAt - CAPTION_MS) / 550f);
         long told = now - trackAt;
         float tune = told < 0 || told > TRACK_MS + 550 ? 0 : ease(told / 400f) * (1 - smooth((told - TRACK_MS) / 550f));
+        long pinAge = now - pinAt;
+        float pin = smooth(pinAge / (float) PIN_FADE_MS);
+        if (!pinned) pin = 1 - pin;
+        float info = Math.max(chrome, pin);
         float a = 1 - smooth(gallery * 3.8f);
-        boolean animating = u < 1 || now - browseAt < 480;
+        boolean animating = u < 1 || now - browseAt < 480 || pinAge < PIN_FADE_MS;
         // The earliest moment something changes while nothing moves: a fade starting, the dock timing out.
         long next = Long.MAX_VALUE;
         if (gallery <= .265f) {
             if (a > 0) {
-                caption(a * note * smooth(f));
+                caption(a * Math.max(note, pin) * smooth(f));
                 if (chrome > 0) hints(a * chrome);
                 dock(smooth(show) * a, press);
             }
             clock(a);
-            if (a * chrome > 0) {
-                text(dayText, 105, 117, 36, 4, alpha(WHITE, a * chrome), false, -.01f);
-                text(dateText, 107, 159, 29, 3, alpha(WHITE, a * chrome * .89f), false, 0);
+            if (a * info > 0) {
+                text(dayText, 105, 117, 36, 4, alpha(WHITE, a * info), false, -.01f);
+                text(dateText, 107, 159, 29, 3, alpha(WHITE, a * info * .89f), false, 0);
             }
-            weather(chrome * a);
+            weather(info * a);
             float solo = target == HOME ? tune : 0;
             c.save();
-            if (solo > chrome) c.translate(0, 26 * (1 - solo));   // alone, the pill rises into place and sinks away
-            player(Math.max(chrome, solo) * a, seconds);
+            if (solo > info) c.translate(0, 26 * (1 - solo));   // alone, the pill rises into place and sinks away
+            player(Math.max(info, solo) * a, seconds);
             c.restore();
             animating |= show > 0 && show < 1 || press > 0 || f < 1 || travel < 1
-                    || Math.max(chrome, solo) * a > 0 && playing && trackTitle != null;
+                    || Math.max(info, solo) * a > 0 && playing && trackTitle != null;
             if (solo > 0 && (told < 400 || told >= TRACK_MS)) animating = true;
             else if (solo > 0) next = Math.min(next, trackAt + TRACK_MS);
             if (age < 240 || age >= CHROME_MS && age < CHROME_MS + CHROME_FADE_MS) animating = true;

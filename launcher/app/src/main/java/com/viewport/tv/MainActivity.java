@@ -344,7 +344,7 @@ public class MainActivity extends Activity {
             }
             return super.dispatchKeyEvent(event);
         }
-        if (down ? home.key(event) : isNavigation(code)) return true;
+        if (down ? home.key(event) : home.keyUp(event) || isNavigation(code)) return true;
         return super.dispatchKeyEvent(event);
     }
 

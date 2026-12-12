@@ -3,97 +3,69 @@ package com.viewport.tv;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
-import android.graphics.RenderEffect;
-import android.graphics.RuntimeShader;
-import android.os.Build;
+import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 
 /**
- * The gallery's opening and closing over Home on Android 13+: the gallery appears behind a glass edge that sweeps up
- * the screen (lens_dissolve.agsl, a RenderEffect on the gallery's backdrop), and leaves behind it sweeping down. The
- * view stays at full alpha meanwhile. Elsewhere, or with animations off, it is the plain alpha fade.
- * Main thread. One run per view at a time; a new run or {@link #cancel} ends the one before and clears the effect.
+ * A vertical focus transition between two crops of the same picture. A narrow reflection and its shadow
+ * ride the boundary between the sharp print and Home's blurred copy. The clip keeps each part to one
+ * texture lookup, even as the two crops converge. The clock and album art travel above this plane.
  */
 final class LensDissolve {
-    /** Half the glass edge's width, in pixels at 1080p: wide enough to read as a dissolve, not a wipe. */
-    private static final float SOFT_PX = 170f;
-    private static String source;
-
     private LensDissolve() { }
 
-    /**
-     * Shows ({@code in}) or hides {@code v} over {@code ms} after {@code delay}; {@code end} runs once it has finished
-     * (not when cancelled).
-     */
-    static void run(View v, boolean in, long delay, long ms, Runnable end) {
-        cancel(v);
-        if (Build.VERSION.SDK_INT < 33 || !ValueAnimator.areAnimatorsEnabled() || v.getWidth() == 0) {
-            v.animate().alpha(in ? 1f : 0f).setStartDelay(delay).setDuration(ms).setInterpolator(Fx.EASE)
-                    .withEndAction(end).start();
+    /** Main thread. Reversing the sweep keeps its current position and drops the outgoing callback. */
+    static void run(View view, boolean spatial, boolean opening, long delay, long duration, Runnable end) {
+        Rect bounds = view.getClipBounds();
+        cancel(view);
+        if (!spatial) {
+            view.animate().alpha(opening ? 1f : 0f).setStartDelay(delay).setDuration(duration)
+                    .setInterpolator(Fx.EASE).withEndAction(end).start();
             return;
         }
-        sweep(v, in, delay, ms, end);
+        int height = view.getRootView().getHeight();
+        int width = view.getRootView().getWidth();
+        int from = bounds == null ? (opening ? 0 : height) : bounds.bottom;
+        int to = opening ? height : 0;
+        Rect clip = new Rect(0, 0, width, from);
+        GradientDrawable seam = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00ffffff, 0x10e2efff, 0x31f0f6ff, 0x18101a27});
+        int band = Math.max(1, height / 22);
+        view.setClipBounds(clip);
+        view.setAlpha(1f);
+        view.getOverlay().add(seam);
+        ValueAnimator sweep = ValueAnimator.ofFloat(0f, 1f);
+        sweep.setDuration(duration);
+        sweep.setStartDelay(delay);
+        sweep.setInterpolator(Fx.EASE);
+        sweep.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            int y = from + Math.round((to - from) * t);
+            clip.bottom = y;
+            view.setClipBounds(clip);
+            seam.setBounds(0, y - band, width, y);
+            seam.setAlpha(Math.round(255 * 4 * t * (1f - t)));
+        });
+        sweep.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                view.getOverlay().remove(seam);
+                view.setClipBounds(null);
+                if (view.getTag(R.id.lens_dissolve) != animation) return;
+                view.setTag(R.id.lens_dissolve, null);
+                view.setAlpha(opening ? 1f : 0f);
+                if (end != null) end.run();
+            }
+        });
+        view.setTag(R.id.lens_dissolve, sweep);
+        sweep.start();
     }
 
-    @android.annotation.TargetApi(33)
-    private static void sweep(View v, boolean in, long delay, long ms, Runnable end) {
-        if (source == null) source = Shaders.read(v.getContext().getAssets(), "lens_dissolve.agsl");
-        RuntimeShader sh = new RuntimeShader(source);
-        float w = v.getWidth(), h = v.getHeight();
-        float dx = 0.22f, dy = -1f, n = (float) Math.hypot(dx, dy);
-        dx /= n;
-        dy /= n;
-        // The front's range along dir: from fully behind every corner to fully past them.
-        float lo = Math.min(Math.min(0, w * dx), Math.min(h * dy, w * dx + h * dy)) - SOFT_PX;
-        float hi = Math.max(Math.max(0, w * dx), Math.max(h * dy, w * dx + h * dy)) + SOFT_PX;
-        sh.setFloatUniform("dir", dx, dy);
-        sh.setFloatUniform("soft", SOFT_PX);
-        ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        a.setStartDelay(delay);
-        a.setDuration(ms);
-        a.setInterpolator(Fx.EASE);
-        a.addUpdateListener(x -> {
-            float t = (float) x.getAnimatedValue();
-            sh.setFloatUniform("pos", lo + (hi - lo) * (in ? t : 1 - t));
-            v.setRenderEffect(RenderEffect.createRuntimeShaderEffect(sh, "content"));
-        });
-        a.addListener(new AnimatorListenerAdapter() {
-            private boolean cancelled;
-
-            @Override
-            public void onAnimationCancel(Animator x) {
-                cancelled = true;
-            }
-
-            @Override
-            public void onAnimationEnd(Animator x) {
-                if (v.getTag(R.id.lens_dissolve) == x) v.setTag(R.id.lens_dissolve, null);
-                // Cancelled or not, the view ends in its final state; whatever cancelled the run takes over from there.
-                v.setRenderEffect(null);
-                v.setAlpha(in ? 1f : 0f);
-                if (!cancelled && end != null) end.run();
-            }
-        });
-        v.animate().cancel();
-        // Hidden until the first step sets the effect, so the start delay never shows the whole view.
-        v.setRenderEffect(null);
-        v.setAlpha(in ? 0f : 1f);
-        a.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationStart(Animator x) {
-                sh.setFloatUniform("pos", in ? lo : hi);
-                v.setRenderEffect(RenderEffect.createRuntimeShaderEffect(sh, "content"));
-                v.setAlpha(1f);
-            }
-        });
-        v.setTag(R.id.lens_dissolve, a);
-        a.start();
-    }
-
-    /** Ends a run on {@code v} where it is, without its end action, and any plain fade. */
-    static void cancel(View v) {
-        Object a = v.getTag(R.id.lens_dissolve);
-        if (a instanceof ValueAnimator) ((ValueAnimator) a).cancel();
-        v.animate().cancel();
+    /** A cancelled glide must never finish a later opening. */
+    static void cancel(View view) {
+        Object current = view.getTag(R.id.lens_dissolve);
+        view.setTag(R.id.lens_dissolve, null);
+        if (current instanceof ValueAnimator) ((ValueAnimator) current).cancel();
+        view.animate().cancel();
     }
 }

@@ -4129,7 +4129,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             adapter.setNightTiles(l.night >= 0.5f, grid);   // light banners swap to dark variants mid-crossfade
         });
         if (galleryMode != null) {
-            galleryMode.setLook(look);
+            galleryMode.setLook(look, homePrefs);
             galleryMode.setOnPictureChange(() -> {
                 if (lookPending) turnLook(true);
             });

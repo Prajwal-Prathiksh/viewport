@@ -584,13 +584,21 @@
          of the top bar's buttons (which disappear), so Up from the dock is free. A theme: "dock_buttons": true. -->
     <bool name="dock_buttons">false</bool>
     <!-- Up from the dock (or the Info key on Home) opens a full-screen art gallery: the wallpaper sharpens, a caption
-         fades in, then the theme's gallery/ images follow at random. Any key goes back. A theme: "gallery_mode". -->
+         fades in, then the theme's gallery/ images follow at random. Up continues to the weather; Down, Back and the other
+         keys go back to Home. A theme: "gallery_mode". -->
     <bool name="gallery_mode">false</bool>
     <!-- Seconds each gallery image stays (30 to 600). A theme: "gallery_seconds". -->
     <integer name="gallery_seconds">50</integer>
+    <!-- Up in the gallery opens the forecast from the weather helper, and the slideshow visits it every few
+         pictures. Without a fresh forecast the level never opens. A theme: "gallery_weather". -->
+    <bool name="gallery_weather">true</bool>
+    <!-- Automatic picture changes between visits (2 to 50). A theme: "gallery_weather_every". -->
+    <integer name="gallery_weather_every">5</integer>
+    <!-- Automatic visit length in gallery_seconds intervals (1 to 10). A theme: "gallery_weather_pictures". -->
+    <integer name="gallery_weather_pictures">2</integer>
     <!-- With gallery_mode and home_idle_clock_minutes, idle on Home opens the gallery instead of the clock. -->
     <bool name="gallery_idle">false</bool>
-    <!-- Crossfades only in the gallery: no focus pull, no Ken Burns drift (for a TV that stutters). -->
+    <!-- Crossfades only in the gallery: no lens, parallax or Ken Burns drift (for a TV that stutters). -->
     <bool name="gallery_calm_motion">false</bool>
     <!-- Now and then a soft, warm band of light crosses the gallery's picture, slowly, like sunlight moving over a
          window (LightPass). Off with gallery_calm_motion or with animations off. A theme: "gallery_light_pass". -->

@@ -197,6 +197,30 @@ adb -s $TV_HOST:5555 install -r apps/weather/app/build/outputs/apk/release/app-r
 | `docs/banner.png`, `docs/screenshots/` | The banner and the pictures in this README |
 | `scratch/` | Git-ignored working files: screenshots, logs, one-off scripts |
 
+## Gallery and weather
+
+Press Up from the dock to open the gallery and Up again to see the forecast. Down returns one level at a
+time. Back or Home returns directly to Home. Left and Right browse pictures and restart the count between
+automatic weather visits. A manual visit stays open until you leave.
+
+The sky follows the helper's current conditions. The hours and sunrise and sunset times follow the launcher's
+clock format, and temperatures its units. Night appearance dims the whole level. The gallery skips the weather
+when the helper has no forecast, when the forecast is three hours old or more, or when the TV lacks OpenGL ES 3.
+The launcher itself has no network access.
+
+Set these keys in `theme/config.json`. Values outside the ranges use the defaults.
+
+| Key | Default | Effect |
+|---|---|---|
+| `gallery_seconds` | 50 | Picture dwell in seconds (30–600), with slight variation |
+| `gallery_weather` | true | Enable manual and automatic weather visits |
+| `gallery_weather_every` | 5 | Automatic picture changes between visits (2–50) |
+| `gallery_weather_pictures` | 2 | Automatic visit length in multiples of `gallery_seconds` (1–10) |
+| `gallery_calm_motion` | false | Use fades without depth moves or picture drift |
+
+The [sky texture generators](scripts/weather-textures/README.md) produce the bundled WebP assets.
+Forecast data by [Open-Meteo](https://open-meteo.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Your own pictures
 
 The gallery is made of collections, one folder each, under `theme/gallery/`. Add a collection by adding a folder:

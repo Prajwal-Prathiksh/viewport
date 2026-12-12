@@ -26,10 +26,19 @@ import static android.media.MediaMetadata.*;
 /**
  * One track as the Now playing scene draws it, built once off the main and GL threads: the square sleeve, the
  * lettering in both layouts (centred under the cover for Orbit and Prism, left-aligned beside it for Tide) and three
- * colours from the cover. Immutable, so the GL thread can read it while the next one is built.
+ * colours from the cover. A line too long for its layout's box is drawn whole from the box's left edge, and the
+ * scene scrolls it (see {@link #over}). Immutable, so the GL thread can read it while the next one is built.
  */
 final class NowPlayingTrack {
-    static final int ART = 640, WORDS_W = 1280, WORDS_H = 400;
+    /**
+     * The lettering sheet: two 200 px rows, one per layout. The scene shows 1280 px of it; the rest holds the tail
+     * of a long line, so a line longer than {@code WORDS_W} minus its box's left edge is ellipsized there.
+     */
+    static final int ART = 640, WORDS_W = 2048, WORDS_H = 400;
+    /** Each layout's text box in the sheet's x: the centred row 0 and the left-aligned row 1. */
+    static final float[] BOX_LEFT = {20, 8}, BOX_RIGHT = {1260, 928};
+    /** How far each line overflows its box, in px: title and artist of row 0, then of row 1; 0 when it fits. */
+    final float[] over = new float[4];
     final Bitmap art, words;
     final long duration;
     /** The cover's two leading hues by area and chroma, fitted to glow on black, and a pale tint of the first. */
@@ -66,31 +75,44 @@ final class NowPlayingTrack {
         // Row 0 (the top half): centred, for Orbit and Prism. Row 1: left-aligned and larger, for Tide.
         for (int i = 0; i < 2; i++) {
             TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            int x = i == 0 ? WORDS_W / 2 : 8, width = i == 0 ? 1240 : 920;
-            if (i == 0) p.setTextAlign(Paint.Align.CENTER);
+            float left = BOX_LEFT[i], box = BOX_RIGHT[i] - left;
             p.setTypeface(medium);
             p.setColor(Color.WHITE);
             p.setTextSize(i == 0 ? 70 : 86);
             p.setLetterSpacing(-.025f);
-            // A long title shrinks to fit, down to 46 px, before it is ellipsized.
-            p.setTextSize(Math.max(46, Math.min(p.getTextSize(), p.getTextSize() * width / Math.max(1, p.measureText(title)))));
-            c.drawText(fit(title, p, width), x, 100 + i * 200, p);
+            // A long title shrinks to fit, down to 46 px, before it scrolls.
+            p.setTextSize(Math.max(46, Math.min(p.getTextSize(), p.getTextSize() * box / Math.max(1, p.measureText(title)))));
+            over[2 * i] = line(c, title, p, i, 100 + i * 200);
             p.setTypeface(light);
             p.setColor(0xcfffffff);
             p.setTextSize(i == 0 ? 40 : 46);
             p.setLetterSpacing(.008f);
-            c.drawText(fit(artist, p, width), x, 163 + i * 200, p);
+            over[2 * i + 1] = line(c, artist, p, i, 163 + i * 200);
         }
+    }
+
+    /**
+     * Draws one line in row {@code row}: as the layout places it when it fits, else whole from the box's left edge.
+     * Returns how far it overflows the box.
+     */
+    private static float line(Canvas c, String t, TextPaint p, int row, float baseline) {
+        float left = BOX_LEFT[row], box = BOX_RIGHT[row] - left;
+        float w = p.measureText(t);
+        if (w <= box) {
+            p.setTextAlign(row == 0 ? Paint.Align.CENTER : Paint.Align.LEFT);
+            c.drawText(t, row == 0 ? 640 : left, baseline, p);
+            return 0;
+        }
+        String shown = TextUtils.ellipsize(t, p, WORDS_W - left - 8, TextUtils.TruncateAt.END).toString();
+        p.setTextAlign(Paint.Align.LEFT);
+        c.drawText(shown, left, baseline, p);
+        return p.measureText(shown) - box;
     }
 
     /** Players re-send metadata for the same recording; those refreshes must not restart the track change. */
     boolean matches(NowPlayingTrack other) {
         return other != null && duration == other.duration && title.equals(other.title)
                 && artist.equals(other.artist) && art.sameAs(other.art);
-    }
-
-    private static String fit(String t, TextPaint p, int width) {
-        return TextUtils.ellipsize(t, p, width, TextUtils.TruncateAt.END).toString();
     }
 
     private static String value(MediaMetadata m, String a, String b) {

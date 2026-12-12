@@ -77,13 +77,11 @@ final class AmbientHome extends View {
     private static final long PIN_HOLD_MS = 600, PIN_FADE_MS = 420;
     private static final String PREFS = "ambient_home", PREF_PINNED = "pinned";
     /**
-     * The music pill's long title or artist scrolls once per showing: after a rest, title first, then artist, at a
-     * steady reading pace (a brief speed-up and slow-down at its ends, not an ease over the whole run), holds at its
-     * end, and cross-fades back to its start. Edge fades hide the cut either side.
+     * The music pill's long title or artist scrolls once per showing (see {@link Marquee}), title first, then
+     * artist; edge fades hide the cut either side.
      */
-    private static final long MARQUEE_REST_MS = 3000, MARQUEE_EASE_MS = 180, MARQUEE_HOLD_MS = 2000,
-            MARQUEE_RETURN_MS = 450;
     private static final float MARQUEE_PX_PER_S = 26, FADE_LEFT = 16, FADE_RIGHT = 28;
+    private final float[] scroll = new float[4];
 
     private final Host host;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -577,12 +575,6 @@ final class AmbientHome extends View {
         return p.measureText(s);
     }
 
-    /** How long one line's scroll, hold and return take; zero for a line that fits. */
-    private static long marqueeSpan(float over) {
-        if (over <= 0) return 0;
-        return Math.round(over / MARQUEE_PX_PER_S * 1000) + MARQUEE_EASE_MS + MARQUEE_HOLD_MS + MARQUEE_RETURN_MS;
-    }
-
     /**
      * One line of the music pill at time {@code t} into its own scroll (negative: resting at its start). An
      * overflowing line fades out over its last {@link #FADE_RIGHT} px instead of being cut, and over its first
@@ -591,33 +583,10 @@ final class AmbientHome extends View {
     private void marqueeLine(String s, float x, float y, float size, int w, float spacing, int col, float end,
             float over, long t) {
         if (s.isEmpty()) return;
-        long scroll = marqueeSpan(over) - MARQUEE_HOLD_MS - MARQUEE_RETURN_MS;
-        if (over <= 0 || t < 0 || t >= marqueeSpan(over)) {
-            fadedText(s, x, y, size, w, col, spacing, 0, end, over);
-        } else if (t < scroll) {
-            fadedText(s, x, y, size, w, col, spacing, glide(t, scroll, over), end, over);
-        } else if (t < scroll + MARQUEE_HOLD_MS) {
-            fadedText(s, x, y, size, w, col, spacing, over, end, over);
-        } else {
-            float k = smooth((t - scroll - MARQUEE_HOLD_MS) / (float) MARQUEE_RETURN_MS);
-            fadedText(s, x, y, size, w, alpha(col, Color.alpha(col) / 255f * (1 - k)), spacing, over, end, over);
-            fadedText(s, x, y, size, w, alpha(col, Color.alpha(col) / 255f * k), spacing, 0, end, over);
-        }
-    }
-
-    /**
-     * Distance travelled {@code t} ms into a scroll of {@code over} px lasting {@code span} ms: constant speed with a
-     * linear speed ramp of {@link #MARQUEE_EASE_MS} at each end, so the line moves from its first frame.
-     */
-    private static float glide(long t, long span, float over) {
-        float ramp = Math.min(MARQUEE_EASE_MS, span / 2f);
-        float v = over / (span - ramp);   // px per ms at full speed: the two ramps together cost one ramp's time
-        if (t < ramp) return v * t * t / (2 * ramp);
-        if (t > span - ramp) {
-            float left = span - t;
-            return over - v * left * left / (2 * ramp);
-        }
-        return v * (t - ramp / 2);
+        Marquee.at(t, over, MARQUEE_PX_PER_S, scroll);
+        float a = Color.alpha(col) / 255f;
+        fadedText(s, x, y, size, w, alpha(col, a * scroll[1]), spacing, scroll[0], end, over);
+        if (scroll[3] > 0) fadedText(s, x, y, size, w, alpha(col, a * scroll[3]), spacing, scroll[2], end, over);
     }
 
     /** Draws a line shifted left by {@code offset}, its colour fading at whichever edge still hides text. */
@@ -1031,10 +1000,10 @@ final class AmbientHome extends View {
             float room = end - tx;
             float titleOver = Math.max(0, width(trackTitle, 28, 5, -.015f) - room);
             float artistOver = Math.max(0, width(artist, 21, 3, 0) - room);
-            long t = SystemClock.uptimeMillis() - marqueeAt - MARQUEE_REST_MS;
+            long t = SystemClock.uptimeMillis() - marqueeAt - Marquee.REST_MS;
             // A paused track rests at its start: the pill then draws nothing that moves, so Home stops redrawing.
             if (!playing) t = -1;
-            long titleSpan = marqueeSpan(titleOver);
+            long titleSpan = Marquee.span(titleOver, MARQUEE_PX_PER_S);
             c.save();
             c.clipRect(tx - 2, y, end, y + r.height());
             marqueeLine(trackTitle, tx, y + 41, 28, 5, -.015f, alpha(WHITE, a), end, titleOver, t);

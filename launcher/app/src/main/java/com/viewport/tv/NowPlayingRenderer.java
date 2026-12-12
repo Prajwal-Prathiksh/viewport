@@ -71,6 +71,15 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     private NowPlayingTrack current, previous;
     private long start, last, change, switched = -5000, audioAt;
     private float time, energy, alive, mode, fade, light;
+    /**
+     * Milliseconds of play since the current track came up, the clock long lines scroll by (see {@link Marquee}):
+     * it stands still while paused, so a paused line holds where it is. After a pass, title then artist, the lines
+     * rest {@link #MARQUEE_AGAIN_MS} and scroll again.
+     */
+    private float marquee;
+    private static final float MARQUEE_PX_PER_S = 60;
+    private static final long MARQUEE_AGAIN_MS = 12000;
+    private final float[] titleScroll = new float[4], artistScroll = new float[4];
     private String toastShown;
     private boolean firstShown, enteredPosted, closedPosted;
 
@@ -209,11 +218,27 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         upload(art[index], card.art);
         upload(words[index], card.words);
         change = now;
+        marquee = 0;
         if (previous == null) {
             previous = card;
             change -= 2000;
             if (start == 0) start = now;
         }
+    }
+
+    /** Sets the lettering's scroll uniforms for {@code row}; the outgoing track's lines rest at their start. */
+    private void scrollText(int row) {
+        float titleOver = current.over[2 * row], artistOver = current.over[2 * row + 1];
+        long titleSpan = Marquee.span(titleOver, MARQUEE_PX_PER_S);
+        long pass = titleSpan + Marquee.span(artistOver, MARQUEE_PX_PER_S);
+        long t = (long) marquee - Marquee.REST_MS;
+        if (pass > 0 && t >= pass) t = (t - pass) % (pass + MARQUEE_AGAIN_MS) - MARQUEE_AGAIN_MS;
+        Marquee.at(t, titleOver, MARQUEE_PX_PER_S, titleScroll);
+        Marquee.at(t - titleSpan, artistOver, MARQUEE_PX_PER_S, artistScroll);
+        glUniform2f(type.u("uBox"), NowPlayingTrack.BOX_LEFT[row], NowPlayingTrack.BOX_RIGHT[row]);
+        glUniform4f(type.u("uOver"), titleOver, artistOver, previous.over[2 * row], previous.over[2 * row + 1]);
+        glUniform4fv(type.u("uTitle"), 1, titleScroll, 0);
+        glUniform4fv(type.u("uArtist"), 1, artistScroll, 0);
     }
 
     private static float smooth(float x) {
@@ -258,6 +283,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         alive += ((live ? 1 : 0) - alive) * dt * 3;
         time += dt * (.15f + .85f * gain + .29f * energy);
         fade = smooth((now - change) / 1080f);
+        if (live) marquee += dt * 1000;
         float flip = 4 * fade * (1 - fade);
         float entry = smooth((now - start) / (float) ENTER_MS) * (1 - exit);
         int design = variant;
@@ -341,6 +367,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         quad(face, x - r - 86, y - r - 86, 2 * r + 172, 2 * r + 172);
         use(type, light * visibility * entry);
         glUniform1f(type.u("mode"), layout == 1 ? 1 : 0);
+        scrollText(layout == 1 ? 1 : 0);
         pair(type, words);
         quad(type, layout != 1 ? 320 : 866, (layout != 1 ? 696 : 211) + 26 * (1 - entry), 1280, 200);
         drawToast(now, entry);

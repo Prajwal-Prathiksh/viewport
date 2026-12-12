@@ -1,61 +1,45 @@
-// gallery_glass_clock: the gallery clock's digits as thick frosted glass, after iOS's lock screen (Android 13+).
-// The caller draws the digits' merged path with this shader, so the path's own anti-aliasing gives the outline, and
-// `height` holds the same path blurred: 1 deep inside a stroke, falling to 0 across its edge. Its slope is the
-// glass's surface: per pixel,
-//  - the body: a milky frost washed with the picture's accent (`top` to `foot`), translucent;
-//  - the bevel: where the surface tilts toward the light (the picture's key light, or the top left) it brightens to a bright lip with a hard
-//    specular line; where it tilts away (bottom right) it darkens, so each stroke reads as a rounded slab;
-//  - the sheen: a broad, faint diagonal band across all the digits.
-
-uniform shader height;            // the blurred digits, in alpha, in the path's coordinates
-uniform float bevel;              // the bevel's width, px: the blur radius that made `height`
-uniform float4 box;               // the digits' box: left, top, width, height
-layout(color) uniform half4 top;  // the frost at the digits' tops
-layout(color) uniform half4 foot; // and at their feet
-uniform float2 lightDir;          // towards the picture's key light (GlassBackdrop), screen axes, unit length
-uniform float lightAmt;           // 0 .. 1: how strongly it leads over the default light from the top left
-
-// Triangular dither of about one 8-bit step: the glass's dark, slow gradients (by night, under a TV's contrast
-// boost) otherwise show as bands, one per output level.
-float dither(float2 xy) {
-    float a = fract(sin(dot(xy, float2(12.9898, 78.233))) * 43758.5453);
-    float b = fract(sin(dot(xy, float2(39.3467, 11.135))) * 24634.6345);
-    return (a + b - 1.0) / 255.0;
-}
+// gallery_glass_clock (Android 13+): the gallery clock's digits as frosted glass. The caller draws the digits' merged
+// path with this shader, so the path's own anti-aliasing gives the outline. The picture's 32x18 thumbnail supplies
+// the colour each stroke reflects, without reading back the screen.
+uniform shader height;                  // the digits blurred once per minute: 1 deep inside a stroke, 0 outside
+uniform shader picture;                 // GlassBackdrop's thumbnail, in its own 32x18 pixel space
+uniform float4 region;                  // where the clock sits in the thumbnail: left, top, width, height
+uniform float4 box;                     // the digits' box in path coordinates: left, top, width, height
+uniform float2 lightDir;                // towards the picture's key light, screen axes, unit length
+uniform float lightAmt;                 // 0..1: how far it leads over the default light from the top left
+uniform float bevel;                    // the blur radius that made `height`, px
+uniform float night;                    // 0 by day .. 1 at full night: the ink dims with the palette
+layout(color) uniform half4 top;        // the frost at the digits' tops
+layout(color) uniform half4 foot;       // and at their feet
+layout(color) uniform half4 highlight;  // the picture's light colour, for the lip and the opposite rim
 
 half4 main(float2 xy) {
-    float c = height.eval(xy).a;
-    float hx = height.eval(xy + float2(1.0, 0.0)).a - height.eval(xy - float2(1.0, 0.0)).a;
-    float hy = height.eval(xy + float2(0.0, 1.0)).a - height.eval(xy - float2(0.0, 1.0)).a;
-    // The slope across the bevel is about 1/bevel per px; scaled so the edge tilts the surface ~50 degrees.
-    float3 n = normalize(float3(-hx * bevel * 0.6, -hy * bevel * 0.6, 1.0));
-    // The lip faces the picture's own light when it has one, otherwise the top left.
-    float2 lxy = mix(float2(-0.47, -0.88), lightDir, lightAmt);
-    lxy = length(lxy) < 0.2 ? float2(0.0, -1.0) : normalize(lxy);
-    float3 L = normalize(float3(lxy * 0.84, 0.55));
-    float diff = dot(n, L) - L.z;                  // > 0 facing the light, < 0 turned away from it
-    float rimZone = 1.0 - smoothstep(0.45, 0.95, c); // the outer part of the bevel
+    float h = height.eval(xy).a;
+    float2 dx = float2(1.0, 0.0);
+    float2 dy = float2(0.0, 1.0);
+    float2 slope = float2(height.eval(xy - dx).a - height.eval(xy + dx).a,
+                          height.eval(xy - dy).a - height.eval(xy + dy).a);
+    float3 n = normalize(float3(slope * bevel, 1.0));
+    float2 uv = clamp((xy - box.xy) / max(box.zw, float2(1.0)), 0.0, 1.0);
+    float2 light = mix(float2(-0.42, -0.91), lightDir, lightAmt);
+    light = length(light) < 0.2 ? float2(0.0, -1.0) : normalize(light);   // opposed lights cancel: never normalise ~0
+    float facing = dot(n.xy, light);
+    float lip = 1.0 - smoothstep(0.50, 0.74, h);
+    float returnLight = 1.0 - smoothstep(0.0, 0.105, abs(h - 0.81));
 
-    float ty = clamp((xy.y - box.y) / max(box.w, 1.0), 0.0, 1.0);
-    half4 body = mix(top, foot, half(ty));
-    half3 col = body.rgb;
-    half a = body.a;
-
-    // The lit lip and the shaded far side.
-    col += half(0.55 * max(diff, 0.0));
-    col *= half(1.0 + 0.9 * min(diff, 0.0));
-    // A soft specular band on the lit edge: the surface's reflection of the light. Broad on purpose: a hairline would
-    // look brighter on the 4K surface than in the 1080p view that draws the clock while it glides.
-    float3 H = normalize(L + float3(0.0, 0.0, 1.0));
-    float spec = pow(max(dot(n, H), 0.0), 14.0) * rimZone;
-    col += half(0.55 * spec);
-    a = a + (1.0 - a) * half(clamp(0.6 * spec + 0.35 * max(diff, 0.0) + 0.25 * max(-diff, 0.0), 0.0, 1.0));
-
-    // The sheen: a soft band along the 30-degree diagonal, through the digits' upper middle.
-    float u = (xy.x - box.x) / max(box.z, 1.0) + ty * 0.6;
-    float sheen = exp(-pow((u - 0.42) / 0.16, 2.0)) * 0.10;
-    col += half(sheen);
-
-    col = clamp(col + half(dither(xy)), 0.0, 1.0);
-    return half4(col * a, a);
+    // At grazing angles the stroke catches colour from outside its footprint.
+    half3 local = picture.eval(region.xy + region.zw * uv - n.xy * 2.4).rgb;
+    half3 reflected = picture.eval((uv * 0.65 + 0.16 + n.xy * 0.26) * float2(32.0, 18.0)).rgb;
+    half4 frost = mix(top, foot, half(uv.y));
+    half3 body = mix(frost.rgb, local, half(0.19 + 0.08 * uv.y));
+    body = mix(body, reflected, half(0.32 * (1.0 - n.z)));
+    float streak = (uv.x + 0.32 * uv.y - 0.51 - 0.19 * light.x) * 7.0;
+    body += highlight.rgb * half(0.095 * exp(-streak * streak));
+    body *= half(1.0 - 0.23 * max(-facing, 0.0));
+    half3 glint = mix(highlight.rgb, half3(1.0), 0.65);
+    body = mix(body, glint, half(lip * (0.54 + 0.44 * facing)));
+    body += highlight.rgb * half(returnLight * max(-facing, 0.0) * 0.26);
+    half alpha = mix(frost.a, 0.98, half(lip));
+    body *= half(1.0 - 0.22 * night);
+    return half4(clamp(body, 0.0, 1.0) * alpha, alpha);
 }

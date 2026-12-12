@@ -23,12 +23,16 @@ final class OpenMeteo {
 
     private OpenMeteo() { }
 
-    /** The forecast URL: current temperature, WMO code and day/night, today's high and low, local time, Celsius. */
+    /**
+     * The forecast URL, local time and Celsius: the conditions now, the next 25 hours and the next 7 days, only the
+     * fields the launcher draws. One request serves both the weather line (/current) and the weather level (/forecast).
+     */
     static String url(double lat, double lon) {
         return String.format(Locale.ROOT, "https://" + HOST + "/v1/forecast?latitude=%.2f&longitude=%.2f"
-                + "&current=temperature_2m,weather_code,is_day"
-                + "&daily=temperature_2m_max,temperature_2m_min"
-                + "&timezone=auto&forecast_days=1&temperature_unit=celsius", Policy.round(lat), Policy.round(lon));
+                + "&current=temperature_2m,apparent_temperature,weather_code,is_day"
+                + "&hourly=temperature_2m,weather_code,is_day&forecast_hours=25"
+                + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
+                + "&timezone=auto&forecast_days=7&temperature_unit=celsius", Policy.round(lat), Policy.round(lon));
     }
 
     /** A reply as a reading, stamped with now and the coordinates asked for. */
@@ -52,7 +56,8 @@ final class OpenMeteo {
         return Double.isNaN(v) ? fallback : (float) v;
     }
 
-    static Reading fetch(double lat, double lon, long now) throws IOException, JSONException {
+    /** The reply body for these coordinates; parse it with {@link #parse}. */
+    static String fetch(double lat, double lon) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url(lat, lon)).openConnection();
         try {
             c.setConnectTimeout(TIMEOUT_MS);
@@ -64,7 +69,7 @@ final class OpenMeteo {
             int status = c.getResponseCode();
             if (status != 200) throw new IOException("HTTP " + status);
             try (InputStream in = c.getInputStream()) {
-                return parse(read(in), lat, lon, now);
+                return read(in);
             }
         } finally {
             c.disconnect();

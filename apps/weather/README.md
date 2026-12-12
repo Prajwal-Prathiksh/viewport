@@ -18,8 +18,10 @@ location or IP address.
 
 ```
 https://api.open-meteo.com/v1/forecast?latitude=51.48&longitude=-0.01
-  &current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min
-  &timezone=auto&forecast_days=1&temperature_unit=celsius
+  &current=temperature_2m,apparent_temperature,weather_code,is_day
+  &hourly=temperature_2m,weather_code,is_day&forecast_hours=25
+  &daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset
+  &timezone=auto&forecast_days=7&temperature_unit=celsius
 ```
 
 ## The provider
@@ -36,11 +38,20 @@ https://api.open-meteo.com/v1/forecast?latitude=51.48&longitude=-0.01
 | `updated_at` | long | when it was fetched, epoch ms |
 | `lat`, `lon` | double | the rounded coordinates the reading is for |
 
-A query returns the cached reading for that place at once, or no row. If there is none, or it is older than
-30 minutes, it starts **one** fetch in the background (10 s timeouts; after a failure, none for that place for
-5 minutes), then calls `notifyChange` on `content://com.viewport.weather.provider/current` so observers query
-again. Without `lat`/`lon` it uses the last place asked for, else Greenwich, London (51.477, -0.005). One
-reading is cached, in the app's own SharedPreferences, and it is never backed up.
+`content://com.viewport.weather.provider/forecast?lat=51.477&lon=-0.005`, same permission, serves the gallery's
+weather level: the whole reply from the same request, for the next hours and days.
+
+| Column | Type | |
+|---|---|---|
+| `json` | string | Open-Meteo's reply as received: `current`, `hourly`, `daily`, local times, °C |
+| `updated_at` | long | when it was fetched, epoch ms |
+| `lat`, `lon` | double | the rounded coordinates the reply is for |
+
+A query on either path returns the cached data for that place at once, or no row. If there is none, or it is
+older than 30 minutes, it starts **one** fetch in the background (10 s timeouts; after a failure, none for that
+place for 5 minutes), then calls `notifyChange` on both paths so observers query again. Without `lat`/`lon` it
+uses the last place asked for, else Greenwich, London (51.477, -0.005). One reading and its reply are cached, in
+the app's own SharedPreferences, and they are never backed up.
 
 ## Build, install, uninstall
 

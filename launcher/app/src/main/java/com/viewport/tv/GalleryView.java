@@ -73,6 +73,8 @@ final class GalleryView extends FrameLayout {
     /** gallery_fit "cover": slides crop to fill (biased up), and Ken Burns pans through the crop. */
     private final boolean cover;
     static final float COVER_BIAS = 0.45f;
+    private LightPass lightPass;
+    private long captionDeadline, captionRemaining;
     private final Runnable captionTimeout = () -> hideCaption(600);
 
     GalleryView(Context ctx, String clockFormat, boolean calm, boolean cover) {
@@ -182,7 +184,7 @@ final class GalleryView extends FrameLayout {
         if (corner != cornerLevel) {
             cornerLevel = corner;
             fadeTo(cornerShade, corner, ms);
-            fadeClockShadow(Math.round(0x66 + (0x99 - 0x66) * corner), ms);
+            fadeClockShadow(Math.round(0x70 + (0xC0 - 0x70) * corner), ms);
         }
         if (bottom != bottomLevel) {
             bottomLevel = bottom;
@@ -238,6 +240,7 @@ final class GalleryView extends FrameLayout {
     void setNightShade(float level) {
         if (level == nightShade) return;
         nightShade = level;
+        ((GlassClock) clock).setNight(level / 0.45f);   // Look.galleryShade peaks at 0.45 at full night
         updateScrim(0);
     }
 
@@ -253,7 +256,7 @@ final class GalleryView extends FrameLayout {
      */
     private static final class Shade extends View {
         /** Its side against the screen's long side. */
-        static final float CORNER = 0.30f;
+        static final float CORNER = 0.41f;
         private final android.graphics.Paint paint = new android.graphics.Paint();
 
         Shade(Context ctx) {
@@ -268,7 +271,7 @@ final class GalleryView extends FrameLayout {
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             paint.setShader(new android.graphics.RadialGradient(0, 0, Math.max(1, w),
-                    new int[]{0xB3000000, 0x66000000, 0x00000000}, new float[]{0f, 0.5f, 1f},
+                    new int[]{0xB308101A, 0x8008101A, 0x0008101A}, new float[]{0f, 0.5f, 1f},
                     android.graphics.Shader.TileMode.CLAMP));
         }
 
@@ -426,6 +429,7 @@ final class GalleryView extends FrameLayout {
     /** gallery_light_pass: the band of light, over the pictures and under the shades and the text. */
     void addLightPass() {
         LightPass l = new LightPass(getContext());
+        lightPass = l;
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         int tall = Math.round((float) Math.hypot(dm.widthPixels, dm.heightPixels) * 1.1f);
         backdrop.addView(l, backdrop.indexOfChild(slides) + 1,
@@ -439,15 +443,16 @@ final class GalleryView extends FrameLayout {
     void useGlassClock() {
         ((GlassClock) clock).setGlass(true);
         clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, GLASS_CLOCK_SP);
-        clock.setLetterSpacing(-0.02f);
+        clock.setLetterSpacing(-0.015f);
+        clock.setFontFeatureSettings("pnum");
         clock.setTextColor(0xFFFFFFFF);
-        font(clock, R.string.font_medium);
+        font(clock, R.string.font_light);
         // Drawn once a minute into its own layer: the gallery's drift redraws the screen every frame, and the clock
         // (a merged path with a soft shadow) is then one quad, not a path and a blur each frame.
         clock.setLayerType(View.LAYER_TYPE_HARDWARE, null);
     }
 
-    static final float GLASS_CLOCK_SP = 104;
+    static final float GLASS_CLOCK_SP = 110;
 
     private android.animation.ValueAnimator tintAnim;
     private int clockTint = -1, clockAccent = -1;
@@ -485,7 +490,8 @@ final class GalleryView extends FrameLayout {
         float l = (clock.getLeft() + SHADOW_PAD) / (float) getWidth(), t = (clock.getTop() + SHADOW_PAD) / (float) getHeight();
         float r = (clock.getRight() - SHADOW_PAD) / (float) getWidth(), bt = (clock.getBottom() - SHADOW_PAD) / (float) getHeight();
         int to = b.average(l, t, r, bt);
-        if (to == -1) return;
+        ((GlassClock) clock).reflect(b, l, t, r, bt);
+        if (to == -1) return;   // an empty sample is not a colour: -1 would read as opaque white
         if (tintAnim != null) tintAnim.cancel();
         int from = clockTint == -1 ? to : clockTint;
         GlassClock g = (GlassClock) clock;
@@ -580,6 +586,8 @@ final class GalleryView extends FrameLayout {
         }
         image.setImageBitmap(p.bitmap);
         frame.addView(image, match());
+        // A single cover image can fade directly, without a full-screen offscreen pass.
+        if (!p.letterbox) frame.forceHasOverlappingRendering(false);
         for (int i = 0; i < frame.getChildCount(); i++) shade((ImageView) frame.getChildAt(i));
         if (hidden) frame.setAlpha(0f);
         slides.addView(frame, match());
@@ -640,6 +648,23 @@ final class GalleryView extends FrameLayout {
         if (s.owned && s.bitmap != null) postDelayed(s.bitmap::recycle, 600);
     }
 
+    /** Weather borrows the screen, leaving drift, caption dwell and light sweep on the same picture. */
+    void pausePicture(Slide slide, boolean paused) {
+        if (slide.kenBurns != null) {
+            if (paused) slide.kenBurns.pause();
+            else slide.kenBurns.resume();
+        }
+        if (lightPass != null) lightPass.pausePicture(paused);
+        long now = android.os.SystemClock.uptimeMillis();
+        if (paused) {
+            removeCallbacks(captionTimeout);
+            captionRemaining = Math.max(0, captionDeadline - now);
+        } else if (captionOn && captionRemaining > 0) {
+            captionDeadline = now + captionRemaining;
+            postDelayed(captionTimeout, captionRemaining);
+        }
+    }
+
     private void resetCaption() {
         hairline.setScaleX(0f);
         for (View v : new View[]{kicker, title, line}) {
@@ -673,6 +698,7 @@ final class GalleryView extends FrameLayout {
         hairline.animate().scaleX(1f).setDuration(400).setInterpolator(Fx.ARRIVE).start();
         title.animate().alpha(1f).translationY(0).setStartDelay(400).setDuration(600).setInterpolator(Fx.ARRIVE).start();
         line.animate().alpha(1f).translationY(0).setStartDelay(520).setDuration(600).setInterpolator(Fx.ARRIVE).start();
+        captionDeadline = android.os.SystemClock.uptimeMillis() + holdMs;
         if (holdMs > 0) postDelayed(captionTimeout, holdMs);
     }
 

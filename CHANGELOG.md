@@ -7,9 +7,15 @@ heading.
 ## Unreleased
 
 ### Added
+- The screensaver climbs to a live weather sky every few pictures; Up and Down move between Home, the gallery and the weather.
+- The weather helper also serves the hourly and 7-day forecast, at `/forecast`.
 - A Blu-ray tile after Apple TV that switches straight to the player on HDMI 1, with its own 4K Ultra HD
   artwork; the dock has six columns, so its tiles are a little smaller.
 - The remote's Disney+ button switches straight to the Blu-ray player on HDMI 1.
+
+### Changed
+- The screensaver opens behind a reflected edge sweeping over Home, pictures change with a depth dissolve, and the
+  glass clock reflects the picture's colour and light.
 
 ## 1.5 (2026-12-06)
 

@@ -162,6 +162,11 @@ final class GlassBackdrop {
         }
     }
 
+    /** A tiny immutable copy for the clock shader. The cached thumbnail stays independent of GL resources. */
+    Bitmap reflection() {
+        return Bitmap.createBitmap(pixels, W, H, Bitmap.Config.ARGB_8888);
+    }
+
     /** The average colour (opaque RGB) over the fractions l..r, t..b of the picture (0..1 each), or -1 when empty. */
     int average(float l, float t, float r, float b) {
         int x0 = clamp((int) Math.floor(l * W)), x1 = clamp((int) Math.ceil(r * W) - 1);

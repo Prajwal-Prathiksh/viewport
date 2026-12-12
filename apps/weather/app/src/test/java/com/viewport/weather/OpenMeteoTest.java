@@ -51,8 +51,10 @@ public class OpenMeteoTest {
     public void theUrlSendsOnlyRoundedCoordinates() {
         String u = OpenMeteo.url(51.47749, -0.00551);
         assertTrue(u.startsWith("https://api.open-meteo.com/v1/forecast?latitude=51.48&longitude=-0.01&"));
-        assertTrue(u.contains("current=temperature_2m,weather_code,is_day"));
-        assertTrue(u.contains("daily=temperature_2m_max,temperature_2m_min"));
+        assertTrue(u.contains("current=temperature_2m,apparent_temperature,weather_code,is_day&"));
+        assertTrue(u.contains("hourly=temperature_2m,weather_code,is_day&forecast_hours=25"));
+        assertTrue(u.contains("daily=weather_code,temperature_2m_max,temperature_2m_min,"));
+        assertTrue(u.contains("forecast_days=7"));
         assertTrue(u.contains("timezone=auto"));
         assertTrue(u.contains("temperature_unit=celsius"));
     }

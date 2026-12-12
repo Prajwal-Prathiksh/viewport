@@ -33,20 +33,26 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * gallery_mode: Up from the dock (or the Info key, or idle on Home) turns Home into a full-screen art gallery, as the
- * motion spec in REQUIREMENTS.md describes. The Home wallpaper sharpens (its blur and dim animate away
- * and it settles from 1.04 to 1.00) while the dock and clock glide down and fade; a caption follows. Then the gallery
- * pictures cross-fade at random with a slow Ken Burns drift; Left/Right step back through the ones shown and on to new
- * ones. A short OK toggles the captions ({@link #toggleCaption()}); holding OK toggles art only, the clock and the
- * Now playing card away ({@link #toggleArtOnly()}). Any other key (Back, Down...) reverses it and Home is as it was,
- * focus included (focus never leaves the tile). Volume keys pass through.
+ * gallery_mode: Up from the dock (or the Info key, or idle on Home) turns Home into a full-screen art gallery, the
+ * middle of one vertical axis: Home below, {@link WeatherLevel} above. Opening, the dock falls away faster than the
+ * picture settles, a thin reflected edge sweeps up over Home's blurred copy of the same picture ({@link LensDissolve}),
+ * and the clock and album art travel to their gallery anchors ({@link GalleryMorph}). Once it covers the screen,
+ * Home's own views are made invisible so they cost nothing.
  *
- * The layer sits over Home; once it covers the screen, Home's own views are made invisible so they cost nothing.
+ * Automatic pictures dissolve in depth: the outgoing print moves past the viewer as the next one starts its slow
+ * Ken Burns drift. Left/Right step back through the pictures shown and on to new ones, the two prints sliding in
+ * opposite directions; held keys use short dissolves and never queue work behind a decode. A short OK toggles the
+ * captions ({@link #toggleCaption()}); holding OK toggles art only ({@link #toggleArtOnly()}). Up climbs to the
+ * weather, and every few automatic pictures the level climbs there by itself ({@link WeatherCycle}). Any other key
+ * (Back, Down...) reverses the opening and Home is as it was, focus included. Volume keys pass through. Calm motion
+ * keeps the fades without the camera movement.
+ *
+ * The gallery keeps its decoded ring and its paused picture throughout a weather visit. Main thread only.
  */
 final class GalleryMode {
     private static final String TAG = "Viewport.Gallery";
     private static final int IDLE = 0, ENTERING = 1, SHOWN = 2, EXITING = 3;
-    private static final long CROSSFADE_MS = 2500, CAPTION_MS = 10_000;
+    private static final long CROSSFADE_MS = 1800, CAPTION_MS = 10_000;
 
     private final FrameLayout root;
     private final View chrome;
@@ -65,6 +71,9 @@ final class GalleryMode {
 
     private int state = IDLE;
     private GalleryView view;
+    private WeatherLevel weather;
+    private HomePrefs prefs;
+    private boolean spatial, climbPending;
     private GalleryView.Slide current;
     private GalleryImages.Bag<File> bag;
     /** gallery_tone: this opening's pictures and their {lum, hi}; the bag holds those of {@link #bagTone}. */
@@ -308,8 +317,10 @@ final class GalleryMode {
     // ---- keys ----
 
     /**
-     * Every key on Home comes here first. Idle: the Info key opens the gallery. Open: volume passes through, Left/Right
-     * browse, any other key closes it on its press and its release is swallowed (so OK does not then open the tile).
+     * Every key on Home comes here first. Idle: the Info key opens the gallery. Open: volume and Home pass through,
+     * Left/Right browse, Up climbs to the weather (after the dissolve or opening in progress), and any other key closes
+     * the gallery on its press with its release swallowed, so OK does not then open the tile. While the weather is up
+     * it takes every key: Down descends one level, Back closes the whole stack.
      */
     boolean handleKey(KeyEvent event, boolean enabled) {
         int code = event.getKeyCode();
@@ -327,10 +338,29 @@ final class GalleryMode {
         }
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
                 || code == KeyEvent.KEYCODE_VOLUME_MUTE || code == KeyEvent.KEYCODE_HOME) return false;
+        if (weather != null && weather.active()) {
+            if (down && event.getRepeatCount() == 0) {
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) weather.down();
+                if (code == KeyEvent.KEYCODE_BACK) {
+                    swallowUp = code;
+                    exitNow();
+                }
+            }
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_UP) {
+            if (down && event.getRepeatCount() == 0 && state != EXITING) {
+                if (state == ENTERING || fade != null || wantIndex != shownIndex) climbPending = true;
+                else weather.open(false, clockFormat);
+            }
+            return true;
+        }
         // Left/Right browse the pictures (the Now playing card here is display-only, it never skips a track). No
         // press is ever dropped; holding the key steps at a steady pace.
         if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
             if (down && (state == SHOWN || state == ENTERING)) {
+                climbPending = false;
+                weather.browse();
                 browseKey(code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1, event.getRepeatCount() > 0);
             }
             return true;
@@ -369,8 +399,11 @@ final class GalleryMode {
         hint.animate().cancel();
         hint.setAlpha(0f);
         hint.setTag(0f);
-        view = new GalleryView(root.getContext(), clockFormat, cfg.calmMotion, cfg.cover);
-        if (cfg.lightPass && !cfg.calmMotion) view.addLightPass();
+        spatial = cfg.spatialMotion();
+        climbPending = false;
+        view = new GalleryView(root.getContext(), clockFormat, !spatial, cfg.cover);
+        weather = new WeatherLevel(root, view, prefs, look, cfg, decoder, this::pausePictures, this::resumePictures);
+        if (cfg.lightPass && spatial) view.addLightPass();
         if (cfg.glassClock) view.useGlassClock();
         view.backdrop().setAlpha(0f);   // fades in; the clock and the card morph in (or fade with it)
         // Under Home's chrome, over its wallpaper: the dock and the top bar fade off above the gallery, and what shows
@@ -384,7 +417,7 @@ final class GalleryMode {
             viewTint = look.tint(view);
             look.add(lookListener);
         }
-        if (morph != null) morph.prepare(view, cardMorph);
+        if (morph != null && spatial) morph.prepare(view, cardMorph);
         if (morph == null || !morph.morphing()) view.clock().setAlpha(0f);
         wallpaper.stop();
         File wallFile = wallpaper.displayedFile();
@@ -487,17 +520,18 @@ final class GalleryMode {
         }, CAPTION_DELAY_MS);
         seq.add(p.file);
         shownIndex = wantIndex = 0;
-        GalleryView.setScale(current, homeScale);
+        GalleryView.setScale(current, spatial ? homeScale : 1f);
         // Sharp from the start, never blurred frame by frame: the gallery dissolves in over Home's wallpaper
         // (LensDissolve), which is this same picture blurred and dimmed, so the un-blur is one smooth sweep.
         Fx.set(current.image, 0f, 0f);
 
         for (View c : chromeViews()) {
             c.animate().cancel();
-            c.animate().translationY(40 * density).alpha(0f).setStartDelay(0).setDuration(300).setInterpolator(Fx.LEAVE).withLayer().start();
+            c.animate().translationY(spatial ? 56 * density : 0f).alpha(0f)
+                    .setStartDelay(0).setDuration(465).setInterpolator(Fx.EASE).withLayer().start();
         }
         fadeAbove();
-        LensDissolve.run(view.backdrop(), true, 60, OPEN_FADE_MS, null);
+        LensDissolve.run(view.backdrop(), spatial, true, 60, OPEN_FADE_MS, null);
         if (morph != null && morph.morphing()) {
             view.whenPlaced(() -> {   // every part laid out where it stays, the card on its rule
                 if (state == ENTERING || state == SHOWN) morph.open();
@@ -511,7 +545,11 @@ final class GalleryMode {
         settle.setDuration(OPEN_FADE_MS);
         settle.setInterpolator(Fx.ARRIVE);
         GalleryView.Slide slide = current;
-        settle.addUpdateListener(a -> GalleryView.setScale(slide, homeScale + (1f - homeScale) * (float) a.getAnimatedValue()));
+        if (spatial) settle.addUpdateListener(a -> {
+            float remaining = 1f - (float) a.getAnimatedValue();
+            GalleryView.setScale(slide, 1f + (homeScale - 1f) * remaining);
+            slide.frame.setTranslationY(-screenH * (homeScale - 1f) * 0.44f * remaining);
+        });
         settle.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
@@ -520,7 +558,7 @@ final class GalleryMode {
                 hideHome();
                 settleChrome();
                 view.kenBurns(slide, interval() + CROSSFADE_MS);
-                scheduleNext();
+                settled(false);
                 if (wantIndex != shownIndex) go(BROWSE_FAST_MS, Fx.ARRIVE, false);   // pressed while it opened
                 pump();
             }
@@ -575,6 +613,33 @@ final class GalleryMode {
 
     // ---- the slideshow ----
 
+    /** Only a completed automatic dissolve counts. Up during a dissolve takes precedence over the timer. */
+    private void settled(boolean timed) {
+        scheduleNext();
+        if (wantIndex != shownIndex) return;
+        if (climbPending) {
+            climbPending = false;
+            weather.open(false, clockFormat);
+        } else if (timed) {
+            weather.changed(clockFormat);
+        }
+    }
+
+    /** Suspend the visible slide without evicting any neighbours from the decode ring. */
+    private void pausePictures() {
+        handler.removeCallbacks(advance);
+        handler.removeCallbacks(okHold);
+        okDownAt = -1;
+        view.pausePicture(current, true);
+    }
+
+    /** The same picture reappears for a full interval before the slideshow continues. */
+    private void resumePictures() {
+        view.pausePicture(current, false);
+        scheduleNext();
+    }
+
+    /** A fresh dwell starts when the picture, including any weather descent, is in place. */
     private void scheduleNext() {
         handler.removeCallbacks(advance);
         handler.postDelayed(advance, interval());
@@ -590,7 +655,7 @@ final class GalleryMode {
         checkTone();
         wantIndex = shownIndex + 1;
         lastDir = 1;
-        go(CROSSFADE_MS, Fx.EASE, !cfg.calmMotion && Fx.live());
+        go(CROSSFADE_MS, Fx.EASE, spatial);
     }
 
     // ---- Left / Right: one sequence, a decoded ring around the picture on screen ----
@@ -639,7 +704,7 @@ final class GalleryMode {
     private void browseKey(int dir, boolean repeat) {
         if (view == null || seq.isEmpty()) return;
         long now = android.os.SystemClock.uptimeMillis();
-        if (repeat && now - lastStepAt < HOLD_STEP_MS) return;   // holding: one steady step per interval
+        if (repeat && (now - lastStepAt < HOLD_STEP_MS || wantIndex != shownIndex)) return;   // holding: one steady step per interval
         if (wantIndex + dir < 0) return;   // nothing before the first picture
         if (dir > 0 && wantIndex == shownIndex) checkTone();
         boolean rapid = repeat || fade != null || now - lastPressAt < RAPID_MS || wantIndex != shownIndex;
@@ -663,7 +728,9 @@ final class GalleryMode {
     /** Runs at each timed picture change, before the next is drawn: appearance Auto switches there. */
     private Runnable onPictureChange;
 
-    void setLook(Look l) {
+    /** Resolve the location and units at each visit so settings changes need no gallery rebuild. */
+    void setLook(Look l, HomePrefs prefs) {
+        this.prefs = prefs;
         look = l;
     }
 
@@ -815,6 +882,13 @@ final class GalleryMode {
         }
     }
 
+    /** Apply depth independently of the Ken Burns transform on the parent. */
+    private static void plane(View image, float amount, float dx, float zoom) {
+        image.setScaleX(1f + zoom * amount);
+        image.setScaleY(1f + zoom * amount);
+        image.setTranslationX(dx * amount);
+    }
+
     /** The crossfade from the picture on screen to {@code p}, then its caption, Ken Burns and the next timer. */
     private void crossTo(GalleryImages.Picture p, long ms, android.view.animation.Interpolator curve, boolean pull) {
         GalleryView.Slide out = current, in = view.addSlide(p, false, true);
@@ -824,16 +898,19 @@ final class GalleryMode {
         view.hideCaption(ms < CROSSFADE_MS ? 150 : 600);
         view.quietCard(ms);   // no text glide during (or just after) a picture change
         view.kenBurns(in, interval() + ms);
-        float pullPx = 10 * density;
+        boolean browse = spatial && ms == BROWSE_MS;
+        int direction = lastDir;
+        float shift = screenW * 0.012f;
         fade = ValueAnimator.ofFloat(0f, 1f);
         fade.setDuration(ms);
         fade.setInterpolator(curve);
         fade.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             in.frame.setAlpha(t);
-            if (pull) {
-                Fx.set(in.image, pullPx * (1f - t), 0f);
-                Fx.set(out.image, pullPx * t, 0f);
+            if (pull || browse) {
+                // The image moves inside its drifting frame. Overscan always covers the lateral travel.
+                plane(in.image, 1f - t, browse ? direction * shift : 0f, browse ? 0.029f : 0.014f);
+                plane(out.image, t, browse ? -direction * shift : 0f, browse ? 0.032f : 0.045f);
             }
         });
         fade.addListener(new AnimatorListenerAdapter() {
@@ -842,13 +919,13 @@ final class GalleryMode {
                 fade = null;
                 fadingOut = null;
                 in.frame.setAlpha(1f);
-                Fx.set(in.image, 0f, 0f);
+                plane(in.image, 0f, 0f, 0f);
                 if (view == null) return;
                 view.release(out);
                 if (state != SHOWN) return;
                 if (current != in) return;   // a newer change took over (it jumped this one to its end)
                 if (!captionsOff) view.showCaption(captions.get(in.name), CAPTION_MS);
-                scheduleNext();
+                settled(ms == CROSSFADE_MS);
                 pump();
             }
         });
@@ -943,7 +1020,7 @@ final class GalleryMode {
     /** Back to Home, the enter motion reversed and quicker (~600 ms). */
     void exit() {
         if (state == IDLE || state == EXITING) return;
-        if (view == null || current == null) {
+        if (view == null || current == null || (weather != null && weather.active())) {
             exitNow();
             return;
         }
@@ -981,7 +1058,7 @@ final class GalleryMode {
             slide.frame.setTranslationY(fromY * (1f - t));
             GalleryView.setPan(slide, fromPan * (1f - t));   // back to Home's crop, where the pan rests
         });
-        soften.start();
+        if (spatial) soften.start();
         for (View c : chromeViews()) {
             c.animate().cancel();
             c.animate().translationY(0f).alpha(1f).setStartDelay(200).setDuration(400).setInterpolator(Fx.ARRIVE)
@@ -992,7 +1069,7 @@ final class GalleryMode {
         if (view.cardHolder() != null && !(morphs && morph.ownsSlot())) {
             view.cardHolder().animate().alpha(0f).setStartDelay(200).setDuration(400).setInterpolator(Fx.EASE).start();
         }
-        LensDissolve.run(view.backdrop(), false, 0, EXIT_FADE_MS, () -> {
+        LensDissolve.run(view.backdrop(), spatial, false, 0, EXIT_FADE_MS, () -> {
             if (!morphs) finish(closing);
         });
     }
@@ -1000,6 +1077,11 @@ final class GalleryMode {
     /** At once, no motion: Home is leaving the screen (onPause) or something went wrong. */
     void exitNow() {
         if (state == IDLE) return;
+        // EXITING before the cancels below: a cancelled crossfade still runs its end listener, which must not treat
+        // the change as settled and climb to the weather while the stack closes.
+        state = EXITING;
+        climbPending = false;
+        if (weather != null) weather.close();
         generation++;
         handler.removeCallbacksAndMessages(null);
         if (settle != null) settle.cancel();
@@ -1039,6 +1121,7 @@ final class GalleryMode {
         if (v == view) {
             if (viewTint != null) viewTint.release();
             viewTint = null;
+            weather = null;
             if (look != null) look.remove(lookListener);
             view = null;
             current = null;

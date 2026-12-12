@@ -21,6 +21,10 @@ final class GalleryConfig {
     final boolean galleryMode;
     final int gallerySeconds;
     final boolean galleryIdle;
+    /** gallery_weather: Up climbs to the forecast, and the slideshow visits it by itself. */
+    boolean weather;
+    /** Automatic picture changes between visits, and a visit's length in picture intervals. */
+    int weatherEvery, weatherPictures;
     final boolean calmMotion;
     /** gallery_fit "cover": every picture fills the screen (cropped, a little above centre), never banded. */
     final boolean cover;
@@ -62,6 +66,8 @@ final class GalleryConfig {
                 res.getBoolean(R.bool.gallery_mode), res.getInteger(R.integer.gallery_seconds),
                 res.getBoolean(R.bool.gallery_idle), res.getBoolean(R.bool.gallery_calm_motion),
                 res.getString(R.string.input_labels), res.getString(R.string.gallery_fit));
+        g.weatherSettings(json, res.getBoolean(R.bool.gallery_weather),
+                res.getInteger(R.integer.gallery_weather_every), res.getInteger(R.integer.gallery_weather_pictures));
         g.legibility = json != null ? bool(json, "gallery_legibility", res.getBoolean(R.bool.gallery_legibility))
                 : res.getBoolean(R.bool.gallery_legibility);
         g.glassClock = json != null ? bool(json, "gallery_glass_clock", res.getBoolean(R.bool.gallery_glass_clock))
@@ -81,6 +87,19 @@ final class GalleryConfig {
         return g;
     }
 
+    /** Invalid counts fall back to the resource defaults, as for gallery_seconds. */
+    void weatherSettings(JSONObject json, boolean enabled, int every, int pictures) {
+        weather = json == null ? enabled : bool(json, "gallery_weather", enabled);
+        weatherEvery = json == null ? every : integer(json, "gallery_weather_every", every, 2, 50);
+        weatherPictures = json == null ? pictures : integer(json, "gallery_weather_pictures", pictures, 1, 10);
+    }
+
+    /** All gallery planes share the same motion policy, including Home and the sky. */
+    boolean spatialMotion() {
+        return !calmMotion && Fx.live() && android.animation.ValueAnimator.areAnimatorsEnabled();
+    }
+
+    /** Merge the optional theme over the built-in gallery defaults. */
     static GalleryConfig parse(JSONObject json, int blur, boolean dockButtons, boolean gallery, int seconds,
                                boolean idle, boolean calm, String labelsText, String fit) {
         int dim = 0;

@@ -75,6 +75,17 @@ final class LightPass extends View {
         super.onDetachedFromWindow();
     }
 
+    /** Never schedule a sweep behind the sky. Resume a suspended sweep before starting the next gap. */
+    void pausePicture(boolean paused) {
+        removeCallbacks(next);
+        if (pass != null) {
+            if (paused) pass.pause();
+            else pass.resume();
+        }
+        if (!paused && ValueAnimator.areAnimatorsEnabled()) postDelayed(next, PASS_MS + GAP_MIN_MS);
+    }
+
+    /** Travel far enough to leave both tilted corners outside the image. */
     private void startPass() {
         // From fully off the left edge to fully off the right; the lean widens the band's footprint on screen.
         float from = -bandW * 2.2f, to = screenW + bandW * 1.2f;

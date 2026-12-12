@@ -9,12 +9,10 @@ import android.text.Layout;
 import android.widget.TextClock;
 
 /**
- * gallery_glass_clock: the screensaver's clock as frosted glass digits, after iOS's lock screen: a milky frost washed
- * with the picture's accent colour (setTint), over the clock's soft shadow. On Android 13+ each stroke is a rounded
- * glass slab (clock_glass.agsl): a bright lip and specular line where it faces the light at the top left, a darker
- * far side, a faint diagonal sheen. Older versions draw the frost with an outline lit from above. The digits are one
- * merged path, and the slab's height map one small blurred bitmap, both made when the minute changes; nothing per
- * frame.
+ * Gallery-only glass clock. The merged vector path keeps the contours crisp. Its blurred mask bends the
+ * picture thumbnail along each stroke, catching the picture's highlight on the lip and the opposite rim.
+ * The tinted core stays translucent over detail, with a soft shadow and an adaptive corner shade behind it.
+ * A minute change rebuilds the mask. A picture change updates the reflection and lighting on the main thread.
  */
 final class GlassClock extends TextClock {
     private boolean glass;
@@ -41,23 +39,37 @@ final class GlassClock extends TextClock {
     /** The frost's colours, top and foot: a milky white by default, tinted by the picture (setTint). */
     private int fillTop = 0xE0FFFFFF, fillBottom = 0xD0E6ECF2;
 
-    /**
-     * The picture behind the clock ({@code behind}, the average where the clock sits) and its accent (its most vivid
-     * colour, 0 for none): the frost takes the accent's hue, or the colour behind for a colourless picture. Over a
-     * dark area the digits are a light frost, faintly tinted; over a bright one they turn to a deeper glass of the
-     * accent, so they stand off the picture instead of fading white on white. Nearly opaque either way: the picture
-     * shows only through the bevel's light.
-     */
+    private android.graphics.BitmapShader reflection;
+    private final float[] region = new float[4];
+    private int highlight = 0xFFFFFFFF;
+    private float night;
+
+    /** Map the laid-out clock into the cached thumbnail without decoding or sampling a full-size picture. */
+    void reflect(GlassBackdrop backdrop, float left, float top, float right, float bottom) {
+        reflection = new android.graphics.BitmapShader(backdrop.reflection(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        region[0] = left * GlassBackdrop.W;
+        region[1] = top * GlassBackdrop.H;
+        region[2] = (right - left) * GlassBackdrop.W;
+        region[3] = (bottom - top) * GlassBackdrop.H;
+        highlight = backdrop.lightColour;
+        uniformsDirty = true;
+        invalidate();
+    }
+
+    /** AGSL draws its own ink, so it must follow the palette independently of TextClock's text colour. */
+    void setNight(float amount) {
+        night = amount;
+        uniformsDirty = true;
+        invalidate();
+    }
+
+    /** Borrow the accent mostly at the foot. The upper face stays clear even on highly saturated pictures. */
     void setTint(int behind, int accent) {
-        int r = (behind >> 16) & 255, g = (behind >> 8) & 255, b = behind & 255;
-        int max = Math.max(1, Math.max(r, Math.max(g, b)));
-        int hue = accent != 0 ? accent : 0xFF000000 | (r * 255 / max) << 16 | (g * 255 / max) << 8 | (b * 255 / max);
+        int hue = accent == 0 ? behind : accent;
         float light = GlassBackdrop.luminance(behind);
-        float deep = Math.max(0f, Math.min(1f, (light - 0.42f) / 0.3f));   // 0 over dark areas .. 1 over bright ones
-        int frostTop = Look.mix(0xFFFFFFFF, hue, 0.22f), frostFoot = Look.mix(0xFFFFFFFF, hue, 0.38f);
-        int deepTop = Look.mix(hue, 0xFF000000, 0.30f), deepFoot = Look.mix(hue, 0xFF000000, 0.45f);
-        int top = Look.mix(frostTop, deepTop, deep), foot = Look.mix(frostFoot, deepFoot, deep);
-        int t = 0xE0000000 | (top & 0xFFFFFF), f = 0xD0000000 | (foot & 0xFFFFFF);
+        float gain = Math.max(0f, Math.min(1f, (light - 0.28f) / 0.5f));
+        int t = (Math.round(182 + 45 * gain) << 24) | (Look.mix(0xFFFFFFFF, hue, .09f) & 0xFFFFFF);
+        int f = (Math.round(134 + 62 * gain) << 24) | (Look.mix(0xFFF1F7FF, hue, .40f) & 0xFFFFFF);
         if (t == fillTop && f == fillBottom) return;
         fillTop = t;
         fillBottom = f;
@@ -107,7 +119,7 @@ final class GlassClock extends TextClock {
             uniformsDirty = true;   // the tint or the size changed: the AGSL uniforms are set again
             shaderTop = top;
             shaderBottom = bottom;
-            // Frosted: a dense milky fill (the picture no longer shows through, only its colour), lighter at the top.
+            // The fallback keeps the same tint and transmission without refraction.
             fill = new LinearGradient(0, top, 0, bottom, fillTop, fillBottom, Shader.TileMode.CLAMP);
             edge = new LinearGradient(0, top, 0, bottom, new int[]{0xFFFFFFFF, 0x33FFFFFF, 0x33FFFFFF, 0x8CFFFFFF},
                     new float[]{0f, 0.45f, 0.8f, 1f}, Shader.TileMode.CLAMP);
@@ -125,7 +137,7 @@ final class GlassClock extends TextClock {
         }
         canvas.save();
         canvas.translate(getCompoundPaddingLeft(), getExtendedPaddingTop());
-        if (android.os.Build.VERSION.SDK_INT >= 33 && Agsl.prepare(this)) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && reflection != null && Agsl.prepare(this)) {
             // The shadow is the digits blurred once per minute into a bitmap, drawn in the shadow's colour: a shadow
             // layer would blur the path again on every redraw (each step of a tint or shadow fade).
             if (shadowMap != null) {
@@ -182,8 +194,8 @@ final class GlassClock extends TextClock {
                     return true;
                 }
                 g.path.computeBounds(b, true);
-                // The bevel scales with the digits: about a sixth of a stroke at the light weight the clock uses.
-                float bevel = Math.max(2f, g.getTextSize() * 0.03f);
+                // The bevel scales with the digits: about a tenth of a stroke at the light weight, a narrow lit rim.
+                float bevel = Math.max(2f, g.getTextSize() * 0.021f);
                 int pad = (int) Math.ceil(bevel * 2f);
                 int w = (int) Math.ceil(b.width()) + 2 * pad, h = (int) Math.ceil(b.height()) + 2 * pad;
                 android.graphics.Bitmap map = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ALPHA_8);
@@ -228,6 +240,11 @@ final class GlassClock extends TextClock {
 
         /** The per-picture values: colours, light, the digits' box. Called on a tint or light step, no allocation. */
         private static void uniforms(GlassClock g, android.graphics.RuntimeShader s) {
+            g.reflection.setFilterMode(android.graphics.BitmapShader.FILTER_MODE_LINEAR);
+            s.setInputShader("picture", g.reflection);
+            s.setFloatUniform("region", g.region);
+            s.setFloatUniform("night", g.night);
+            s.setColorUniform("highlight", colour(g.highlight));
             s.setFloatUniform("lightDir", g.lightX, g.lightY);
             s.setFloatUniform("lightAmt", g.lightAmount);
             s.setFloatUniform("box", g.box.left, g.shaderTop, g.box.width(), g.shaderBottom - g.shaderTop);

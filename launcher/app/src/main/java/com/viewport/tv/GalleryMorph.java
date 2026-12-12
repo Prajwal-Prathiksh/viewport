@@ -9,7 +9,7 @@ import android.widget.TextView;
 
 /**
  * Home to gallery and back as one scene: what both have morphs instead of fading out and in again. Home's clock
- * becomes the gallery's (glided and scaled to its smaller top-left place, the date and weather column easing left
+ * becomes the gallery's (glided and scaled to its top-left anchor, the date and weather column easing left
  * and out beside it); Home's Now playing card becomes the gallery's bare one (its art moved and scaled onto the
  * gallery card's art, text travelling with it, the glass dissolving). One animator, the motion spec's curve
  * (cubic-bezier 0.2, 0, 0, 1), the card 80 ms after the clock and slower; layers only while it runs, nothing allocated per frame.
@@ -17,7 +17,7 @@ import android.widget.TextView;
  */
 final class GalleryMorph {
     /** The clock's and the card's own durations (the card gets longer: it travels furthest), the card starting later. */
-    static final long CLOCK_OPEN_MS = 850, CARD_OPEN_MS = 1050, CLOCK_CLOSE_MS = 700, CARD_CLOSE_MS = 850, STAGGER_MS = 80;
+    static final long CLOCK_OPEN_MS = 850, CARD_OPEN_MS = 920, CLOCK_CLOSE_MS = 700, CARD_CLOSE_MS = 850, STAGGER_MS = 80;
     /** The whole exit, until Home's own clock and card take over. */
     static final long CLOSE_MS = STAGGER_MS + CARD_CLOSE_MS;
     private static final Interpolator CURVE = Fx.ARRIVE;
@@ -306,6 +306,7 @@ final class GalleryMorph {
         return x + (y - x) * t;
     }
 
+    /** The clock rises slightly above its direct path before settling, ahead of the heavier card. */
     private void step(float elapsed) {
         if (topBar != null) topBar.setTranslationY(-chrome.getTranslationY());   // the top bar stays put; the dock drops
         if (clockMorphs) {
@@ -317,7 +318,7 @@ final class GalleryMorph {
             g.setScaleX(s);
             g.setScaleY(s);
             g.setTranslationX(lerp(cX0, cX1, t));
-            g.setTranslationY(lerp(cY0, cY1, t));
+            g.setTranslationY(lerp(cY0, cY1, t) - 32f * density * t * (1f - t));
             if (!opening) {
                 // Home's clock takes over near the end, at the same place and width, not as a swap at the end. A fade
                 // through rather than a crossfade: the gallery's clock (the glass digits can be another face) is mostly
@@ -341,7 +342,7 @@ final class GalleryMorph {
             h.setScaleX(s);
             h.setScaleY(s);
             h.setTranslationX(lerp(kX0, kX1, t));
-            h.setTranslationY(lerp(kY0, kY1, t));
+            h.setTranslationY(lerp(kY0, kY1, t) - 56f * density * t * (1f - t));
             View r = view.card().ruleView();
             if (r != null) r.setAlpha(lerp(rule0, rule1, t * t));
             if (opening) {

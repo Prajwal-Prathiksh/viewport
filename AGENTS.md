@@ -101,7 +101,7 @@ and the owner can review everything in one place. This covers:
 | `build/theme/` | The merged, flattened theme the TV gets: `gallery/<collection>--<name>.avif` and one `gallery.json`. Never edit it by hand. |
 | `tools/` | cleanyourtv's tools, kept as they are: `tv.py`, `b64push.py`, `theme.sh`, `disable.sh`, `restore.sh`, `recovery.py`, `check.py`, `adb-closed.py`, `bench.py`, `trace.py`. |
 | `scripts/` | Viewport's own scripts: `build_theme.py`, `push_theme.sh`, `sync_dir.sh`, `backup.sh`. Push themes with `push_theme.sh`, not `tools/theme.sh`, which re-sends every wallpaper as base64 on each push. |
-| `notes/` | Findings about this TV: keycodes, the now-playing card, the volume panel. |
+| `notes/` | Findings about this TV: keycodes, Now playing, the volume panel. |
 | `private/REQUIREMENTS.md` | Decisions with dates. Update it when the owner decides something. |
 | `theme/CREDITS.md`, `private/theme/CREDITS.md` | Credit and licence for every picture. A picture added to a collection gets its row in the same commit. |
 

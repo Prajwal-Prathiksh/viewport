@@ -318,13 +318,6 @@ final class RemoteKeys {
         return keyCode == KeyEvent.KEYCODE_CHANNEL_UP || keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN;
     }
 
-    /** True for the UP that ends a Menu press: not cancelled, or cancelled only as Xiaomi's injected short press is. */
-    static boolean menuReleased(int action, int flags) {
-        if (action != KeyEvent.ACTION_UP) return false;
-        return (flags & KeyEvent.FLAG_CANCELED) == 0
-                || (flags & XIAOMI_SHORT_MENU_FLAGS) == XIAOMI_SHORT_MENU_FLAGS;
-    }
-
     /** The app a mapped key opens: its hold entry after HOLD_MS, otherwise its normal one. */
     static String target(String app, String holdApp, long heldMs) {
         return heldMs >= HOLD_MS && holdApp != null ? holdApp : app;
@@ -385,15 +378,11 @@ final class RemoteKeys {
                         AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
                 break;
             case "screensaver":
-                // The screensaver chosen in the TV's settings, through the system's "start now" shortcut; the
-                // launcher's own clock where the firmware has no such shortcut.
+                // The screensaver chosen in the TV's settings, through the system's "start now" shortcut; some
+                // Google TV 14 devices expose it only through the SLEEP action.
                 Intent dream = new Intent(Intent.ACTION_MAIN)
                         .setClassName("com.android.systemui", "com.android.systemui.Somnambulator");
-                // Some Google TV 14 devices expose the native screensaver through the SLEEP action.
-                if (!start(ctx, dream)
-                        && !start(ctx, new Intent("com.google.android.pano.action.SLEEP"))) {
-                    start(ctx, new Intent(ctx, ClockActivity.class));
-                }
+                if (!start(ctx, dream)) start(ctx, new Intent("com.google.android.pano.action.SLEEP"));
                 break;
             case "settings":
                 start(ctx, SystemSettings.intent(ctx, Settings.ACTION_SETTINGS));

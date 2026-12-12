@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.zip.GZIPInputStream;
 
 /**
- * The launcher settings' city search: assets/cities.tsv.gz, GeoNames' cities of 15,000 people or more (the largest
+ * The Settings panel's city search: assets/cities.tsv.gz, GeoNames' cities of 15,000 people or more (the largest
  * 23,500; CC BY 4.0, built by tools/cities_asset.py). Searched in memory, never online. Lines are largest first:
  * name, US state, country, latitude, longitude.
  */

@@ -19,9 +19,9 @@
   <a href="#undo">Undo</a>
 </p>
 
-A calm, private Home screen for one TV: a TCL 55QM6K (G08) on Google TV 14. It has a liquid-glass dock and Now
-playing card that bend and take their light from the picture behind them, a moving art gallery for a screensaver with
-a glass clock, a full-screen Now playing scene, live weather, and Day, Night and Auto looks.
+A calm, private Home screen for one TV: a TCL 55QM6K (G08) on Google TV 14. Home is a slow art gallery: one picture
+at a time under a clock tinted by it, with a smoked-glass dock of app logos a press away, live weather one level up,
+a full-screen Now playing scene one level down, and Day, Night and Auto looks.
 The launcher itself has no internet access.
 
 **[Try it in your browser](https://prajwal-prathiksh.github.io/viewport/):** the website has the walkthrough, the
@@ -56,7 +56,7 @@ debloat method and the tools that drive the TV over ADB. This repository keeps o
 
 | Part | What it is | Network |
 |---|---|---|
-| Launcher (`launcher/`, package `com.viewport.tv`) | Home, the dock, the gallery and screensaver, the full-screen Now playing scene with its equalizer, the Inputs list, the settings panel, the remote's button remaps (through its accessibility helper) | none: no `INTERNET` permission. It holds `RECORD_AUDIO` only for the equalizer's Visualizer on the output mix; no code in it opens a microphone, and CI checks that |
+| Launcher (`launcher/`, package `com.viewport.tv`) | Home (the picture, clock, dock, music pill and gallery carousel), the weather level, the full-screen Now playing scene with its equalizer, the Inputs list, the settings panel, the remote's button remaps (through its accessibility helper) | none: no `INTERNET` permission. It holds `RECORD_AUDIO` only for the equalizer's Visualizer on the output mix; no code in it opens a microphone, and CI checks that |
 | Weather helper (`apps/weather/`, `com.viewport.weather`) | A hidden app (no launcher entry) that fetches the weather for the chosen city and hands it to the launcher through a signature-protected provider | `api.open-meteo.com` only |
 | Theme (`theme/`) | `config.json` (every launcher setting for this TV), the gallery in collection folders, and Home's wallpapers. The default is five public-domain paintings | n/a |
 | Debloat list (`debloat.txt`) | The 25 packages disabled on this TV (disabled, never uninstalled) | n/a |
@@ -89,7 +89,7 @@ don't apply.
    ```sh
    adb -s <tv ip>:5555 shell cmd package set-home-activity --user 0 com.viewport.tv/.MainActivity
    adb -s <tv ip>:5555 shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
-   # The Now playing card reads media sessions through a notification listener
+   # The music pill and the Now playing scene read media sessions through a notification listener
    adb -s <tv ip>:5555 shell cmd notification allow_listener com.viewport.tv/com.viewport.tv.MediaListenerService
    # The remote's remapped buttons (replaces the list of enabled accessibility services)
    adb -s <tv ip>:5555 shell 'settings put secure enabled_accessibility_services com.viewport.tv/.HomeKeyService; settings put secure accessibility_enabled 1'
@@ -190,18 +190,34 @@ adb -s $TV_HOST:5555 install -r apps/weather/app/build/outputs/apk/release/app-r
 | `theme/` | `config.json`, `gallery/` (AVIF and `gallery.json`), `wallpapers/`, and `CREDITS.md` |
 | `tools/` | cleanyourtv's ADB client and scripts: install, theme push, disable and restore, bench and trace |
 | `scripts/` | Viewport's own scripts |
-| `notes/` | What we learned about this TV: remote keycodes, the now-playing card, the volume panel |
+| `notes/` | What we learned about this TV: remote keycodes, Now playing, the volume panel |
 | `debloat.txt` | The list of packages disabled on this TV |
 | `private/` | Git-ignored: the owner's own repository (backups, personal theme, full gallery). See below |
 | `build/` | Git-ignored: build output, including `build/theme/`, the merged theme sent to the TV |
 | `docs/banner.png`, `docs/screenshots/` | The banner and the pictures in this README |
 | `scratch/` | Git-ignored working files: screenshots, logs, one-off scripts |
 
-## Gallery and weather
+## Home, gallery and weather
 
-Press Up from the dock to open the gallery and Up again to see the forecast. Down returns one level at a
-time. Back or Home returns directly to Home. Left and Right browse pictures and restart the count between
-automatic weather visits. A manual visit stays open until you leave.
+Home shows one gallery picture at a time and changes it by itself; a picture's caption shows for a few seconds
+after it changes, and the music pill does the same when the track changes.
+
+| Key on Home | What it does |
+|---|---|
+| OK | Raises the dock: the apps, then Inputs, Settings and the App library |
+| Hold OK | Pins the date, weather, music pill and caption in their corners until held again; the choice is saved |
+| Left, Right | The previous or next picture |
+| Info, Menu | The gallery, a carousel of every picture; OK sets the one in front |
+| Up | The weather level; Down returns |
+| Down | The Now playing scene; Up returns |
+| Channel Up, Down | The next or previous track, with only the music pill showing |
+
+In the Now playing scene, Down switches between its three designs (Orbit, Tide and Prism), Left and Right seek
+through the track, OK plays or pauses, and holding OK opens the visual-sync control. Long titles scroll there and
+in the music pill.
+
+Left and Right also restart the count between automatic weather visits. A manual visit stays open until you
+leave.
 
 The sky follows the helper's current conditions. The hours and sunrise and sunset times follow the launcher's
 clock format, and temperatures its units. Night appearance dims the whole level. The gallery skips the weather
@@ -215,7 +231,7 @@ Set these keys in `theme/config.json`. Values outside the ranges use the default
 | `gallery_seconds` | 50 | Picture dwell in seconds (30–600), with slight variation |
 | `gallery_weather` | true | Enable manual and automatic weather visits |
 | `gallery_weather_every` | 5 | Automatic picture changes between visits (2–50) |
-| `gallery_weather_pictures` | 2 | Automatic visit length in multiples of `gallery_seconds` (1–10) |
+| `gallery_weather_pictures` | 1 | Automatic visit length in multiples of `gallery_seconds` (1–10) |
 | `gallery_calm_motion` | false | Use fades without depth moves or picture drift |
 
 The [sky texture generators](scripts/weather-textures/README.md) produce the bundled WebP assets.

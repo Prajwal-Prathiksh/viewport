@@ -41,8 +41,6 @@ public class MainActivity extends Activity {
         super.attachBaseContext(LauncherLocale.wrap(base));
     }
 
-    /** Sent by QuickSettingsActivity: open Launcher settings from here so Home rebuilds when they close. */
-    static final String ACTION_LAUNCHER_SETTINGS = "com.viewport.tv.action.LAUNCHER_SETTINGS";
     /** Sent by the "library" action word of app_keys: open the app library over Home. */
     static final String ACTION_APP_LIBRARY = "com.viewport.tv.action.APP_LIBRARY";
     /** The system input switcher, forwarded here by InputsRequestActivity while handle_view_inputs is on. */
@@ -88,7 +86,6 @@ public class MainActivity extends Activity {
     private AppLibraryDialog library;
     private Map<Integer, String> appKeys, holdAppKeys;
     private String clockFormat;
-    private long settingsRevision;
     private boolean resumed, started, appsStale;
     /** Where a popup opened from the dock rises to: its right edge and bottom edge, in window pixels. */
     private int popupRight, popupBottom;
@@ -129,7 +126,6 @@ public class MainActivity extends Activity {
         // off the list (needs WRITE_SECURE_SETTINGS, granted by build-and-install with RESTORE_KEY_SERVICES=1).
         if (cfg.restoreKeyServices) ServiceRepair.restore(this);
         applyViewInputsHandler(cfg.handleViewInputs);
-        settingsRevision = settingsRevision();
 
         root = new FrameLayout(this);
         root.setClipChildren(false);
@@ -170,7 +166,7 @@ public class MainActivity extends Activity {
             weatherSource.lon = prefs.lon();
         }
         MediaConfig mc = MediaConfig.load(this);
-        if (mc.any()) {
+        if (mc.nowPlaying) {
             nowPlaying = new NowPlaying(this, mc.recentMinutes * MINUTE_MS);
             nowPlaying.addListener(this::trackChanged);
         }
@@ -216,7 +212,7 @@ public class MainActivity extends Activity {
         }
 
         @Override public void shown(String name, boolean automatic) {
-            // The screensaver (ClockScene) starts from the picture Home showed last.
+            // Remembered so a restarted Home opens on the same picture (read in onCreate).
             getSharedPreferences("wallpaper_rotation", MODE_PRIVATE).edit().putString("image", name)
                     .putLong("changed", System.currentTimeMillis()).apply();
             // The weather level counts automatic pictures for its own visits, once the crossfade has settled.
@@ -253,11 +249,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Something changed in Launcher settings: rebuild with it, however the settings were left.
-        if (Config.settingsChanged(settingsRevision, settingsRevision())) {
-            recreate();
-            return;
-        }
         resumed = true;
         front = this;
         inFront = true;
@@ -388,9 +379,8 @@ public class MainActivity extends Activity {
         for (int code : cfg.settingsKeycodes) {
             if (event.getKeyCode() != code) continue;
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
-                Intent settings = cfg.settingsKeyPanel ? new Intent(this, QuickSettingsActivity.class)
-                        : SystemSettings.intent(this, Settings.ACTION_SETTINGS);
-                if (cfg.settingsKeyClearTask && !cfg.settingsKeyPanel) settings.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                Intent settings = SystemSettings.intent(this, Settings.ACTION_SETTINGS);
+                if (cfg.settingsKeyClearTask) settings.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 open(settings);
             }
             return true;
@@ -401,16 +391,11 @@ public class MainActivity extends Activity {
     // ---- requests from other parts of the launcher -----------------------------------------------
 
     /**
-     * ACTION_LAUNCHER_SETTINGS, ACTION_APP_LIBRARY and ACTION_VIEW_INPUTS. The intent is replaced so a later
+     * ACTION_APP_LIBRARY and ACTION_VIEW_INPUTS. The intent is replaced so a later
      * recreate() does not act on it again; the popups open once Home is laid out.
      */
     private boolean handleRequest(Intent intent) {
         String action = intent == null ? null : intent.getAction();
-        if (ACTION_LAUNCHER_SETTINGS.equals(action)) {
-            setIntent(new Intent(Intent.ACTION_MAIN));
-            open(new Intent(this, LauncherSettingsActivity.class));
-            return true;
-        }
         if (ACTION_APP_LIBRARY.equals(action)) {
             setIntent(new Intent(Intent.ACTION_MAIN));
             home.post(this::showLibrary);
@@ -442,11 +427,6 @@ public class MainActivity extends Activity {
         if (pm.getComponentEnabledSetting(handlerComponent) != want) {
             pm.setComponentEnabledSetting(handlerComponent, want, PackageManager.DONT_KILL_APP);
         }
-    }
-
-    /** Launcher settings' change count (Config.SETTINGS_REVISION_KEY); onResume rebuilds Home when it moved. */
-    private long settingsRevision() {
-        return getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getLong(Config.SETTINGS_REVISION_KEY, 0);
     }
 
     private void open(Intent i) {

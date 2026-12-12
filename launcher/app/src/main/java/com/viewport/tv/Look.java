@@ -79,11 +79,6 @@ final class Look {
     void remove(Listener l) {
         listeners.remove(l);
     }
-
-    boolean isNight() {
-        return night >= 0.5f;
-    }
-
     /** Where it is going (a crossfade under way counts as there). */
     boolean target() {
         return target;
@@ -244,13 +239,6 @@ final class Look {
             for (int i = 0; i < fillDay.length; i++) fills.get(i).setBackgroundColor(text(fillDay[i], 0.5f));
             int a = Math.round(255 * (1f - 0.18f * night));
             for (int i = 0; i < images.size(); i++) images.get(i).setImageAlpha(a);
-        }
-
-        /** A text that set a new day colour of its own (it keeps following the palette from it). */
-        void retake(TextView t, int day) {
-            int i = texts.indexOf(t);
-            if (i >= 0) textDay[i] = day;
-            t.setTextColor(text(day, i >= 0 ? quiet[i] : 0.24f));
         }
 
         void release() {

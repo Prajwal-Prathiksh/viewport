@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- gallery_mode (Viewport): the faint hint above the dock that Up opens the gallery. -->
 <resources>
-    <string name="gallery_hint" translatable="false">Gallery</string>
     <!-- now_playing: the same hint while the Now playing card is showing, as Up then goes to the card first. -->
-    <string name="now_playing_hint" translatable="false">Now playing</string>
     <!-- Inputs list: the TV's AirPlay receiver (a TV input on TCL / MediaTek sets). -->
     <string name="input_airplay" translatable="false">AirPlay</string>
     <string name="input_airplay_hint" translatable="false">From iPhone, iPad or Mac</string>

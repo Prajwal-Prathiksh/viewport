@@ -15,7 +15,7 @@ final class ClockFormat {
     static void apply(View root, String mode) {
         if (root instanceof TextClock) {
             TextClock c = (TextClock) root;
-            // The clock's own patterns, kept the first time, so launcher settings can switch back and forth.
+            // The clock's own patterns, kept the first time, so the Settings panel can switch back and forth.
             Object kept = c.getTag(R.id.clock_patterns);
             CharSequence[] own = kept instanceof CharSequence[] ? (CharSequence[]) kept
                     : new CharSequence[]{c.getFormat12Hour(), c.getFormat24Hour()};

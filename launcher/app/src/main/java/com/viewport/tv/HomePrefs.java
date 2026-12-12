@@ -7,8 +7,8 @@ import android.content.res.Resources;
 import org.json.JSONObject;
 
 /**
- * Launcher settings (the dock's third round button, launcher_settings_dock): the clock's 12 or 24 hours, °C or °F,
- * the city for sunrise and sunset, and the gallery's tone. config.xml gives the defaults, a theme's config.json
+ * The Settings panel's choices (the dock's Settings button, launcher_settings_dock): the clock's 12 or 24 hours,
+ * °C or °F, the city for sunrise and sunset, and the gallery's tone. config.xml gives the defaults, a theme's config.json
  * overrides them (clock_24h, weather_units, weather_city {name, lat, lon}, gallery_tone and its three limits), and
  * what the person picks in the panel is kept in the launcher's own preferences, over both.
  */
@@ -105,11 +105,6 @@ final class HomePrefs {
     String tone() {
         return GalleryTone.parse(prefs.getString("tone", themeTone));
     }
-
-    void setTone(String t) {
-        prefs.edit().putString("tone", GalleryTone.parse(t)).apply();
-    }
-
     String cityName() {
         return prefs.contains("lat") ? prefs.getString("city", "") : themeCity;
     }
@@ -146,16 +141,6 @@ final class HomePrefs {
         String a = appearance();
         if (!Look.AUTO.equals(a)) return Look.NIGHT.equals(a);
         return GalleryTone.DARK.equals(galleryTone().now(at, java.time.ZoneId.systemDefault()));
-    }
-
-    /** Appearance is in use: the panel offers it, or the theme or config.xml asks for Night or Auto. */
-    boolean appearanceUsed() {
-        return appearanceOn || !Look.DAY.equals(appearance());
-    }
-
-    /** The gallery's filter for one side of the palette: Night's dark pictures, or all of them by day. */
-    GalleryTone toneFor(boolean night) {
-        return new GalleryTone(night ? GalleryTone.DARK : GalleryTone.ALL, darkMaxLum, darkMaxHi, lightMinLum, lat(), lon());
     }
 
     /**

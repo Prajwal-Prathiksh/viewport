@@ -11,15 +11,6 @@ final class LaunchActions {
     static final String VIEW_PREFIX = "view:";
 
     private LaunchActions() {}
-
-    static <T> T select(String pkg, Map<String, String> actions, T fallback,
-                        BiFunction<String, String, T> resolver) {
-        String action = actions.get(pkg);
-        if (action == null) return fallback;
-        T custom = resolver.apply(pkg, action);
-        return custom != null ? custom : fallback;
-    }
-
     private static final String INPUT_PREFIX = "input:";
 
     /** The TV input id from an "input:<id>" launch_actions value, or null when the value isn't one, including

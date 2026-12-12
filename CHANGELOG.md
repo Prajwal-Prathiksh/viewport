@@ -36,6 +36,12 @@ heading.
   scorer): the colour that covers the cover wins over a small bright logo, and a muted cover gives a soft accent.
 - The screensaver opens behind a reflected edge sweeping over Home, pictures change with a depth dissolve, and the
   glass clock reflects the picture's colour and light.
+- The weather visits the slideshow for as long as one picture, not two.
+
+### Removed
+- The old Home and everything only it used: the top bar and app grid, cards, race and game-day lines, festival
+  skins, lunar and Shamsi dates, greetings, stats, the VPN and network pills, the clock screensaver, the Launcher
+  settings screen and quick settings panel, Open on start, and the theme keys, settings and translations they read.
 
 ## 1.5 (2026-12-06)
 

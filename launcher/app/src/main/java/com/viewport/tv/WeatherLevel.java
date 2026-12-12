@@ -72,11 +72,6 @@ final class WeatherLevel {
     boolean active() {
         return active;
     }
-
-    void browse() {
-        cycle.reset();
-    }
-
     /** Called only after the incoming picture has actually settled. */
     void changed(String clockFormat) {
         if (cycle.changed()) open(true, clockFormat);

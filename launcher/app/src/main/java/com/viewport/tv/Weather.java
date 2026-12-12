@@ -93,7 +93,7 @@ final class Weather {
         static final int[][] CYCLE = {{0, 1}, {0, 0}, {2, 1}, {2, 0}, {3, 1}, {45, 1}, {53, 1}, {63, 1}, {73, 1}, {95, 1}};
         private final String code;
         private int step = -1;
-        /** The city for day or night (launcher settings); NaN: a fixed sample is the day icon. */
+        /** The city for day or night (the Settings panel); NaN: a fixed sample is the day icon. */
         volatile double lat = Double.NaN, lon = Double.NaN;
 
         SampleSource(String code) {
@@ -183,7 +183,7 @@ final class Weather {
     private String units;
     private Reading lastShown;
 
-    /** @param onChange runs when the line appears, disappears or changes (the top band re-aligns). */
+    /** @param onChange runs when the line appears, disappears or changes. */
     Weather(Context ctx, Cfg cfg, TextView dateStyle, Runnable onChange) {
         this.cfg = cfg;
         this.onChange = onChange;
@@ -224,20 +224,7 @@ final class Weather {
         view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
-    /** Launcher settings' city: the reading is for it, and the sample's icon follows its sunrise and sunset. */
-    void setPlace(double lat, double lon) {
-        boolean moved = Double.compare(lat, provider.lat) != 0 || Double.compare(lon, provider.lon) != 0;
-        provider.lat = lat;
-        provider.lon = lon;
-        if (sample != null) {
-            moved |= Double.compare(lat, sample.lat) != 0 || Double.compare(lon, sample.lon) != 0;
-            sample.lat = lat;
-            sample.lon = lon;
-        }
-        if (started && moved) refresh();
-    }
-
-    /** Launcher settings: "C" or "F", redrawn at once. */
+    /** The Settings panel: "C" or "F", redrawn at once. */
     void setUnits(String u) {
         units = "F".equalsIgnoreCase(u) ? "F" : "C";
         if (started && lastShown != null) show(lastShown);

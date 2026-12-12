@@ -16,7 +16,7 @@ import java.util.function.Function;
  * gallery_tone: which pictures the gallery shows by their brightness. gallery.json gives each picture "lum" (mean
  * luminance, 0 to 100) and "hi" (its bright highlights, 0 to 100). Dark pictures have lum and hi at or under the dark
  * limits; light ones have lum at or over the light limit. Auto is Dark between local sunset and sunrise (NOAA's
- * equations in {@link Sun}, for the city in launcher settings) and All by day. Pure Java, so it runs in JVM tests.
+ * equations in {@link Sun}, for the city in the Settings panel) and All by day. Pure Java, so it runs in JVM tests.
  */
 final class GalleryTone {
     static final String AUTO = "auto", DARK = "dark", ALL = "all", LIGHT = "light";

@@ -14,6 +14,9 @@ heading.
 - The remote's Disney+ button switches straight to the Blu-ray player on HDMI 1.
 
 ### Changed
+- Home is one gallery picture with a glass clock tinted by it. OK raises a glass dock of app logos with Inputs, Settings
+  and More apps; Info opens the gallery as a carousel; Up rises to the weather and Down opens Now playing. Home draws
+  nothing while it is still.
 - The Now playing scene has three new spectrum designs, Orbit, Tide and Prism, switched with Left and Right; the
   cover takes its colours across the whole scene, and the scene runs at a steady 60 fps.
 - The Now playing scene takes its accent the way Android takes one from the wallpaper (Material You's colour

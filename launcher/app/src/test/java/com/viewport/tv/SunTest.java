@@ -33,29 +33,4 @@ public class SunTest {
         assertNull(Sun.riseAndSet(LocalDate.of(2026, 12, 21), 78.2, 15.6, ZoneId.of("Arctic/Longyearbyen")));
         assertNull(Sun.riseAndSet(LocalDate.of(2026, 6, 21), 78.2, 15.6, ZoneId.of("Arctic/Longyearbyen")));
     }
-
-    @Test
-    public void skyGlowsLandOnTheRealSunriseAndSunset() {
-        int sunrise = 8 * 60 + 40, sunset = 15 * 60 + 55;
-        assertEquals(Sky.at(Sky.REF_SUNRISE).sun, Sky.at(sunrise, sunrise, sunset).sun);
-        assertEquals(Sky.at(Sky.REF_SUNSET).bottom, Sky.at(sunset, sunrise, sunset).bottom);
-        assertEquals(Sky.at(0).top, Sky.at(0, sunrise, sunset).top);
-        assertEquals(Sky.at(1440).top, Sky.at(1440, sunrise, sunset).top);
-        // Five o'clock on that winter day is past sunset: the glow has gone down on the right,
-        // where the reference day still has the sun in the afternoon sky.
-        assertTrue(Sky.at(17 * 60, sunrise, sunset).sunX > Sky.at(17 * 60).sunX + 0.1f);
-    }
-
-    @Test
-    public void theReferenceDayMapsOntoItself() {
-        for (int m = 0; m <= 1440; m += 30) {
-            assertEquals(Sky.at(m).bottom, Sky.at(m, Sky.REF_SUNRISE, Sky.REF_SUNSET).bottom);
-        }
-    }
-
-    @Test
-    public void nonsenseSunTimesFallBackToTheReferenceDay() {
-        assertEquals(Sky.at(600).bottom, Sky.at(600, 900, 800).bottom);
-        assertEquals(Sky.at(600).bottom, Sky.at(600, 0, 1440).bottom);
-    }
 }

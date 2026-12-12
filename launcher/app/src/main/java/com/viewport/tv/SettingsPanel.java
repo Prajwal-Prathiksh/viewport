@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
  * launcher_settings_dock: the dock's settings panel, a glass list like Inputs. Appearance (Day, Night, Auto with its
  * next switch), the clock's 12 or 24 hours, °C or °F, and the city for sunrise and sunset: searched offline in
  * {@link Cities}, the preset, or a typed latitude and longitude. Every pick applies at once and is kept in
- * {@link HomePrefs}. Under the list, an inlay in the icon's artwork shows the name and installed version. Back from
+ * {@link HomePrefs}. A last row opens the TV's own Settings. Under the list, an inlay in the icon's artwork shows the name and installed version. Back from
  * the city page goes back to the list; Back from the list closes it.
  */
 final class SettingsPanel {
@@ -47,6 +47,8 @@ final class SettingsPanel {
         void cityChanged();
         /** The panel closed (the host forgets its open popup). */
         void closed();
+        /** The TV's own Settings, from the panel's last row; the panel has closed. */
+        void systemSettings();
     }
 
     private static final int RESULTS = 6;
@@ -167,6 +169,10 @@ final class SettingsPanel {
             status(v, unitsStatus());
         });
         row(R.id.ls_city_row, R.drawable.ic_place, R.string.ls_city, prefs.cityName(), v -> showCity());
+        row(R.id.ls_tv_settings_row, R.drawable.ic_settings, R.string.home_tv_settings, "", v -> {
+            popup.dismiss();
+            host.systemSettings();
+        });
         about();
         style();
     }

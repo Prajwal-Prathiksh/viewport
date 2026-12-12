@@ -16,17 +16,18 @@ import android.widget.FrameLayout;
 import java.util.concurrent.Executor;
 
 /**
- * One gallery opening owns this level. Up queries the helper on a worker before attaching any graphics. The
+ * The weather above Home: {@code gallery} is the view it rises from (Home's picture), inserted under it in {@code root}.
+ * One opening owns this level. Up queries the helper on a worker before attaching any graphics. The
  * photograph glides down and away, uncovering a sky that is already moving; the instruments arrive after the gallery
  * clock leaves. Automatic visits halve the travel and take longer to settle. Down reverses the same path from its
- * current position. Only the gallery owns the picture, decoder and slideshow. All state except the provider read
+ * current position. Home keeps its picture, decoder and timer throughout. All state except the provider read
  * belongs to the main thread.
  */
 final class WeatherLevel {
     private static final Uri URI = Uri.parse("content://" + Weather.AUTHORITY + "/forecast");
     private final Handler main = new Handler(Looper.getMainLooper());
     private final FrameLayout root;
-    private final GalleryView gallery;
+    private final View gallery;
     private final HomePrefs prefs;
     private final Look look;
     private final WeatherCycle cycle;
@@ -52,7 +53,7 @@ final class WeatherLevel {
     private int generation;
     private float progress;
 
-    WeatherLevel(FrameLayout root, GalleryView gallery, HomePrefs prefs, Look look, GalleryConfig config,
+    WeatherLevel(FrameLayout root, View gallery, HomePrefs prefs, Look look, GalleryConfig config,
                  Executor worker, Runnable pause, Runnable resume) {
         this.root = root;
         this.gallery = gallery;

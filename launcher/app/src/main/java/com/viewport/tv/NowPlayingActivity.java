@@ -316,7 +316,12 @@ public class NowPlayingActivity extends Activity {
         }
     }
 
-    /** The intent that opens the scene from the Home card whose art is {@code art}: the cover flies out of it. */
+    /** The intent that opens the scene with the cover flying out of {@code from}: {cx, cy, size, corner} in screen pixels. */
+    static Intent intent(Context ctx, String pkg, float[] from) {
+        return new Intent(ctx, NowPlayingActivity.class).putExtra(EXTRA_PACKAGE, pkg).putExtra(EXTRA_FROM, from);
+    }
+
+    /** The intent that opens the scene from a view showing the art: the cover flies out of it. */
     static Intent intent(Context ctx, String pkg, View art) {
         int[] at = new int[2];
         art.getLocationOnScreen(at);

@@ -158,4 +158,17 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
+    <!-- Ambient Home -->
+    <string name="home_more_apps">More apps</string>
+    <string name="home_hint_apps">Apps</string>
+    <string name="home_hint_picture">Picture</string>
+    <string name="home_gallery">Gallery</string>
+    <string name="home_pictures">%1$d pictures</string>
+    <string name="home_skip_five">Skip five</string>
+    <string name="home_set_picture">Set picture</string>
+    <string name="home_cancel">Cancel</string>
+    <string name="home_inputs_line">Choose a source</string>
+    <string name="home_settings_line">Home and TV settings</string>
+    <string name="home_more_line">All applications</string>
+    <string name="home_tv_settings">TV settings</string>
 </resources>

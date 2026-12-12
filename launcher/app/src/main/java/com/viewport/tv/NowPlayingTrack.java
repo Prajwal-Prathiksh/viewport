@@ -13,7 +13,13 @@ import android.net.Uri;
 import android.text.TextPaint;
 import android.text.TextUtils;
 
+import com.viewport.tv.materialcolor.hct.Hct;
+import com.viewport.tv.materialcolor.quantize.QuantizerCelebi;
+import com.viewport.tv.materialcolor.score.Score;
+
 import java.io.InputStream;
+import java.util.List;
+import java.util.Map;
 
 import static android.media.MediaMetadata.*;
 
@@ -26,7 +32,7 @@ final class NowPlayingTrack {
     static final int ART = 640, WORDS_W = 1280, WORDS_H = 400;
     final Bitmap art, words;
     final long duration;
-    /** The cover's two most vivid distinct hues, lifted to glow on black, and a pale tint of the first. */
+    /** The cover's two leading hues by area and chroma, fitted to glow on black, and a pale tint of the first. */
     final int[] colors;
     final String title, artist;
 
@@ -114,47 +120,51 @@ final class NowPlayingTrack {
         return null;
     }
 
-    /** Scored on a 24×24 thumbnail by saturation and brightness; the second hue must sit 35° or more from the first. */
+    /**
+     * Picks the accents the way Android picks one from the wallpaper: the cover is clustered into up to 128
+     * colours, and Material's scorer ranks them by the area their hue covers and by chroma. A hue under 1 % of the
+     * cover can't win, so a small vivid detail (a record-label logo, a sticker) never beats the cover's own colour.
+     * The two picks are then fitted to glow on black (see {@link #glow}); the third colour is a pale tint of the
+     * first. A cover with no colour at all (black and white) gets soft whites.
+     */
     static int[] palette(Bitmap b) {
-        Bitmap s = Bitmap.createScaledBitmap(b, 24, 24, true);
-        float bestScore = -1, secondScore = -1, bestHue = 0;
-        int best = 0xFF8C7CFF, second = 0xFF4FD1FF;
-        float[] hsv = new float[3];
-        int[] px = new int[24 * 24];
-        s.getPixels(px, 0, 24, 0, 0, 24, 24);
-        for (int c : px) {
-            Color.colorToHSV(c, hsv);
-            float score = hsv[1] * hsv[2] * (0.3f + hsv[2]);
-            if (score > bestScore) {
-                bestScore = score;
-                best = c;
-                bestHue = hsv[0];
-            }
-        }
-        for (int c : px) {
-            Color.colorToHSV(c, hsv);
-            float d = Math.abs(hsv[0] - bestHue);
-            d = Math.min(d, 360 - d);
-            float score = hsv[1] * hsv[2] * (0.3f + hsv[2]) * (d > 35 ? 1f : 0.15f);
-            if (score > secondScore) {
-                secondScore = score;
-                second = c;
-            }
-        }
-        int a = lift(best, 0.8f, 0.98f), b2 = lift(second, 0.65f, 0.95f);
+        // Halving steps stand in for an area average: one filtered scale from 640 to 128 would skip most pixels.
+        Bitmap s = b;
+        while (s.getWidth() > 256) s = Bitmap.createScaledBitmap(s, s.getWidth() / 2, s.getHeight() / 2, true);
+        s = Bitmap.createScaledBitmap(s, 128, 128, true);
+        int[] px = new int[128 * 128];
+        s.getPixels(px, 0, 128, 0, 0, 128, 128);
+        int[] ab = accents(px);
         float[] h = new float[3];
-        Color.colorToHSV(a, h);
+        Color.colorToHSV(ab[0], h);
         h[1] *= 0.3f;
         h[2] = 1f;
-        return new int[]{a, b2, Color.HSVToColor(h)};
+        return new int[]{ab[0], ab[1], Color.HSVToColor(h)};
     }
 
-    /** Greys stay grey; a colour is pushed to at least this saturation and brightness so it glows on black. */
-    private static int lift(int c, float minS, float minV) {
-        float[] h = new float[3];
-        Color.colorToHSV(c, h);
-        if (h[1] > 0.12f) h[1] = Math.max(h[1], minS);
-        h[2] = Math.max(h[2], minV);
-        return Color.HSVToColor(h);
+    /** The primary and secondary accent of opaque ARGB pixels; plain Java, so it runs in unit tests. */
+    static int[] accents(int[] px) {
+        Map<Integer, Integer> clusters = QuantizerCelebi.quantize(px, 128);
+        List<Integer> ranked = Score.score(clusters, 2, NO_COLOUR);
+        if (ranked.get(0) == NO_COLOUR) return new int[]{0xFFECECF0, 0xFFB4B8C4};
+        return new int[]{glow(ranked.get(0), false), glow(ranked.get(ranked.size() > 1 ? 1 : 0), true)};
+    }
+
+    /** Score's fallback for a cover with no usable colour; transparent, so it can't be a real cluster. */
+    private static final int NO_COLOUR = 0x00000000;
+
+    /**
+     * Fits a picked colour to glow on black, in HCT, where tone is perceived lightness: the hue is kept, the tone
+     * follows the cover's within 68–84 (yellows from 78, below which they read as olive), and the chroma is raised
+     * with a floor, so a muted cover gives a soft accent and a vivid one stays vivid. A paper-white or cream pick
+     * stays a soft white: forcing chroma onto it would tint it green-yellow.
+     */
+    static int glow(int argb, boolean secondary) {
+        Hct c = Hct.fromInt(argb);
+        if (c.getChroma() < 12 && c.getTone() > 85) return Hct.from(c.getHue(), 6, secondary ? 80 : 90).toInt();
+        double low = c.getHue() >= 75 && c.getHue() <= 120 ? 78 : 68;
+        double tone = Math.min(Math.max(c.getTone(), low), 84) - (secondary ? 8 : 0);
+        double chroma = Math.min(Math.max(c.getChroma() * 1.6, 34), 90);
+        return Hct.from(c.getHue(), chroma, tone).toInt();
     }
 }

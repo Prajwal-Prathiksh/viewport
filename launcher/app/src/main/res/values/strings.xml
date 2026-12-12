@@ -159,7 +159,6 @@
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
     <!-- Ambient Home -->
-    <string name="home_more_apps">More apps</string>
     <string name="home_hint_apps">Apps</string>
     <string name="home_hint_picture">Picture</string>
     <string name="home_gallery">Gallery</string>

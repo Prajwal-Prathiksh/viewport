@@ -81,7 +81,6 @@ final class AmbientHome extends View {
     private boolean clockNight;
     private final Bitmap printShade;
     private final Bitmap fallbackDock, fallbackWeather, fallbackMusic;
-    private final String[] toolNames = new String[3];
     private final java.text.SimpleDateFormat dayFormat, dateFormat;
     private Canvas c;
 
@@ -125,9 +124,6 @@ final class AmbientHome extends View {
             varied.setFontVariationSettings("'wght' " + w * 100);
             font[w] = varied.getTypeface();
         }
-        toolNames[0] = ctx.getString(R.string.inputs);
-        toolNames[1] = ctx.getString(R.string.settings);
-        toolNames[2] = ctx.getString(R.string.home_more_apps);
         Locale locale = Locale.getDefault();
         dayFormat = new java.text.SimpleDateFormat("EEEE", locale);
         dateFormat = new java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMMd"), locale);
@@ -659,23 +655,23 @@ final class AmbientHome extends View {
             float width = 155 + 388 * q + spread * (1 - sum);
             float cx = x + 77 + spread / 2 * (1 - sum);
             if (q > .005f) {
-                float y = 661 + 4 * press;
-                float h = 140 - 8 * press;
-                rect(x, y, width, h, 35, alpha(0xff081724, (night ? .70f : .56f) * q * a));
-                edge(x, y, width, h, 35, alpha(WHITE, (night ? .76f : .82f) * q * a), 2);
+                float y = 748 + 3 * press;
+                float h = 96 - 6 * press;
+                rect(x, y, width, h, 25, alpha(0xff081724, (night ? .70f : .56f) * q * a));
+                edge(x, y, width, h, 25, alpha(WHITE, (night ? .76f : .82f) * q * a), 2);
                 if (q > .4f) {
                     float e = clamp((q - .4f) / .6f) * a;
                     c.save();
-                    c.clipRect(x + 142, y, x + width - 8, y + 140);
+                    c.clipRect(x + 108, y, x + width - 8, y + 96);
                     DockApps.App app = apps.get(i);
-                    text(app.label, x + 152, 735, app.label.length() > 9 ? 55 : 63, 4, alpha(fg, e), false, -.03f);
-                    text(opened[i], x + 154, 776, 25, 3, alpha(fg, e * .91f), false, 0);
+                    text(app.label, x + 114, 799, app.label.length() > 9 ? 39 : 44, 4, alpha(fg, e), false, -.03f);
+                    text(opened[i], x + 116, 827, 19, 3, alpha(fg, e * .91f), false, 0);
                     c.restore();
                 }
             }
-            float s = .77f + .18f * q - .09f * press * q;
+            float s = .54f + .13f * q - .06f * press * q;
             Bitmap logo = apps.get(i).logos[1];   // white marks on the smoked glass, by day too
-            blit(logo, cx - 75 * s, 731 - 63 * s, 150 * s, 126 * s, a);
+            blit(logo, cx - 75 * s, 796 - 63 * s, 150 * s, 126 * s, a);
             x += width;
         }
     }
@@ -689,16 +685,15 @@ final class AmbientHome extends View {
         // The same smoked glass as the music pill; by night a darker inset, inside the baked rim.
         if (night) rect(r.left + 2, r.top + 2, r.width() - 4, r.height() - 4, PictureRoll.DOCK_R - 1, alpha(0xff071320, .26f * a));
         flow(a, press);
-        line(1441, 680, 1441, 782, alpha(WHITE, .26f * a), 2);
+        line(1441, 758, 1441, 834, alpha(WHITE, .26f * a), 2);
         int n = apps.size();
         for (int i = 0; i < 3; i++) {
             float q = weight[n + i], x = 1512 + i * 120;
             if (q > .01f) {
-                rect(x - 55, 667, 110, 128, 25, alpha(0xff081724, (night ? .70f : .56f) * q * a));
-                edge(x - 55, 667, 110, 128, 25, alpha(WHITE, (night ? .76f : .82f) * q * a), 2);
+                rect(x - 44, 750, 88, 92, 22, alpha(0xff081724, (night ? .70f : .56f) * q * a));
+                edge(x - 44, 750, 88, 92, 22, alpha(WHITE, (night ? .76f : .82f) * q * a), 2);
             }
-            blit(tools[i], x - 60, 653, 120, 101, a);
-            text(toolNames[i], x, 771, 21, 4, alpha(WHITE, .93f * a), true, -.01f);
+            blit(tools[i], x - 49, 754, 98, 83, a);
         }
         c.restore();
     }

@@ -78,9 +78,10 @@ final class AmbientHome extends View {
     private static final String PREFS = "ambient_home", PREF_PINNED = "pinned";
     /**
      * The music pill's long title or artist scrolls once per showing: after a rest, title first, then artist, at a
-     * reading pace, holds at its end, and cross-fades back to its start. Edge fades hide the cut either side.
+     * steady reading pace (a brief speed-up and slow-down at its ends, not an ease over the whole run), holds at its
+     * end, and cross-fades back to its start. Edge fades hide the cut either side.
      */
-    private static final long MARQUEE_REST_MS = 3000, MARQUEE_EASE_MS = 350, MARQUEE_HOLD_MS = 2000,
+    private static final long MARQUEE_REST_MS = 3000, MARQUEE_EASE_MS = 180, MARQUEE_HOLD_MS = 2000,
             MARQUEE_RETURN_MS = 450;
     private static final float MARQUEE_PX_PER_S = 26, FADE_LEFT = 16, FADE_RIGHT = 28;
 
@@ -594,7 +595,7 @@ final class AmbientHome extends View {
         if (over <= 0 || t < 0 || t >= marqueeSpan(over)) {
             fadedText(s, x, y, size, w, col, spacing, 0, end, over);
         } else if (t < scroll) {
-            fadedText(s, x, y, size, w, col, spacing, over * smooth(t / (float) scroll), end, over);
+            fadedText(s, x, y, size, w, col, spacing, glide(t, scroll, over), end, over);
         } else if (t < scroll + MARQUEE_HOLD_MS) {
             fadedText(s, x, y, size, w, col, spacing, over, end, over);
         } else {
@@ -604,13 +605,31 @@ final class AmbientHome extends View {
         }
     }
 
+    /**
+     * Distance travelled {@code t} ms into a scroll of {@code over} px lasting {@code span} ms: constant speed with a
+     * linear speed ramp of {@link #MARQUEE_EASE_MS} at each end, so the line moves from its first frame.
+     */
+    private static float glide(long t, long span, float over) {
+        float ramp = Math.min(MARQUEE_EASE_MS, span / 2f);
+        float v = over / (span - ramp);   // px per ms at full speed: the two ramps together cost one ramp's time
+        if (t < ramp) return v * t * t / (2 * ramp);
+        if (t > span - ramp) {
+            float left = span - t;
+            return over - v * left * left / (2 * ramp);
+        }
+        return v * (t - ramp / 2);
+    }
+
     /** Draws a line shifted left by {@code offset}, its colour fading at whichever edge still hides text. */
     private void fadedText(String s, float x, float y, float size, int w, int col, float spacing, float offset,
             float end, float over) {
         if (Color.alpha(col) == 0) return;
         float left = FADE_LEFT * clamp(offset / FADE_LEFT), right = FADE_RIGHT * clamp((over - offset) / FADE_RIGHT);
+        // Sub-pixel glyph positions: at a few tenths of a pixel per frame, whole-pixel snapping moves the line in steps.
+        p.setSubpixelText(offset > 0);
         if (left <= 0 && right <= 0) {
             text(s, x - offset, y, size, w, col, false, spacing);
+            p.setSubpixelText(false);
             return;
         }
         p.setTypeface(font[w]);
@@ -625,6 +644,7 @@ final class AmbientHome extends View {
                 new float[]{0, left / (end - x), 1 - right / (end - x), 1}, Shader.TileMode.CLAMP));
         c.drawText(s, x - offset, y, p);
         p.setShader(null);
+        p.setSubpixelText(false);
     }
 
     private float fit(String s, float size, int w, float spacing, float max) {

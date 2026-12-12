@@ -12,5 +12,7 @@ Without it the card never shows (logcat tag `Viewport.NowPlaying` says so once).
 Theme keys (theme/config.json): `now_playing`, `now_playing_gallery`, `now_playing_linger_seconds` (10),
 `now_playing_recent_minutes` (10), `gallery_idle_minutes_playing` (2).
 
-On Home: Right along the dock to the round Inputs/Settings buttons, Up = the card. OK play/pause, Left/Right
-previous/next, hold OK or Menu opens the app, Down back to the button. Up from an app tile still opens the gallery.
+On Home the music pill sits bottom right while the date and pills show (after OK). Down opens the full-screen scene,
+its cover flying out of the pill. In the scene: Up or Back returns, Down cycles Orbit, Tide and Prism, Left/Right seek
+±10 s (30 s steps once held 1.8 s), OK play/pause, hold OK (or Info/Menu) opens the visual-sync control, where
+Left/Right move the spectrum's delay 20 ms; Channel Up/Down skip tracks.

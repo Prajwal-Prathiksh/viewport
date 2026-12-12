@@ -57,7 +57,7 @@ final class AmbientHome extends View {
     }
 
     static final int HOME = 0, DOCK = 1, GALLERY = 2;
-    private static final int WHITE = 0xffffffff, INK = 0xff112e42;
+    private static final int WHITE = 0xffffffff;
     /** The dock hides when no key has come for this long. */
     private static final long DOCK_IDLE_MS = 6500;
     /** The date, pills and hints stay this long after OK, then fade over {@link #CHROME_FADE_MS}. */
@@ -73,7 +73,7 @@ final class AmbientHome extends View {
     private final WeatherGlyphs glyphs = new WeatherGlyphs();
     private final Matrix perspective = new Matrix();
     private final float[] bounds = {0, 0, 1, 0, 1, 1, 0, 1}, quad = new float[8];
-    private final Bitmap[][] tools = new Bitmap[2][3];
+    private final Bitmap[] tools = new Bitmap[3];
     private final Bitmap clockBase = Bitmap.createBitmap(720, 320, Bitmap.Config.ARGB_8888);
     private final Bitmap clockMask = Bitmap.createBitmap(720, 320, Bitmap.Config.ALPHA_8);
     private Shader clockShader;
@@ -131,17 +131,15 @@ final class AmbientHome extends View {
         Locale locale = Locale.getDefault();
         dayFormat = new java.text.SimpleDateFormat("EEEE", locale);
         dateFormat = new java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMMd"), locale);
-        for (int theme = 0; theme < 2; theme++) {
-            for (int i = 0; i < 3; i++) {
-                tools[theme][i] = toolIcon(i, theme == 0 ? INK : WHITE);
-                tools[theme][i].prepareToDraw();
-            }
+        for (int i = 0; i < 3; i++) {
+            tools[i] = toolIcon(i, WHITE);
+            tools[i].prepareToDraw();
         }
         printShade = surface(450, 240);
         glow(225, 120, 225, 120, 0x98000000);
         Bitmap soft = Bitmap.createBitmap(32, 18, Bitmap.Config.ARGB_8888);
         soft.eraseColor(0xff0d1822);
-        fallbackDock = PictureRoll.sheet(soft, PictureRoll.DOCK, PictureRoll.DOCK_R, 0xac0b1820);
+        fallbackDock = PictureRoll.sheet(soft, PictureRoll.DOCK, PictureRoll.DOCK_R, 0x8e121a25);
         fallbackWeather = PictureRoll.sheet(soft, PictureRoll.WEATHER, PictureRoll.WEATHER_R, 0x7312212b);
         fallbackMusic = PictureRoll.sheet(soft, PictureRoll.MUSIC, PictureRoll.MUSIC_R, 0x85121a25);
         c = null;
@@ -655,7 +653,7 @@ final class AmbientHome extends View {
         float sum = 0;
         for (int i = 0; i < n; i++) sum += weight[i];
         float x = 112;
-        int fg = night ? WHITE : INK;
+        int fg = WHITE;
         for (int i = 0; i < n; i++) {
             float q = weight[i];
             float width = 155 + 388 * q + spread * (1 - sum);
@@ -663,20 +661,20 @@ final class AmbientHome extends View {
             if (q > .005f) {
                 float y = 661 + 4 * press;
                 float h = 140 - 8 * press;
-                rect(x, y, width, h, 35, alpha(night ? 0x091420 : WHITE, .76f * q * a));
-                edge(x, y, width, h, 35, alpha(WHITE, .96f * q * a), 3);
+                rect(x, y, width, h, 35, alpha(0xff081724, (night ? .70f : .56f) * q * a));
+                edge(x, y, width, h, 35, alpha(WHITE, (night ? .76f : .82f) * q * a), 2);
                 if (q > .4f) {
                     float e = clamp((q - .4f) / .6f) * a;
                     c.save();
                     c.clipRect(x + 142, y, x + width - 8, y + 140);
                     DockApps.App app = apps.get(i);
                     text(app.label, x + 152, 735, app.label.length() > 9 ? 55 : 63, 4, alpha(fg, e), false, -.03f);
-                    text(opened[i], x + 154, 776, 25, 3, alpha(fg, e * .84f), false, 0);
+                    text(opened[i], x + 154, 776, 25, 3, alpha(fg, e * .91f), false, 0);
                     c.restore();
                 }
             }
             float s = .77f + .18f * q - .09f * press * q;
-            Bitmap logo = apps.get(i).logos[night ? 1 : 0];
+            Bitmap logo = apps.get(i).logos[1];   // white marks on the smoked glass, by day too
             blit(logo, cx - 75 * s, 731 - 63 * s, 150 * s, 126 * s, a);
             x += width;
         }
@@ -688,19 +686,19 @@ final class AmbientHome extends View {
         c.translate(0, 60 * (1 - a));
         Rect r = PictureRoll.DOCK;
         blit(current != null ? current.dock : fallbackDock, r.left, r.top, r.width(), r.height(), a);
-        if (!night) rect(r.left, r.top, r.width(), r.height(), PictureRoll.DOCK_R, alpha(0xfff6f9ff, .69f * a));
+        // The same smoked glass as the music pill; by night a darker inset, inside the baked rim.
+        if (night) rect(r.left + 2, r.top + 2, r.width() - 4, r.height() - 4, PictureRoll.DOCK_R - 1, alpha(0xff071320, .26f * a));
         flow(a, press);
-        int fg = night ? WHITE : INK;
-        line(1441, 680, 1441, 782, alpha(fg, .29f * a), 2);
+        line(1441, 680, 1441, 782, alpha(WHITE, .26f * a), 2);
         int n = apps.size();
         for (int i = 0; i < 3; i++) {
             float q = weight[n + i], x = 1512 + i * 120;
             if (q > .01f) {
-                rect(x - 55, 667, 110, 128, 25, alpha(fg, .19f * q * a));
-                edge(x - 55, 667, 110, 128, 25, alpha(fg, .9f * q * a), 3);
+                rect(x - 55, 667, 110, 128, 25, alpha(0xff081724, (night ? .70f : .56f) * q * a));
+                edge(x - 55, 667, 110, 128, 25, alpha(WHITE, (night ? .76f : .82f) * q * a), 2);
             }
-            blit(tools[night ? 1 : 0][i], x - 60, 653, 120, 101, a);
-            text(toolNames[i], x, 771, 21, 4, alpha(fg, .93f * a), true, -.01f);
+            blit(tools[i], x - 60, 653, 120, 101, a);
+            text(toolNames[i], x, 771, 21, 4, alpha(WHITE, .93f * a), true, -.01f);
         }
         c.restore();
     }

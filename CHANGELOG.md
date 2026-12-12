@@ -17,7 +17,9 @@ heading.
 - Home is one gallery picture with a glass clock tinted by it. OK raises a glass dock of app logos with Inputs, Settings
   and More apps; Info opens the gallery as a carousel; Up rises to the weather and Down opens Now playing. Home draws
   nothing while it is still.
-- The Now playing scene has three new spectrum designs, Orbit, Tide and Prism, switched with Left and Right; the
+- In Now playing, Up returns to Home, Left and Right seek in the track, and holding OK opens the visual-sync control.
+- The dock is the same smoked glass as the music pill, with white app marks, by day and by night.
+- The Now playing scene has three new spectrum designs, Orbit, Tide and Prism, switched with Down; the
   cover takes its colours across the whole scene, and the scene runs at a steady 60 fps.
 - The Now playing scene takes its accent the way Android takes one from the wallpaper (Material You's colour
   scorer): the colour that covers the cover wins over a small bright logo, and a muted cover gives a soft accent.

@@ -222,7 +222,7 @@ final class PictureRoll {
         Bitmap medium = hardware(Bitmap.createScaledBitmap(b, W / 2, H / 2, true));
         Bitmap art = hardware(b);
         Print print = new Print(file.getName(), art, medium, preview,
-                sheet(soft, DOCK, DOCK_R, 0xac0b1820), sheet(soft, WEATHER, WEATHER_R, 0x7312212b),
+                sheet(soft, DOCK, DOCK_R, 0x8e121a25), sheet(soft, WEATHER, WEATHER_R, 0x7312212b),
                 sheet(soft, MUSIC, MUSIC_R, 0x85121a25), backdrop(soft), pigment(preview));
         soft.recycle();
         // Uploads to the GPU start now, on the render thread, so the dock's first frame over this picture

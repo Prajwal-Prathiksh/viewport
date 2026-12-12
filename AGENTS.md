@@ -48,7 +48,8 @@ repository is checked out.
 - **One thing at a time on the TV.** Never install the launcher while a theme or gallery push is running, and
   never run two pushes at once.
 - **Leave alone what the owner has decided:**
-  - the Disney+ button and the Disney+ app;
+  - the Disney+ app;
+  - the Disney+ button, which opens the Blu-ray player on HDMI 1;
   - the stock volume panel (`notes/volume-panel.md` explains why).
 - **Gallery pictures go to the TV only after the owner has approved them.**
 - **Ask before anything outward-facing:** pushing to GitHub, deleting or renaming a repository, or anything that

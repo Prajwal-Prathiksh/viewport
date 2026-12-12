@@ -10,6 +10,7 @@
     "4184:com.spotify.tv.android",
     "4099:com.amazon.amazonvideo.livingroom",
     "4160:com.apple.atve.androidtv.appletv",
+    "4141:input:com.tcl.tvinput/.TvPassThroughService/HW15",
     "4001:inputs"
   ],
   "dock_apps": [
@@ -17,10 +18,20 @@
     "com.amazon.amazonvideo.livingroom",
     "com.google.android.youtube.tv",
     "com.spotify.tv.android",
-    "com.apple.atve.androidtv.appletv"
+    "com.apple.atve.androidtv.appletv",
+    "com.tcl.tv"
+  ],
+  "launch_actions": [
+    "com.tcl.tv=input:com.tcl.tvinput/.TvPassThroughService/HW15"
+  ],
+  "app_labels": [
+    "com.tcl.tv=Blu-ray"
+  ],
+  "app_banners": [
+    "com.tcl.tv=banner_bluray"
   ],
   "fill_dock": false,
-  "columns": 5,
+  "columns": 6,
   "rows_below_dock": 0,
   "background_color": "#05070C",
   "wallpaper": true,
@@ -59,7 +70,6 @@
     "com.tcl.suspension",
     "com.tcl.t_solo",
     "com.android.tv.settings",
-    "com.tcl.tv",
     "com.tcl.dashboard",
     "com.google.android.videos"
   ],

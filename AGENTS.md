@@ -1,257 +1,112 @@
-# AGENTS.md
+# Viewport
 
-Guidance for coding agents working in this repository: Viewport, a private launcher, theme and helper apps for
-one TV, a TCL 55QM6K (G08, Google TV 14 / SDK 34). The work happens on the real TV over ADB. Start with
-[README.md](README.md) for the commands. The owner's decisions are in `private/REQUIREMENTS.md`, when the private
-repository is checked out.
+Private launcher, theme and helpers for one TCL 55QM6K (G08, Google TV 14, SDK 34). Read [README.md](README.md)
+for commands and `private/REQUIREMENTS.md` for owner decisions when the private checkout is present.
 
-## Rules that are not negotiable
+## Privacy and network
 
-### Privacy and the network
+- The launcher, including Home, gallery and screensaver, stays offline forever. No `INTERNET` permission,
+  network libraries, analytics or telemetry.
+- Internet data belongs in a separate hidden app with only `INTERNET`. Ask the owner before adding a host.
+  Use one named HTTPS host per helper and document it in its README. Send nothing identifying the TV, owner
+  or network. Expose data only through a provider guarded by a signature-level permission.
+- No identifiers in commits, notes or captures, including Wi-Fi names, account emails, serial numbers,
+  MAC addresses, Android IDs and ADB keys. Never capture TV Settings showing an account, email or network
+  name. Delete accidental captures immediately. Use `<tv ip>` in docs and neutral examples such as Greenwich
+  in public code, docs and tests.
+- `private/` is a separate, ignored repository. Never copy its data or pictures into public files, including
+  names, places, coordinates, addresses, emails or photos in `docs/screenshots/`. Use `git -C private` for its
+  commits. Never stage it in the public repository.
+- Ask before any outward-facing action, including GitHub pushes, repository deletion or renaming, and changes
+  to how the TV reaches the network. `scripts/backup.sh` pushes when the private repository has a remote.
 
-- **The launcher has no internet access, and never will.** No `INTERNET` permission, no network library, no
-  analytics, no telemetry. The screensaver and gallery live inside the launcher and follow the same rule.
-- **A feature that needs data from the internet gets its own hidden helper app**, like `apps/weather`:
-  - it has only the `INTERNET` permission;
-  - it talks to one named HTTPS host;
-  - it sends nothing that identifies the TV, the owner or the network;
-  - it hands its data over through a provider protected by a signature-level permission.
+## Working files and environment
 
-  Name the host in the helper's README, and ask the owner before adding a host.
-- **No identifiers in commits, notes or screenshots:** no Wi-Fi names, account emails, serial numbers, MAC
-  addresses, Android IDs or ADB keys. In docs, write `<tv ip>`.
-  - Never take a screenshot of TV Settings that shows an account, an email or a network name. If you take one by
-    accident, delete it at once.
-  - **`private/` is the owner's own git repository**, git-ignored here. It holds the backups, the personal theme
-    (the city, input labels, personal photos) and the decisions.
-    - Never copy anything from it into the public files: no names, places, coordinates, addresses or emails, and
-      none of its pictures in `docs/screenshots/`.
-    - Commit there with `git -C private`, and never stage `private/` in the public repository.
-  - **Public code, docs and tests use neutral examples:** Greenwich, London, Paris, `<tv ip>`, never the owner's
-    own place.
+- Put **all** working files in a dated folder under the ignored repository-root `scratch/`, for example
+  `mkdir -p scratch/2026-12-12-dock/`. Direct each tool there, including for one-off scripts, downloads,
+  pulled APKs, dex dumps, logs, notes, traces, benchmarks, screenshots and recordings. Never use `/tmp`,
+  OS temp folders or tool temp directories. Never stage scratch files.
+- Only the README’s reviewed TV media belongs in `docs/screenshots/`. Update it only at the owner's request
+  after checking every image for privacy. PNGs are ignored outside app resources as a backstop.
+- Record durable findings with numbers in `notes/` or `private/REQUIREMENTS.md`. Keep raw data in scratch.
+  Add dated owner decisions to `private/REQUIREMENTS.md`.
+- JDK 17 uses `export JAVA_HOME=~/.local/share/mise/installs/java/temurin-17.0.21.1+2`. The mise shim has
+  no default. Android SDK is at `~/Android/Sdk`. Use `~/Android/Sdk/platform-tools/adb -s "$TV_HOST:5555"`.
+  Python tools use `tools/venv` and the scripts call cleanyourtv’s ADB client, `tools/tv.py`.
+- ADB is open only during owner sessions. If the TV does not answer, report it and stop. Never retry in a loop.
+  Keep waits under about 60 seconds, polling long jobs in short steps instead of blocking.
 
-### The TV's safety
+## TV safety
 
-- **Disable, never uninstall.** Use `pm disable-user --user 0`. No `pm uninstall`, no root, nothing flashed.
-  Every change must be undone by `tools/restore.sh debloat.txt com.google.android.apps.tv.launcherx`.
-- **Never disable Android's core packages:** SystemUI, the shell, settings, providers, the permission controller.
-  Never start a factory or test package, not even to look. `tools/disable.sh` enforces both.
-- **Everything installed on this TV is a release build signed with the Viewport release key** (README, The signing
-  key). A debug-signed APK is refused as an update, and the weather helper won't serve a launcher signed
-  differently. Never put the keystore or its password in either repository, in `scratch/`, or in a log.
-- **Every launcher install uses `HOME_KEY_SERVICE=1 launcher/build-and-install.sh`.**
-  - Without it, the remote's accessibility helper is switched off, and the remapped buttons stop working:
-    tv+ → Spotify, TV → Inputs, Netflix, Prime Video, Apple TV.
-  - After each install, re-grant the notification listener (see README) and confirm:
-    - Home is the launcher: `dumpsys activity activities | grep mFocusedApp`;
-    - `settings get secure enabled_accessibility_services` lists `com.viewport.tv/.HomeKeyService`.
-- **One thing at a time on the TV.** Never install the launcher while a theme or gallery push is running, and
-  never run two pushes at once.
-- **Leave alone what the owner has decided:**
-  - the Disney+ app;
-  - the Disney+ button, which opens the Blu-ray player on HDMI 1;
-  - the stock volume panel (`notes/volume-panel.md` explains why).
-- **Gallery pictures go to the TV only after the owner has approved them.**
-- **Ask before anything outward-facing:** pushing to GitHub, deleting or renaming a repository, or anything that
-  changes how the TV reaches the network. Commit locally unless the owner says to push.
+- One operation at a time. Never overlap pushes or install during a theme or gallery push. Get owner approval
+  for every gallery picture before sending it to the TV.
+- Disable only with `pm disable-user --user 0`. Never uninstall, root or flash. Keep changes reversible with
+  `tools/restore.sh debloat.txt com.google.android.apps.tv.launcherx`.
+- Never disable Android core packages, including SystemUI, shell, settings, providers and the permission
+  controller. Never start factory or test packages, even to inspect them. Use the guards in `tools/disable.sh`.
+- Leave Disney+, the Disney+ key (Blu-ray on HDMI 1) and the stock volume panel alone. Volume keys never
+  reach accessibility services, and holding volume loses repeat while the helper filters keys.
+- Install only release builds signed with the Viewport release key. Debug signatures break upgrades and
+  mismatched signatures block weather. Keep the keystore and password out of both repos, scratch and logs.
+- Every launcher install uses `HOME_KEY_SERVICE=1 launcher/build-and-install.sh` to preserve remote mappings
+  (tv+ → Spotify, TV → Inputs, Netflix, Prime Video and Apple TV). After each install run the listener grant
+  and checks below. Confirm MainActivity is focused, HomeKeyService is enabled **and bound**, and the listener
+  is granted. Expect `com.viewport.tv/.MainActivity`, `com.viewport.tv/.HomeKeyService` and
+  `com.viewport.tv/com.viewport.tv.MediaListenerService` respectively.
 
-## Scratch: every working file stays in this repo
-
-Put every working file in `scratch/` at the repo root. It is git-ignored, so nothing in it is ever committed,
-and the owner can review everything in one place. This covers:
-- one-off scripts;
-- screenshots and screen recordings;
-- logs and logcat dumps;
-- bench results and traces;
-- downloaded or pulled files (APKs, dex dumps);
-- notes in progress.
-
-**Never use `/tmp`, the OS temp folder or a tool's own temp directory.**
-
-- Create it when you need it: `mkdir -p scratch/<yyyy-mm-dd>-<topic>/`, e.g. `scratch/2026-12-06-dock-spill/`.
-- Point tools at it, for example:
-  - `tools/tv.py --screenshot scratch/2026-12-06-dock-spill/left.png`;
-  - `tools/bench.py --out-dir scratch/2026-12-06-bench/`;
-  - `adb exec-out screencap -p > scratch/.../home.png`.
-- Screenshots never go anywhere else. `*.png` is ignored outside the apps' `res/` folders as a backstop. The only
-  tracked pictures of the TV are the README's, in `docs/screenshots/`. Update them only when the owner asks, and
-  check each one for the privacy rules above first.
-- When a result matters beyond the task, write the conclusion into `notes/` or `private/REQUIREMENTS.md`, with the
-  numbers. The raw files stay in `scratch/`.
-
-## Environment
-
-- JDK 17: `export JAVA_HOME=~/.local/share/mise/installs/java/temurin-17.0.21.1+2`. The mise shim has no default
-  version.
-- Android SDK at `~/Android/Sdk`. The real adb binary is `~/Android/Sdk/platform-tools/adb`. Connect with
-  `adb -s $TV_HOST:5555`.
-- Python tools run from `tools/venv` (see README). `tools/tv.py` is cleanyourtv's ADB client, and the scripts
-  call it.
-- `TV_HOST` is the TV's address. ADB is open only while the owner works on the TV; when the TV doesn't answer,
-  say so and stop, and don't retry in a loop.
+```sh
+adb -s "$TV_HOST:5555" shell cmd notification allow_listener com.viewport.tv/com.viewport.tv.MediaListenerService
+adb -s "$TV_HOST:5555" shell 'dumpsys activity activities | grep mFocusedApp'
+adb -s "$TV_HOST:5555" shell settings get secure enabled_accessibility_services
+adb -s "$TV_HOST:5555" shell dumpsys accessibility
+adb -s "$TV_HOST:5555" shell settings get secure enabled_notification_listeners
+```
 
 ## Where things are
 
-| Path | What it is |
+| Path | Purpose |
 |---|---|
-| `launcher/` | The launcher, `com.viewport.tv`: plain Java, AndroidX RecyclerView and DynamicAnimation, `minSdk` 26. Defaults live in `app/src/main/res/values/config.xml`; `theme/config.json` overlays them on this TV. |
-| `apps/weather/` | The weather helper (Open-Meteo only). Its README documents the provider contract. |
-| `theme/` | `config.json`; `gallery/<collection>/`, one folder per collection with an optional `captions.json`; `wallpapers/`; `CREDITS.md`. |
-| `private/theme/` | The owner's overrides and extra collections, merged in by `scripts/build_theme.py`. |
-| `build/theme/` | The merged, flattened theme the TV gets: `gallery/<collection>--<name>.avif` and one `gallery.json`. Never edit it by hand. |
-| `tools/` | cleanyourtv's tools, kept as they are: `tv.py`, `b64push.py`, `theme.sh`, `disable.sh`, `restore.sh`, `recovery.py`, `check.py`, `adb-closed.py`, `bench.py`, `trace.py`. |
-| `scripts/` | Viewport's own scripts: `build_theme.py`, `push_theme.sh`, `sync_dir.sh`, `backup.sh`. Push themes with `push_theme.sh`, not `tools/theme.sh`, which re-sends every wallpaper as base64 on each push. |
-| `notes/` | Findings about this TV: keycodes, Now playing, the volume panel. |
-| `private/REQUIREMENTS.md` | Decisions with dates. Update it when the owner decides something. |
-| `theme/CREDITS.md`, `private/theme/CREDITS.md` | Credit and licence for every picture. A picture added to a collection gets its row in the same commit. |
-
-## Facts about this TV that code depends on
-
-- **Android draws at 1080p and the TV scales it to 4K; it has one display mode, 60 Hz.** The 144 Hz panel is
-  used only for HDMI inputs, so there's no frame-rate headroom above 60 fps to optimise for.
-- **The AVIF decoder rejects images with an odd width or height.** Gallery pictures are 1920×1080 cover crops
-  with even sides, and take about 250–320 ms to decode.
-- **TCL's TclAppBoot blocks providers of apps it hasn't allowed to start.** The weather helper needs
-  `appops set com.viewport.weather AUTO_START allow`.
-- **Volume keys never reach an accessibility service**: the firmware handles them first. A held volume key
-  doesn't repeat while the key helper filters keys.
+| `launcher/` | Plain Java, minSdk 26, AndroidX RecyclerView and DynamicAnimation. `com.viewport.tv` contains AmbientHome, DockFocus, PictureRoll, WeatherLevel, NowPlayingActivity and HomeKeyService. Defaults in `app/src/main/res/values/config.xml` accept theme overrides. |
+| `apps/weather/` | `com.viewport.weather`, Open-Meteo only. See its README for the provider contract. TCL’s TclAppBoot requires `appops set com.viewport.weather AUTO_START allow`. |
+| `theme/`, `private/theme/` | `config.json`, `gallery/<collection>/` with optional `captions.json`, and `wallpapers/`. Credit and license every picture in its own theme’s `CREDITS.md` in the same commit. |
+| `build/theme/` | Generated by `scripts/build_theme.py` from both themes. Never edit `gallery/<collection>--<name>.avif` or `gallery/gallery.json` by hand. |
+| `scripts/` | Use `push_theme.sh` and its `sync_dir.sh` for changed files. `tools/theme.sh` resends all wallpapers as base64. Also contains backups, shader checks and weather texture generators. |
+| `tools/` | Keep cleanyourtv’s ADB, transfer, disable, restore, recovery, checks, benchmark and trace tools as supplied. |
+| `notes/`, `private/` | Firmware and remote findings, Now playing and volume notes. Owner decisions, backups and personal theme stay private. |
 
 ## Verification
 
-- **Launcher:** `./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease` in `launcher/`. Lint
-  stays at zero errors.
-- **Weather helper:** `./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease` in `apps/weather/`; install
+- In `launcher/` run `./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease`. Require zero lint errors.
+- In `apps/weather/` run `./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease`. Install
   `app/build/outputs/apk/release/app-release.apk`.
-- **On the TV,** after every install: Home is focused, the helper is bound, the listener is granted. A visual
-  change gets a screenshot in `scratch/` that you look at, zoomed in where the change is, before saying it works.
-- **Smoothness:** `adb shell dumpsys gfxinfo com.viewport.tv` (reset it first) for janky frames, or
-  `tools/bench.py` for a before/after. A claim of "faster" needs numbers.
-- **The real remote:** a button handled by the accessibility helper needs the owner to press the real button,
-  because an injected key goes around the helper. Ask, and say what to look for.
-- **Waiting:** keep every wait under about 60 seconds, and poll in short steps. Never block on a long
-  foreground command.
+- Verify on the real TV. Inspect a zoomed scratch capture of every visual change. Ask the owner to test
+  accessibility mappings on the physical remote and explain the expected result. Injected keys bypass the helper.
+- Back speed claims with numbers. Reset `dumpsys gfxinfo com.viewport.tv` before measuring janky frames or
+  compare runs with `tools/bench.py`. Android draws at 1080p and scales to 4K in one 60 Hz mode. Only HDMI
+  supports 144 Hz. Gallery AVIFs need even dimensions (1920×1080 cover crops) and take about 250–320 ms to decode.
 
-## Code documentation style
+## Code and documentation
 
-Apply this to all code you create (Java, Python, shell), and to existing code you edit once you understand it.
-Don't go hunting for old code to fix when a request needs no edits.
+- Apply these rules to new and edited code once understood. Leave unrelated files alone. Start each file with
+  its purpose in Java class Javadoc, a Python module docstring or a shell header including `Usage:`.
+- Give every class, method and function a concise doc comment unless its name and short body suffice, including
+  simple overrides, getters and clearly named tests. Document nontrivial changes in the same edit.
+- Explain contracts, threading, lifecycle, ownership, missing helpers, firmware quirks, privacy and performance
+  limits. Keep comments beside the behaviour. Explain the reason for a surprising choice without repeating
+  the signature or implementation. For example, `// The TV’s AVIF decoder rejects odd dimensions.`
+- Before committing, make comments, messages and current docs stand alone. Use technical names and present
+  behaviour. Omit experiment names, change narratives, conversations and decorative measurements. Keep
+  numbers only with conditions that justify limits. Explain why alternatives fail when relevant. Cite stable
+  sources only when the comment alone cannot explain the decision. History belongs in commits and dated decisions.
 
-Names, types and signatures already say what the parameters and return values are. Javadoc and docstrings that
-repeat them add length without information. Documentation should carry the context the code can't express.
+## Git and releases
 
-- **Every file starts with its purpose.**
-  - A Java class gets a concise Javadoc.
-  - A Python module gets a docstring.
-  - A shell script gets its purpose and a `Usage:` line in its first lines, as in `scripts/sync_dir.sh`.
-- **Every class, method and function gets a concise doc comment.** Prefer one useful sentence, and write more
-  only when the contract needs it.
-- **Exception:** skip it when the name and a short body already say everything, e.g. a getter, an override that
-  only implements a documented interface method, or a test named after the behaviour it checks. Once an edit
-  makes such code non-trivial, add the comment in the same edit.
-- **Document what the signature and implementation don't say:**
-  - contracts and threading (main thread or not);
-  - lifecycle and ownership (who registers and unregisters);
-  - TV and firmware quirks, privacy limits, performance limits;
-  - what happens when the TV or a helper is missing.
-- **Don't paraphrase** the name, the parameters or the visible code.
-- **Comment only where a local decision would otherwise be easy to misread or break**, and explain why, not what
-  the next line does.
-- **Keep documentation next to the behaviour it governs**, and update it when that behaviour changes.
-
-```java
-// Bad
-/** Shows the gallery. */
-void open() { ... }
-
-// Good
-/** Fades Home into the current picture; the next two pictures are already decoding, so Right never waits on the decoder. */
-void open() { ... }
-
-
-// Bad
-/** Weather helper class. */
-final class Weather { ... }
-
-// Good
-/** Reads the weather helper's cached reading for the chosen city and never fetches it itself; the line hides when the helper is missing or the reading is stale. */
-final class Weather { ... }
-
-
-// Bad
-int w = (width / 2) * 2;  // round the width
-
-// Good: explain the decision, not the arithmetic
-int w = (width / 2) * 2;  // the TV's AVIF decoder fails on odd sizes
-```
-
-```sh
-# Bad
-adb -s "$HOST" push --sync "$SRC/." "$DST/"   # push the files
-
-# Good
-adb -s "$HOST" push --sync "$SRC/." "$DST/"   # only changed files: --sync compares size and timestamp
-```
-
-### Committed documentation stands on its own
-
-Working names, round numbers and progress notes are fine while prototyping. Before committing, rewrite every
-comment, doc comment, message and current-state doc (README, AGENTS, notes) so that it describes the code as it
-is, in technical terms, readable without knowing how it was built. The history belongs in commit messages and in
-the dated entries of `private/REQUIREMENTS.md`.
-
-- **No working or experiment names:** write `liquid_glass`, not "the B-pass glass"; write "the close glide", not
-  "fix 2".
-- **No change narrative:** "previously", "used to", "now", "as before", "the clock it replaces", "renamed from",
-  "kept for the old build".
-- **No pointers to conversations or agent rounds** ("as discussed", "round 3", "the agent's report"). State the
-  reason itself. Cite a stable source (Android documentation, a firmware log tag, an upstream issue number) only
-  for what the comment can't hold.
-- **No one-off measurements as decoration** ("2.9 % jank on Sunday's run"). Keep a number only when it
-  justifies a constant or a limit, and give the condition it depends on.
-- **When a reason depends on a past state, make it self-contained:** name the alternative and why it fails, so
-  the comment is true without the history.
-
-```java
-// Bad: needs the project's past to make sense
-// Optimisation pass fix: the old glide dropped its first frame, so now we wait a vsync.
-// Good: the reason, standalone
-// The glide starts on the next vsync: the first frame after the gallery closes carries a full layout pass, and
-// an animation step taken in it would visibly jump.
-
-
-// Bad
-// Uses Settings instead of ValueAnimator like before, because the old way crashed.
-// Good
-// The animator duration scale is read from Settings.Global: ValueAnimator.getDurationScale() needs API 33,
-// and minSdk is 26.
-
-
-// Bad
-/** Clock4K, the new 4K clock that replaced the TextView one. */
-// Good
-/** Draws the clock in a 4K surface, because Android draws the UI at 1080p and the TV scales it, which softens large text. */
-```
-
-## Commits
-
-- **Titles** are `area: what changed`, in plain words. The area is the folder: `launcher`, `weather`, `theme`,
-  `tools`, `scripts`, `notes`, `docs`. For example: `launcher: the dock shine stays inside the dock's outline`.
-- **The body** is one or two sentences on what changed and how it was checked on the TV.
-- **Stage only the files you changed.** Never stage `scratch/`. Local commits only, unless the owner says to push.
-
-## Branches, pull requests and releases
-
-Every change goes through a pull request, so the history between two releases is a list of PRs. GitHub writes a
-release's notes from the PRs merged since the previous tag, and `CHANGELOG.md` is built from the same list.
-
-- **Work on a branch off `main`**, named `<kind>/<topic>`, e.g. `feature/gallery-collections`, `fix/dock-spill`,
-  `ci/github-actions`. Never commit to `main` directly.
-- **Each PR adds its line to `CHANGELOG.md`** under `## Unreleased`, in the section that fits (Added, Changed,
-  Fixed), in the same plain words as the commit titles.
-- **Ask before pushing a branch or opening a PR.** The owner reviews and merges; agents don't merge.
-- **CI** (`.github/workflows/ci.yml`) runs the launcher and weather checks, ruff and shellcheck on every PR, and
-  must be green before a merge. It can't replace the checks on the TV.
-- **A release is a tag `v<versionName>`** on `main`, e.g. `v1.1` for `versionName '1.1'` in
-  `launcher/app/build.gradle`, so the GitHub release and the version in the settings inlay always agree. Raise
-  `versionName` and `versionCode` in the PR that prepares the release, and move the `Unreleased` lines under the
-  new version's heading with the date.
+- Branch from `main` as `<kind>/<topic>`, for example `fix/dock-focus`. Never commit directly to `main`.
+  Stage only your own files. Commit locally with `area: what changed` in plain words (launcher, weather, theme,
+  tools, scripts, notes or docs). In one or two sentences explain the change and the TV check.
+- Every change goes through a PR. Add a plain line under Unreleased in `CHANGELOG.md` (Added, Changed or Fixed).
+  Ask before pushing or opening a PR. Only the owner reviews and merges. CI (`.github/workflows/ci.yml`) must be green for the launcher,
+  weather, shaders, ruff and shellcheck as applicable. CI cannot replace TV checks.
+- In the release PR raise `versionName` and `versionCode`, match both apps and move Unreleased under a dated
+  version heading. Tag `v<versionName>` on main to match `launcher/app/build.gradle` and the Settings inlay.
+  GitHub release notes and the changelog use PRs merged since the previous tag.

@@ -173,7 +173,9 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
-    final int[][] exits = new int[18][4];
+    /** Each place's neighbour in the four remote directions, sized once places.json is read. */
+    int[][] exits;
+
     volatile boolean album;
     int focus;
     float fade;
@@ -226,6 +228,7 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
         index = java.util.Arrays.asList(places).indexOf(start);
         fromLat = lat = start.lat;
         fromLon = lon = start.lon;
+        exits = new int[places.length][4];
         for (int i = 0; i < places.length; i++) for (int j = 0; j < 4; j++) exits[i][j] = neighbor(i, j);
         java.util.Arrays.fill(cache, Integer.MIN_VALUE);
         sequence();

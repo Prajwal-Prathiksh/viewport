@@ -99,13 +99,14 @@ final class PictureRoll {
     private boolean busy, closed;
 
     /**
-     * Reads the gallery's file list and captions on the calling thread (a directory listing and one small JSON
-     * file). {@code refresh} runs on the main thread after each decode lands. {@code first} is the picture to
-     * start from, usually the one Home showed last; it goes to the head of the shuffled order when present.
+     * Reads the captions on the calling thread (one small JSON file). {@code pictures} is the gallery after the
+     * appearance's tone filter. {@code refresh} runs on the main thread after each decode lands. {@code first} is
+     * the picture to start from, usually the one Home showed last; it goes to the head of the shuffled order when
+     * present.
      */
-    PictureRoll(Context ctx, String first, Runnable refresh) {
+    PictureRoll(Context ctx, List<File> pictures, String first, Runnable refresh) {
         this.refresh = refresh;
-        order.addAll(GalleryImages.list(ctx));
+        order.addAll(pictures);
         Collections.shuffle(order);
         if (first != null) {
             for (int i = 0; i < order.size(); i++) {

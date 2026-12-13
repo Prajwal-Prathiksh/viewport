@@ -198,11 +198,14 @@ final class AmbientHome extends View {
 
     // ---- data from the activity ------------------------------------------------------------------
 
-    /** Takes the pictures; the first one shows as soon as it is decoded. */
+    /**
+     * Takes the pictures; the first one shows as soon as it is decoded. A picture already on screen stays until
+     * then and crossfades out, so a Night switch never flashes the empty backdrop.
+     */
     void setRoll(PictureRoll roll) {
         this.roll = roll;
         photo = oldPhoto = -1;
-        current = previous = null;
+        previous = null;
         wanted = 0;
         roll.seek(0);
         counter = "";

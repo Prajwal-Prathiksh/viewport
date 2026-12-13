@@ -28,12 +28,12 @@ The launcher has no internet permission. An optional [weather helper](apps/weath
 
 <p align="center">
   <a href="docs/screenshots/walkthrough.mp4"><img src="docs/screenshots/walkthrough-poster.jpg" alt="Watch the Viewport walkthrough. Home at night with the app dock open." width="100%"></a><br>
-  <sub><a href="docs/screenshots/walkthrough.mp4">▶ Watch the 36-second walkthrough</a> · Day and Night, the dock, the gallery, weather and three music visualizers</sub>
+  <sub><a href="docs/screenshots/walkthrough.mp4">▶ Watch the 45-second walkthrough</a> · Day and Night, the dock, Gallery, Atlas, Drift, three music visualizers and weather</sub>
 </p>
 
 | Day | Night |
 |---|---|
-| ![Day appearance with the date, clock, weather and music pill over Lake Clearwater, New Zealand](docs/screenshots/home-day.webp) | ![The same photo under the darker Night veil, with a more saturated clock](docs/screenshots/home-night.webp) |
+| ![Day appearance with the date, clock, weather and music pill over Central Park in New York](docs/screenshots/home-day.webp) | ![Night appearance with the glass clock over a galaxy cluster](docs/screenshots/home-night.webp) |
 
 Home changes pictures on its own. A caption appears when the picture changes. When a song starts, the music pill
 shows its cover, title and artist. Long titles and artist names scroll in turn. **Hold OK** to keep the date,
@@ -49,17 +49,38 @@ fade in on the left. **OK** opens the selection immediately. **Back** closes the
 
 | Inputs | Settings |
 |---|---|
-| ![Inputs panel with two connected HDMI sources, AirPlay and More inputs](docs/screenshots/inputs.webp) | ![Viewport Settings with Auto appearance, clock format, temperature units and city](docs/screenshots/settings-panel.webp) |
+| ![Inputs panel with a connected HDMI receiver, AirPlay and More inputs](docs/screenshots/inputs.webp) | ![Viewport Settings with Auto appearance, clock format, temperature units and city](docs/screenshots/settings-panel.webp) |
 
 Inputs lists sources and their connection status. **More inputs** reveals the remaining sources. In Settings,
 choose Day, Night or Auto, a 12- or 24-hour clock, Celsius or Fahrenheit, and a city. Auto follows local sunrise
 and sunset. City search works offline. The panel also shows the installed version and a shortcut to TV settings.
 
+### Screensavers
+
+| Gallery screensaver | Screensavers on **123** |
+|---|---|
+| ![Glass clock over the changing gallery](docs/screenshots/screensaver.webp) | ![Atlas selected between Gallery and Drift](docs/screenshots/scenes.webp) |
+
+The gallery turns Home into a screensaver, cycling through pictures behind the clock. Night uses only dark
+pictures, both on Home and in the gallery carousel. Press **123**, move **Left** or **Right** and press **OK**
+to choose a screensaver. Each card remembers the last view of its scene.
+
+| Atlas | Atlas photos |
+|---|---|
+| ![Sydney on the night globe beside the Opera House at sunset](docs/screenshots/atlas.webp) | ![Sydney Harbour in the open photo strip](docs/screenshots/album.webp) |
+
+Atlas tours the places you've visited when the theme includes `places.json`. Use the arrows to travel,
+**OK** to browse a place's photos and **Back** to return to the globe.
+
+![Drift starship flying among the moons of a ringed planet](docs/screenshots/drift.webp)
+
+In Drift, the lights on the ship's hull follow the music. **Back** returns from either scene to Home.
+
 ### Gallery and weather
 
 | Gallery | Weather |
 |---|---|
-| ![Gallery carousel with the selected print, its caption and remote hints](docs/screenshots/gallery-day.webp) | ![Current conditions, hourly temperatures, daylight and the seven-day forecast](docs/screenshots/weather.webp) |
+| ![Night gallery with Earthset selected between two dark pictures](docs/screenshots/gallery-night.webp) | ![Current conditions, hourly temperatures, daylight and the seven-day forecast](docs/screenshots/weather.webp) |
 
 Press **Info** or **Menu** to browse the shuffled gallery. **OK** sets the centre picture. **Back** restores
 the picture you started from. Press **Up** on Home to see the forecast and **Down** to return. A manual visit
@@ -67,9 +88,13 @@ stays open until you leave. Automatic visits last one picture interval by defaul
 
 ### Now playing
 
-| Playing | Paused |
+| Orbit | Tide |
 |---|---|
-| ![Album artwork with the Prism spectrum and progress rail](docs/screenshots/now-playing.webp) | ![Paused track with the spectrum dimmed](docs/screenshots/now-playing-paused.webp) |
+| ![Orbit wraps a ring of light around the album cover](docs/screenshots/orbit.webp) | ![Tide draws a wave of gold threads beside the cover](docs/screenshots/tide.webp) |
+
+| Prism | Prism paused |
+|---|---|
+| ![Prism raises glass bars on both sides of the cover](docs/screenshots/prism.webp) | ![The bars dim when playback pauses](docs/screenshots/now-playing-paused.webp) |
 
 Press **Down** with a track available and the cover moves from the pill into the full-screen player.
 The cover supplies the colours and the audio output drives the spectrum. **Down** cycles through Orbit,
@@ -81,6 +106,11 @@ Tide and Prism. **Up** returns to Home. Viewport remembers the design and visual
 |---|---|---|
 | Home | OK / hold OK | Open the dock / pin or unpin the four corners |
 | Home | Left / Right | Previous / next picture |
+| Home, Atlas or Drift | 123 | Choose a screensaver |
+| Screensavers | Left / Right, then OK | Select and open a scene |
+| Atlas | Arrows / OK | Travel between places / open the photo strip |
+| Atlas photos | Left / Right / Back | Browse photos or return to the globe |
+| Atlas or Drift | Back | Return to Home |
 | Home or dock | Info or Menu | Open the gallery |
 | Home or dock | Up / Down | Weather / Now playing. Down opens the gallery if there is no track |
 | Dock | Left / Right, then OK | Move focus, then open the selected app or tool |

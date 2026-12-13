@@ -6,6 +6,8 @@ heading.
 
 ## Unreleased
 
+## 2.0 (2026-12-13)
+
 ### Added
 - The screensaver climbs to a live weather sky every few pictures; Up and Down move between Home, the gallery and the weather.
 - The weather helper also serves the hourly and 7-day forecast, at `/forecast`.
@@ -18,6 +20,7 @@ heading.
 - `make format` and `make lint` format and check the Java, shaders, shell scripts and Python, and CI checks the same.
 
 ### Changed
+- The README walkthrough and screenshots show the 2.0 screensavers, music visualizers and forecast.
 - The equalizer in Orbit, Tide and Prism, and Drift's hull lights, follow the music's punch: quiet build-ups stay
   low, loud parts overtake them and every kick lifts the bass.
 - The README shows the ambient Home, remote controls and a walkthrough recorded on the TV. AGENTS.md groups the TV and development rules by task.
@@ -42,6 +45,10 @@ heading.
 - The screensaver opens behind a reflected edge sweeping over Home, pictures change with a depth dissolve, and the
   glass clock reflects the picture's colour and light.
 - The weather visits the slideshow for as long as one picture, not two.
+
+### Fixed
+- Night shows only the gallery's dark pictures again, on Home, the screensaver and the gallery, and switches to them
+  the moment Night starts.
 
 ### Removed
 - The old Home and everything only it used: the top bar and app grid, cards, race and game-day lines, festival

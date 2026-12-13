@@ -76,6 +76,9 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private AmbientHome home;
     private PictureRoll roll;
+    /** The tone Home's pictures were filtered by (GalleryTone DARK, LIGHT or ALL). */
+    private String rollTone;
+
     private List<DockApps.App> apps;
     private InputsMenu inputs;
     private WeatherLevel level;
@@ -150,7 +153,8 @@ public class MainActivity extends Activity {
         apps = DockApps.load(this, cfg);
         home.setApps(apps);
         String last = getSharedPreferences("wallpaper_rotation", MODE_PRIVATE).getString("image", null);
-        roll = new PictureRoll(this, last, () -> home.pictureReady());
+        rollTone = prefs.galleryTone().now(System.currentTimeMillis(), java.time.ZoneId.systemDefault());
+        roll = new PictureRoll(this, pictures(rollTone), last, () -> home.pictureReady());
         home.setRoll(roll);
         home.requestFocus();
 
@@ -491,9 +495,25 @@ public class MainActivity extends Activity {
 
     /** Appearance Auto turns at the city's sunset and sunrise; checked each minute while Home is in front. */
     private void checkAppearance() {
-        boolean night = prefs.nightAt(System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        boolean night = prefs.nightAt(now);
         if (night != (look.night >= .5f)) look.set(night, resumed);
         home.setNight(night);
+        String tone = prefs.galleryTone().now(now, java.time.ZoneId.systemDefault());
+        if (roll != null && !tone.equals(rollTone)) {
+            // Night keeps only the dark pictures, from the moment it starts; the picture on screen crossfades
+            // to the first one of the new set.
+            rollTone = tone;
+            roll.close();
+            roll = new PictureRoll(this, pictures(tone), null, () -> home.pictureReady());
+            home.setRoll(roll);
+        }
+    }
+
+    /** The gallery's pictures for {@code tone}: Night's dark ones, or all of them by day (gallery_tone). */
+    private List<java.io.File> pictures(String tone) {
+        return prefs.galleryTone()
+                .pick(GalleryImages.list(this), java.io.File::getName, GalleryImages.tones(this), tone);
     }
 
     /** Reads the weather helper's cached reading off the main thread; a stale or missing one hides the pill. */

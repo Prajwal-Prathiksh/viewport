@@ -45,6 +45,10 @@ heading.
   glass clock reflects the picture's colour and light.
 - The weather visits the slideshow for as long as one picture, not two.
 
+### Fixed
+- Night shows only the gallery's dark pictures again, on Home, the screensaver and the gallery, and switches to them
+  the moment Night starts.
+
 ### Removed
 - The old Home and everything only it used: the top bar and app grid, cards, race and game-day lines, festival
   skins, lunar and Shamsi dates, greetings, stats, the VPN and network pills, the clock screensaver, the Launcher

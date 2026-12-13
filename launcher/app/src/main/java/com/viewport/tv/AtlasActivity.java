@@ -228,6 +228,7 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
         origin = reel;
         initialLat = lat;
         initialLon = lon - .21f;
+        for (int t = 0; t < TEXTURES.length; t++) decoding[t] = Scenes.decode(this, asset(TEXTURES[t]));
         hud = new Hud();
         music = new AtlasSoundtrack(this, hud);
         view = new GLSurfaceView(this);
@@ -240,6 +241,7 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
 
     protected void onPause() {
         Scenes.resumed(false);
+        if (view != null) Scenes.snapshot(this, Scenes.ATLAS, view);
         if (view != null) {
             music.stop();
             view.onPause();
@@ -373,6 +375,27 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
         return id;
     }
 
+    /** The globe's textures, in texture-unit order. */
+    private static final String[] TEXTURES = {"daymap", "nightmap", "clouds", "sky"};
+    /** The textures decoding since onCreate; each is used once, as a resumed GL context reloads from the assets. */
+    @SuppressWarnings("unchecked")
+    private final java.util.concurrent.Future<Bitmap>[] decoding = new java.util.concurrent.Future[TEXTURES.length];
+
+    /** The starfield is the same generated texture as one of Drift's sky faces. */
+    private static String asset(String name) {
+        return name.equals("sky") ? "drift/face4.jpg" : "atlas/" + name + ".jpg";
+    }
+
+    /** Texture {@code i}: the decode started in onCreate if still unused, else a fresh decode. GL thread. */
+    private Bitmap texture(int i) throws Exception {
+        java.util.concurrent.Future<Bitmap> started = decoding[i];
+        decoding[i] = null;
+        if (started != null) return started.get();
+        try (InputStream in = getAssets().open(asset(TEXTURES[i]))) {
+            return BitmapFactory.decodeStream(in);
+        }
+    }
+
     void upload(int i, Bitmap b) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, tex[i]);
@@ -391,12 +414,8 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
             glGenTextures(12, tex, 0);
             glUseProgram(earth);
             int i = 0;
-            for (String name : new String[] {"daymap", "nightmap", "clouds", "sky"}) {
-                // The starfield is the same generated texture as one of Drift's sky faces.
-                String asset = name.equals("sky") ? "drift/face4.jpg" : "atlas/" + name + ".jpg";
-                try (InputStream in = getAssets().open(asset)) {
-                    upload(i, BitmapFactory.decodeStream(in));
-                }
+            for (String name : TEXTURES) {
+                upload(i, texture(i));
                 glUniform1i(glGetUniformLocation(earth, name), i++);
             }
             glEnable(GL_BLEND);

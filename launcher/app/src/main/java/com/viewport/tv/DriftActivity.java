@@ -81,6 +81,7 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
 
     public void onCreate(Bundle b) {
         super.onCreate(b);
+        for (int t = 0; t < decoding.length; t++) decoding[t] = Scenes.decode(this, asset(t));
         view = new GLSurfaceView(this);
         view.setEGLContextClientVersion(3);
         view.getHolder().setFixedSize(1280, 720);
@@ -130,6 +131,7 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
 
     protected void onPause() {
         Scenes.resumed(false);
+        Scenes.snapshot(this, Scenes.DRIFT, view);
         radio.stop();
         view.onPause();
         keys = 0;
@@ -270,6 +272,25 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
         glVertexAttribDivisor(2, 1);
     }
 
+    /** The sky's six cube faces, then the nebula cloud, decoding since onCreate; each is used once. */
+    @SuppressWarnings("unchecked")
+    private final java.util.concurrent.Future<Bitmap>[] decoding = new java.util.concurrent.Future[7];
+
+    private static String asset(int t) {
+        return "drift/" + (t < 6 ? "face" + t : "cloud") + ".jpg";
+    }
+
+    /** Texture {@code t}: the decode started in onCreate if still unused, else a fresh one, as a resumed GL context
+     * reloads everything. GL thread. */
+    private Bitmap texture(int t) throws Exception {
+        java.util.concurrent.Future<Bitmap> started = decoding[t];
+        decoding[t] = null;
+        if (started != null) return started.get();
+        try (InputStream in = getAssets().open(asset(t))) {
+            return BitmapFactory.decodeStream(in);
+        }
+    }
+
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         try {
             backdrop = program(
@@ -289,12 +310,9 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
                 int target = unit == 0 ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
                 glBindTexture(target, id[0]);
                 for (int face = 0; face < (unit == 0 ? 6 : 1); face++) {
-                    String asset = unit == 0 ? "face" + face : name;
-                    try (InputStream in = getAssets().open("drift/" + asset + ".jpg")) {
-                        Bitmap bmp = BitmapFactory.decodeStream(in);
-                        GLUtils.texImage2D(unit == 0 ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face : target, 0, bmp, 0);
-                        bmp.recycle();
-                    }
+                    Bitmap bmp = texture(unit == 0 ? face : 6);
+                    GLUtils.texImage2D(unit == 0 ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face : target, 0, bmp, 0);
+                    bmp.recycle();
                 }
                 glGenerateMipmap(target);
                 glUniform1i(glGetUniformLocation(backdrop, name), unit++);
@@ -318,8 +336,10 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
             mesh(2, new float[] {-.49f, .012f, -1.03f, 5, .49f, .012f, -1.03f, 5});
             glBindVertexArray(0);
             last = System.nanoTime();
-        } catch (IOException ex) {
-            throw new Error(ex);
+        } catch (Exception | Error ex) {
+            // Drift runs in the launcher's process: a crash here would also take down Home and the remote's helper.
+            android.util.Log.e("DriftActivity", "flight setup failed", ex);
+            runOnUiThread(this::finish);
         }
     }
 
@@ -553,7 +573,7 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
             crash += dt;
             if (crash > 2.65f) respawn();
         }
-        // Saturn-relative frame. The common stellar orbit cancels from relative positions.
+        // Planet-relative frame. The common stellar orbit cancels from relative positions.
         seconds += dt;
         double year = seconds * 2 * Math.PI / (10756 * 86400.);
         positions();

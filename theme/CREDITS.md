@@ -23,5 +23,5 @@ author, licence (with a link), source and any changes made. Pictures under a Sha
 
 Atlas's Earth (`launcher/app/src/main/assets/atlas/daymap.jpg`, `nightmap.jpg` and `clouds.jpg`) uses the 8K
 Earth day, night and cloud maps from [Solar System Scope](https://www.solarsystemscope.com/textures/), under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resized for the TV. Drift's sky, moons and ship and
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resized to 2048×1024 for the TV. Drift's sky, moons and ship and
 Atlas's starfield are generated, not taken from anywhere.

@@ -124,7 +124,7 @@ final class AmbientHome extends View {
 
     private int sceneAt;
     private final Bitmap[] scenePreviews = new Bitmap[3];
-    /** The scene whose card is growing to fill the screen before it opens, or -1. */
+    /** -2 - scene while a scene is opening over Home (its card stays on screen behind it), else -1. */
     private int launching = -1;
 
     private long motion,
@@ -451,7 +451,12 @@ final class AmbientHome extends View {
             if (ok) {
                 int chosen = scenes[sceneAt];
                 Scenes.remember(getContext(), chosen);
-                if (chosen != Scenes.GALLERY) launching = chosen;
+                // The scene starts now and fades in over the closing card once its first frame is ready, rather
+                // than after the card has filled the screen.
+                if (chosen != Scenes.GALLERY) {
+                    launching = -2 - chosen;
+                    host.scene(chosen);
+                }
                 go(HOME);
             }
             invalidate();
@@ -534,10 +539,8 @@ final class AmbientHome extends View {
             int last = Scenes.last(getContext());
             sceneAt = 0;
             for (int i = 0; i < scenes.length; i++) if (scenes[i] == last) sceneAt = i;
-            for (int id : scenes) {
-                if (id != Scenes.GALLERY && scenePreviews[id] == null)
-                    scenePreviews[id] = Scenes.preview(getContext(), id);
-            }
+            // Scenes caches each card and replaces it with the scene's last frame when the scene closes.
+            for (int id : scenes) if (id != Scenes.GALLERY) scenePreviews[id] = Scenes.preview(getContext(), id);
             direction = 0;
             browseAt = 0;
             stage = SCENES;
@@ -1228,18 +1231,9 @@ final class AmbientHome extends View {
         float v = smooth(u);
         float f = smooth((now - slide) / (automatic ? 925f : 400f));
         gallery = mix(sourceGallery, target == GALLERY || target == SCENES ? 1 : 0, v);
-        Bitmap opening = launching >= 0 ? scenePreviews[launching] : null;
         if (gallery > 0 && current != null) {
             if (stage == SCENES) lineup(gallery, now);
             else film(gallery, now);
-        } else if (opening != null) {
-            blit(opening, 0, 0, 1920, 1080, 1);
-            if (u >= 1) {
-                // The card fills the screen: the scene takes over from here, and Home resets when it is hidden.
-                int scene = launching;
-                launching = -2 - scene;
-                host.scene(scene);
-            }
         } else if (launching <= -2 && scenePreviews[-2 - launching] != null) {
             blit(scenePreviews[-2 - launching], 0, 0, 1920, 1080, 1);
         } else if (current != null) {

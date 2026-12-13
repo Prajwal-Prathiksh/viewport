@@ -33,7 +33,7 @@ The launcher has no internet permission. An optional [weather helper](apps/weath
 
 | Day | Night |
 |---|---|
-| ![Day appearance with the date, clock and weather over Hokusai’s Great Wave](docs/screenshots/home-day.webp) | ![The same print and clock dimmed for Night](docs/screenshots/home-night.webp) |
+| ![Day appearance with the date, clock, weather and music pill over Lake Clearwater, New Zealand](docs/screenshots/home-day.webp) | ![The same photo under the darker Night veil, with a more saturated clock](docs/screenshots/home-night.webp) |
 
 Home changes pictures on its own. A caption appears when the picture changes. When a song starts, the music pill
 shows its cover, title and artist. Long titles and artist names scroll in turn. **Hold OK** to keep the date,
@@ -49,7 +49,7 @@ fade in on the left. **OK** opens the selection immediately. **Back** closes the
 
 | Inputs | Settings |
 |---|---|
-| ![Inputs panel with an HDMI connection, AirPlay and More inputs](docs/screenshots/inputs.webp) | ![Viewport Settings with Auto appearance, clock format, temperature units and city](docs/screenshots/settings-panel.webp) |
+| ![Inputs panel with two connected HDMI sources, AirPlay and More inputs](docs/screenshots/inputs.webp) | ![Viewport Settings with Auto appearance, clock format, temperature units and city](docs/screenshots/settings-panel.webp) |
 
 Inputs lists sources and their connection status. **More inputs** reveals the remaining sources. In Settings,
 choose Day, Night or Auto, a 12- or 24-hour clock, Celsius or Fahrenheit, and a city. Auto follows local sunrise
@@ -69,7 +69,7 @@ stays open until you leave. Automatic visits last one picture interval by defaul
 
 | Playing | Paused |
 |---|---|
-| ![Album artwork with the Orbit spectrum and progress rail](docs/screenshots/now-playing.webp) | ![Paused track with the spectrum dimmed](docs/screenshots/now-playing-paused.webp) |
+| ![Album artwork with the Prism spectrum and progress rail](docs/screenshots/now-playing.webp) | ![Paused track with the spectrum dimmed](docs/screenshots/now-playing-paused.webp) |
 
 Press **Down** with a track available and the cover moves from the pill into the full-screen player.
 The cover supplies the colours and the audio output drives the spectrum. **Down** cycles through Orbit,

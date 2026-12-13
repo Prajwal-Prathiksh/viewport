@@ -41,7 +41,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     volatile NowPlayingTrack next;
     volatile PlaybackState state;
     volatile int variant;
-    /** 0..~1.2 from the TV's volume: the Visualizer's data is normalised, so loudness has to come from here. */
+    /** 0..~1.2 from the TV's volume: the spectrum is shaped against the song's own loudest part, so the volume comes from here. */
     volatile float output;
     /** How far the spectrum is held back to meet the sound: a soundbar plays the mix later than Android hands it over. */
     volatile int delayMs;
@@ -58,7 +58,9 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     private volatile boolean held;
 
     private float gain;
-    private final Spectrum spectrum = new Spectrum();
+    /** Fed by the activity's AudioTap. */
+    final Spectrum spectrum = new Spectrum();
+
     private final float[] filtered = new float[BANDS];
     private final float[] colors = new float[6];
     private final int[] art = new int[2], words = new int[2];
@@ -117,11 +119,6 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     boolean playing() {
         PlaybackState s = state;
         return s != null && s.getState() == PlaybackState.STATE_PLAYING;
-    }
-
-    /** Visualizer thread: one capture into the shared spectrum. */
-    void fft(byte[] data) {
-        spectrum.fft(data);
     }
 
     /** Advances the bars, held {@link #delayMs} behind the capture, and the overall energy, scaled by the volume. */

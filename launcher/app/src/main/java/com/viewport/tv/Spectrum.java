@@ -5,11 +5,11 @@ import android.os.SystemClock;
 /**
  * The music's spectrum as bar heights, shared by Now playing's three designs and Drift's hull lights.
  *
- * <p>The Visualizer hands over an 8-bit FFT of about 21 ms of the output mix at most 20 times a second. Each capture
+ * <p>{@link AudioTap} hands over a spectrum of the output mix about every 18 ms (each capture 21 ms long). Each capture
  * becomes one row of 64 logarithmic bands, kept stamped in a short ring so the bars can be held back to meet the sound
  * (a soundbar plays the mix later than Android hands it over). Rows go through {@link Shaper} once each.
  *
- * <p>Threads: {@link #fft} runs on the Visualizer's thread and {@link #step} on a render thread; both lock this.
+ * <p>Threads: {@link #power} runs on the capture thread and {@link #step} on a render thread; both lock this.
  * No waveform or capture buffer is kept beyond the band peaks.
  */
 final class Spectrum {
@@ -24,16 +24,18 @@ final class Spectrum {
     private int head;
     private long shapedAt, audioAt;
 
-    /** Visualizer thread: keeps one row of band peaks, log1p of each band's loudest bin power (0 to about 10.4). */
-    synchronized void fft(byte[] data) {
-        int end = Math.min(380, data.length / 2);
+    /**
+     * Capture thread: one capture as power per FFT bin (bin 0 is DC, full scale about 32768), kept as one row of band
+     * peaks: log1p of each band's loudest bin (0 to about 10.4).
+     */
+    synchronized void power(float[] p, int bins) {
+        int end = Math.min(380, bins);
         float[] row = rows[head];
         for (int i = 0; i < BANDS; i++) {
             int lo = (int) Math.pow(end, i / (double) BANDS);
             int hi = Math.min(end, Math.max(lo + 1, (int) Math.pow(end, (i + 1) / (double) BANDS)));
-            int power = 0;
-            for (int k = lo * 2; k < hi * 2; k += 2)
-                power = Math.max(power, data[k] * data[k] + data[k + 1] * data[k + 1]);
+            float power = 0;
+            for (int k = lo; k < hi; k++) power = Math.max(power, p[k]);
             row[i] = (float) Math.log1p(power);
         }
         rowAt[head] = SystemClock.elapsedRealtime();
@@ -82,16 +84,21 @@ final class Spectrum {
         private static final float RANGE = 5f;
         /** Music falls off with frequency; this lifts the top band by about 9 dB against the bottom one. */
         private static final float TILT = 2f;
-        /** A rise of this much log power over a band's recent average is a full hit (about 5 dB). */
-        private static final float HIT_RISE = 1.2f;
+        /** A rise of this much log power over a band's recent average is a full hit (about 3.5 dB). */
+        private static final float HIT_RISE = .8f;
         /** Per capture, how far a band's average moves to the new value: about a third of a second at 20 a second. */
         private static final float MEAN_RATE = .15f;
         /** The shared peak's fall in log power per second. */
         private static final float PEAK_FALL = .12f;
-        /** Lowest the shared peak goes, so near-silence doesn't blow up to full height. */
-        private static final float PEAK_FLOOR = 4f;
+        /**
+         * Lowest the shared peak goes, so near-silence doesn't blow up to full height. Low, as captures come at the
+         * level played, and a quiet TV volume leaves the 8-bit samples small.
+         */
+        private static final float PEAK_FLOOR = 2f;
         /** How much a full hit adds to a bass bar's steady height, which counts .55. */
-        private static final float HIT_GAIN = .9f;
+        private static final float HIT_GAIN = 1.15f;
+        /** How fast a hit fades, per second: gone within about a fifth of a second, so kicks stay distinct. */
+        private static final float HIT_FADE = 11f;
 
         private final int n;
         private final float[] mean, hit, level, bands;
@@ -121,7 +128,7 @@ final class Spectrum {
         /** Advances {@code dt} seconds and writes heights into {@code out}; with {@code live} false they settle. */
         void step(float dt, boolean live, float[] out) {
             peak = Math.max(PEAK_FLOOR, peak - PEAK_FALL * dt);
-            float fade = (float) Math.exp(-dt * 7), rise = 1 - (float) Math.exp(-dt * 45);
+            float fade = (float) Math.exp(-dt * HIT_FADE), rise = 1 - (float) Math.exp(-dt * 45);
             float fall = 1 - (float) Math.exp(-dt * 7);
             for (int i = 0; i < n; i++) {
                 hit[i] *= fade;

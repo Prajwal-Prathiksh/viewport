@@ -10,7 +10,6 @@ import android.content.pm.PackageManager;
 import android.graphics.PixelFormat;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
-import android.media.audiofx.Visualizer;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
@@ -81,7 +80,7 @@ public class NowPlayingActivity extends Activity {
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
 
     private GLSurfaceView surface;
-    private Visualizer vis;
+    private AudioTap tap;
     private MediaController controller;
     private AudioManager audio;
     private boolean closing, covered;
@@ -103,7 +102,7 @@ public class NowPlayingActivity extends Activity {
         }
     };
 
-    /** The music stream's volume, polled: volume keys never reach the app, and the Visualizer's data is normalised. */
+    /** The music stream's volume, polled: volume keys never reach the app, and the spectrum carries no volume of its own. */
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
@@ -186,7 +185,7 @@ public class NowPlayingActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (vis != null) vis.release();
+        if (tap != null) tap.stop();
         if (controller != null) controller.unregisterCallback(cb);
         loader.shutdownNow();
         setCovered(false);
@@ -493,27 +492,8 @@ public class NowPlayingActivity extends Activity {
             Log.w(TAG, "equalizer off: RECORD_AUDIO not granted, or its app-op turned off (build-and-install)");
             return;
         }
-        try {
-            vis = new Visualizer(0);
-            vis.setCaptureSize(Math.min(1024, Visualizer.getCaptureSizeRange()[1]));
-            vis.setScalingMode(Visualizer.SCALING_MODE_NORMALIZED);
-            vis.setDataCaptureListener(
-                    new Visualizer.OnDataCaptureListener() {
-                        @Override
-                        public void onWaveFormDataCapture(Visualizer v, byte[] w, int rate) {}
-
-                        @Override
-                        public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
-                            gl.fft(fft);
-                        }
-                    },
-                    Visualizer.getMaxCaptureRate(),
-                    false,
-                    true);
-            vis.setEnabled(true);
-        } catch (RuntimeException t) {
-            Log.w(TAG, "visualizer", t);
-        }
+        tap = new AudioTap(gl.spectrum);
+        if (!tap.start()) Log.w(TAG, "visualizer unavailable");
     }
 
     /** The intent that opens the scene with the cover flying out of {@code from}: {cx, cy, size, corner} in screen pixels. */

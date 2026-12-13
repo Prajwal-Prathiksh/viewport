@@ -2,7 +2,6 @@ package com.viewport.tv;
 
 import android.content.Context;
 import android.graphics.*;
-import android.media.audiofx.Visualizer;
 import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -10,7 +9,7 @@ import android.view.KeyEvent;
 import android.view.View;
 
 /** Local media HUD. Only the three output-band envelopes cross into the GL thread. */
-final class DriftRadio extends View implements Visualizer.OnDataCaptureListener {
+final class DriftRadio extends View {
     final NowPlaying music;
     final TextPaint pen = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
@@ -26,7 +25,9 @@ final class DriftRadio extends View implements Visualizer.OnDataCaptureListener 
     final java.util.concurrent.ExecutorService colours = java.util.concurrent.Executors.newSingleThreadExecutor();
     long started;
     NowPlaying.Track current;
-    Visualizer vis;
+    /** Open while music plays and Drift is in front; feeds {@link #spectrum}. */
+    final AudioTap tap = new AudioTap(spectrum);
+
     boolean active;
     final Runnable tick = new Runnable() {
         public void run() {
@@ -59,10 +60,7 @@ final class DriftRadio extends View implements Visualizer.OnDataCaptureListener 
     }
 
     void release() {
-        if (vis != null) {
-            vis.release();
-            vis = null;
-        }
+        tap.stop();
     }
     /** Close the output tap when playback pauses or Drift loses the foreground. */
     void refresh() {
@@ -90,24 +88,10 @@ final class DriftRadio extends View implements Visualizer.OnDataCaptureListener 
             release();
             return;
         }
-        if (vis != null
+        if (tap.running()
                 || getContext().checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                         != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
-        try {
-            vis = new Visualizer(0);
-            vis.setCaptureSize(Math.min(1024, Visualizer.getCaptureSizeRange()[1]));
-            vis.setScalingMode(Visualizer.SCALING_MODE_NORMALIZED);
-            vis.setDataCaptureListener(this, Visualizer.getMaxCaptureRate(), false, true);
-            vis.setEnabled(true);
-        } catch (RuntimeException unavailable) {
-            release();
-        }
-    }
-
-    public void onWaveFormDataCapture(Visualizer v, byte[] w, int rate) {}
-    /** Visualizer thread: each capture goes into the shared spectrum, shaped as Now playing's bars are. */
-    public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
-        if (v == vis) spectrum.fft(fft);
+        if (!tap.start()) release();
     }
 
     boolean key(KeyEvent e) {

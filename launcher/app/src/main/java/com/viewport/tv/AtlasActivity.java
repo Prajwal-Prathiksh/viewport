@@ -401,7 +401,12 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
             }
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            upload(4, BitmapFactory.decodeFile(new File(dir, "marks.png").getPath()));
+            float[] lats = new float[places.length], lons = new float[places.length];
+            for (int p = 0; p < places.length; p++) {
+                lats[p] = (float) Math.toDegrees(places[p].lat);
+                lons[p] = (float) Math.toDegrees(places[p].lon);
+            }
+            upload(4, Bitmap.createBitmap(AtlasMarks.draw(lats, lons, 2048), 2048, 1024, Bitmap.Config.ARGB_8888));
             glUniform1i(glGetUniformLocation(earth, "marks"), 4);
             ticket++;
             holding = false;
@@ -409,8 +414,10 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
             if (album) prepare();
             else queueFrames();
             hud.sync();
-        } catch (Exception e) {
-            throw new Error(e);
+        } catch (Exception | Error e) {
+            // Atlas runs in the launcher's process: a crash here would also take down Home and the remote's helper.
+            android.util.Log.e("AtlasActivity", "globe setup failed", e);
+            runOnUiThread(this::finish);
         }
     }
 

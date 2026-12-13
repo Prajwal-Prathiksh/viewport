@@ -1,14 +1,13 @@
 package com.viewport.tv;
 
+import static android.opengl.GLES30.*;
+
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-
 import android.opengl.GLUtils;
 import android.util.Log;
 import java.io.*;
-
-import static android.opengl.GLES30.*;
 
 /** Composites three scrolling cloud layers over a baked sky on the GL thread. */
 final class WeatherSky {
@@ -21,6 +20,7 @@ final class WeatherSky {
     private long last, tick;
     /** Seconds of motion shown so far, the time base of every drift, twinkle, particle and strike. */
     private double clock;
+
     private final int[] intervals = new int[1200];
     private int count;
     volatile WeatherScene scene = WeatherScene.CLEAR;
@@ -50,7 +50,7 @@ final class WeatherSky {
     private int program(String vertex, String fragment) {
         int p = glCreateProgram();
         int v = compile(GL_VERTEX_SHADER, Shaders.load(assets, "weather_" + vertex, "")),
-            f = compile(GL_FRAGMENT_SHADER, Shaders.load(assets, "weather_" + fragment, ""));
+                f = compile(GL_FRAGMENT_SHADER, Shaders.load(assets, "weather_" + fragment, ""));
         glAttachShader(p, v);
         glAttachShader(p, f);
         glLinkProgram(p);
@@ -66,8 +66,9 @@ final class WeatherSky {
     private void seeds() {
         int n = 0;
         for (WeatherScene s : WeatherScene.values()) n = Math.max(n, s.count);
-        java.nio.FloatBuffer data =
-                java.nio.ByteBuffer.allocateDirect(n * 16).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+        java.nio.FloatBuffer data = java.nio.ByteBuffer.allocateDirect(n * 16)
+                .order(java.nio.ByteOrder.nativeOrder())
+                .asFloatBuffer();
         while (data.hasRemaining()) data.put(random.nextFloat());
         data.flip();
         int[] vbo = new int[1];
@@ -225,8 +226,8 @@ final class WeatherSky {
             glUniform4f(flash, 0, 0, 0, 0);
         }
         if (mode.code == 95) lightning(t, previous != mode);
-        glUniform3f(drift, (float) (t * mode.speed / 460 % 1), (float) (t * mode.speed / 265 % 1),
-                (float) (t * mode.speed / 172 % 1));
+        glUniform3f(drift, (float) (t * mode.speed / 460 % 1), (float) (t * mode.speed / 265 % 1), (float)
+                (t * mode.speed / 172 % 1));
         glBindFramebuffer(GL_FRAMEBUFFER, target);
         glViewport(0, 0, CLOUD_W, CLOUD_H);
         glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -244,8 +245,7 @@ final class WeatherSky {
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, mode.count);
             glDisable(GL_BLEND);
         }
-        if (last == 0 || previous != mode)
-            count = 0;
+        if (last == 0 || previous != mode) count = 0;
         else if (count < intervals.length) {
             intervals[count++] = (int) ((now - last) / 1000);
             if (count == intervals.length) report(mode);
@@ -263,8 +263,9 @@ final class WeatherSky {
             if (us > 25000) late++;
         }
         java.util.Arrays.sort(intervals);
-        Log.i("Viewport.Weather",
-                "scene=" + mode + " frames=" + count + " fps=" + count * 1e6 / total + " over25ms=" + late
-                        + " p90us=" + intervals[1079] + " p99us=" + intervals[1187]);
+        Log.i(
+                "Viewport.Weather",
+                "scene=" + mode + " frames=" + count + " fps=" + count * 1e6 / total + " over25ms=" + late + " p90us="
+                        + intervals[1079] + " p99us=" + intervals[1187]);
     }
 }

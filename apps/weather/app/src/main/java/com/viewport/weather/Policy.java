@@ -13,7 +13,7 @@ final class Policy {
     /** After a failed fetch, no new one for the same place for this long. */
     static final long BACKOFF_MS = 5 * 60_000L;
 
-    private Policy() { }
+    private Policy() {}
 
     /** Two decimals (about 1 km): enough for weather, says less about where the TV is, and caches better. */
     static double round(double v) {
@@ -23,7 +23,12 @@ final class Policy {
 
     /** Valid coordinates, or false for NaN, infinity or out of range. */
     static boolean valid(double lat, double lon) {
-        return !Double.isNaN(lat) && !Double.isNaN(lon) && !Double.isInfinite(lat) && !Double.isInfinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+        return !Double.isNaN(lat)
+                && !Double.isNaN(lon)
+                && !Double.isInfinite(lat)
+                && !Double.isInfinite(lon)
+                && Math.abs(lat) <= 90
+                && Math.abs(lon) <= 180;
     }
 
     /** A query parameter as a number, or NaN when missing or not a number. */

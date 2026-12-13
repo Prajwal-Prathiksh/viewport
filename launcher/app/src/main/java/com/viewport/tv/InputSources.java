@@ -4,8 +4,7 @@ import java.util.List;
 
 /** Vendor source numbers for passthrough inputs, such as Xiaomi's EXTSRC_PLAY route. */
 final class InputSources {
-    private InputSources() {
-    }
+    private InputSources() {}
 
     /** Returns the mapped source, -1 for a hidden input, or null when the input is not mapped. */
     static Integer mapped(List<String> mappings, String inputId) {

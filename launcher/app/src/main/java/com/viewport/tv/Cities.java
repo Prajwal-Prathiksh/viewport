@@ -58,8 +58,8 @@ final class Cities {
     }
 
     private Cities(InputStream in, boolean gzipped) throws IOException {
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(gzipped ? new GZIPInputStream(in) : in,
-                StandardCharsets.UTF_8))) {
+        try (BufferedReader r = new BufferedReader(
+                new InputStreamReader(gzipped ? new GZIPInputStream(in) : in, StandardCharsets.UTF_8))) {
             for (String line; (line = r.readLine()) != null; ) {
                 String[] p = line.split("\t", -1);
                 if (p.length < 5) continue;
@@ -103,7 +103,8 @@ final class Cities {
                 boolean hit = pass == 0 ? n.startsWith(q) : !n.startsWith(q) && n.contains(word);
                 if (!hit) continue;
                 City c = all.get(i);
-                if (!where.isEmpty() && !c.region.toLowerCase(Locale.ROOT).startsWith(where)
+                if (!where.isEmpty()
+                        && !c.region.toLowerCase(Locale.ROOT).startsWith(where)
                         && !c.country.toLowerCase(Locale.ROOT).startsWith(where)) continue;
                 out.add(c);
             }
@@ -127,7 +128,7 @@ final class Cities {
         if (p.length != 2) return null;
         try {
             double lat = Double.parseDouble(p[0]), lon = Double.parseDouble(p[1]);
-            return validLatLon(lat, lon) ? new double[]{lat, lon} : null;
+            return validLatLon(lat, lon) ? new double[] {lat, lon} : null;
         } catch (NumberFormatException e) {
             return null;
         }

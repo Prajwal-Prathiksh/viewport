@@ -17,7 +17,6 @@ import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.util.DisplayMetrics;
 import android.widget.Toast;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -79,12 +78,11 @@ final class DockApps {
                 if (y > btm) btm = y;
             }
         }
-        if (r < l || btm < t) return new float[]{0, 0, 1, 1};
-        return new float[]{l / (float) w, t / (float) h, (r + 1) / (float) w, (btm + 1) / (float) h};
+        if (r < l || btm < t) return new float[] {0, 0, 1, 1};
+        return new float[] {l / (float) w, t / (float) h, (r + 1) / (float) w, (btm + 1) / (float) h};
     }
 
-    private DockApps() {
-    }
+    private DockApps() {}
 
     static List<App> load(Context ctx, Config cfg) {
         PackageManager pm = ctx.getPackageManager();
@@ -104,10 +102,10 @@ final class DockApps {
             Bitmap[] logos = logos(ctx, bannerName != null ? bannerName : pkg);
             if (logos == null && bannerName != null) logos = logos(ctx, pkg);
             if (logos == null) logos = framed(ctx, banner(ctx, pm, ri, bannerName));
-            ComponentName component = ri == null ? null
-                    : new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name);
+            ComponentName component =
+                    ri == null ? null : new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name);
             boolean leanback = ri != null && pm.getLeanbackLaunchIntentForPackage(pkg) != null;
-            for (Bitmap b : logos) b.prepareToDraw();   // the dock's first frame shouldn't upload them
+            for (Bitmap b : logos) b.prepareToDraw(); // the dock's first frame shouldn't upload them
             out.add(new App(pkg, label, logos, component, leanback));
         }
         return out;
@@ -115,7 +113,7 @@ final class DockApps {
 
     /** The app's TV entry, else its phone entry, else null for a missing or disabled app. */
     private static ResolveInfo resolve(PackageManager pm, String pkg) {
-        for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+        for (String category : new String[] {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
             Intent i = new Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(pkg);
             List<ResolveInfo> list = pm.queryIntentActivities(i, 0);
             if (!list.isEmpty()) return list.get(0);
@@ -127,7 +125,7 @@ final class DockApps {
         Bitmap day = asset(ctx, "logos/" + key + "-day.png");
         if (day == null) return null;
         Bitmap night = asset(ctx, "logos/" + key + "-night.png");
-        return new Bitmap[]{day, night != null ? night : day};
+        return new Bitmap[] {day, night != null ? night : day};
     }
 
     private static Bitmap asset(Context ctx, String path) {
@@ -173,7 +171,7 @@ final class DockApps {
             d.setBounds(4, 23, 146, 103);
             d.draw(c);
         }
-        return new Bitmap[]{b, b};
+        return new Bitmap[] {b, b};
     }
 
     /**
@@ -183,8 +181,11 @@ final class DockApps {
      * dock's "Last opened" line.
      */
     @SuppressWarnings("deprecation")
-    static void launch(Activity activity, App app, Map<String, String> launchActions,
-                       java.util.function.Consumer<String> openInput) {
+    static void launch(
+            Activity activity,
+            App app,
+            Map<String, String> launchActions,
+            java.util.function.Consumer<String> openInput) {
         String action = launchActions.get(app.pkg);
         String inputId = LaunchActions.inputId(action);
         LastOpened.record(activity, app.pkg);
@@ -192,7 +193,8 @@ final class DockApps {
             openInput.accept(inputId);
             return;
         }
-        Intent i = new Intent(Intent.ACTION_MAIN).setComponent(app.component)
+        Intent i = new Intent(Intent.ACTION_MAIN)
+                .setComponent(app.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         if (app.leanback) i.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
         if (action != null) {
@@ -203,7 +205,8 @@ final class DockApps {
         try {
             activity.startActivity(i);
         } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(activity, activity.getString(R.string.cant_open, app.label), Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, activity.getString(R.string.cant_open, app.label), Toast.LENGTH_SHORT)
+                    .show();
         }
     }
 }

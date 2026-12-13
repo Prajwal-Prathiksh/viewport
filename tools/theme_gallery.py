@@ -8,6 +8,7 @@ ThemeProvider like theme.sh's other files, with a cp fallback); images on the TV
 are deleted. Names must match [A-Za-z0-9_.-]+ with an image extension (jpg, jpeg, png, webp, avif) or be
 gallery.json. Exit 0 done, 1 a transfer failed (files before it are on the TV), 2 nothing was sent.
 """
+
 import hashlib
 import os
 import re
@@ -63,9 +64,11 @@ def main():
             print(f"skipping {n}: not a gallery image or gallery.json", file=sys.stderr)
     try:
         # What the TV has: the shell's own md5sum where it can read Android/data, else read through the provider.
-        listing = tv(f"for f in $(ls {DIR} 2>/dev/null); do m=$(md5sum {DIR}/$f 2>/dev/null | cut -d' ' -f1); "
-                     f"[ -n \"$m\" ] || m=$(content read --uri {URI}/$f 2>/dev/null | md5sum | cut -d' ' -f1); "
-                     f"echo \"$f $m\"; done")
+        listing = tv(
+            f"for f in $(ls {DIR} 2>/dev/null); do m=$(md5sum {DIR}/$f 2>/dev/null | cut -d' ' -f1); "
+            f"[ -n \"$m\" ] || m=$(content read --uri {URI}/$f 2>/dev/null | md5sum | cut -d' ' -f1); "
+            f'echo "$f $m"; done'
+        )
     except RuntimeError as e:
         print(f"{e}. Nothing was sent.", file=sys.stderr)
         return 2
@@ -80,11 +83,13 @@ def main():
         if r.returncode != 0:
             print(f"The gallery stopped at {n}.", file=sys.stderr)
             return 1
-        out = tv(f"rm -f {DIR}/{n} 2>/dev/null; w=; {{ o=$(content write --uri {URI}/{n} < {stage} 2>&1) && "
-                 f"case \"$o\" in *'Unsupported operation'*|*'Error while accessing provider'*) false ;; esac && w=1; }} "
-                 f"|| {{ mkdir -p {DIR} 2>/dev/null; cp {stage} {DIR}/{n} 2>/dev/null && w=1; }}; "
-                 f"s=$(wc -c < {stage}); rm -f {stage}; "
-                 f"[ -n \"$w\" ] && [ \"$(content read --uri {URI}/{n} 2>/dev/null | wc -c)\" = \"$s\" ] || echo NOT_WRITTEN")
+        out = tv(
+            f"rm -f {DIR}/{n} 2>/dev/null; w=; {{ o=$(content write --uri {URI}/{n} < {stage} 2>&1) && "
+            f"case \"$o\" in *'Unsupported operation'*|*'Error while accessing provider'*) false ;; esac && w=1; }} "
+            f"|| {{ mkdir -p {DIR} 2>/dev/null; cp {stage} {DIR}/{n} 2>/dev/null && w=1; }}; "
+            f"s=$(wc -c < {stage}); rm -f {stage}; "
+            f'[ -n "$w" ] && [ "$(content read --uri {URI}/{n} 2>/dev/null | wc -c)" = "$s" ] || echo NOT_WRITTEN'
+        )
         if "NOT_WRITTEN" in out:
             print(f"The TV took neither the provider write nor the copy of gallery/{n}.", file=sys.stderr)
             return 1

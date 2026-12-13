@@ -8,7 +8,6 @@ import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
 import android.util.Log;
-
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -34,6 +33,7 @@ public final class WeatherProvider extends ContentProvider {
     private final Object lock = new Object();
     /** The place being fetched, or null: one fetch at a time. */
     private String inFlight;
+
     private SharedPreferences prefs;
 
     @Override
@@ -56,13 +56,17 @@ public final class WeatherProvider extends ContentProvider {
         boolean forecast = "/forecast".equals(uri.getPath());
         if (!forecast && !"/current".equals(uri.getPath())) return null;
         SharedPreferences p = prefs();
-        double[] at = Policy.place(uri.getQueryParameter("lat"), uri.getQueryParameter("lon"),
+        double[] at = Policy.place(
+                uri.getQueryParameter("lat"),
+                uri.getQueryParameter("lon"),
                 Double.longBitsToDouble(p.getLong("last_lat", Double.doubleToRawLongBits(Double.NaN))),
                 Double.longBitsToDouble(p.getLong("last_lon", Double.doubleToRawLongBits(Double.NaN))));
         if (!Policy.key(at[0], at[1]).equals(p.getString("last_key", null))) {
-            p.edit().putString("last_key", Policy.key(at[0], at[1]))
+            p.edit()
+                    .putString("last_key", Policy.key(at[0], at[1]))
                     .putLong("last_lat", Double.doubleToRawLongBits(at[0]))
-                    .putLong("last_lon", Double.doubleToRawLongBits(at[1])).apply();
+                    .putLong("last_lon", Double.doubleToRawLongBits(at[1]))
+                    .apply();
         }
         Reading cached = load(p);
         long now = System.currentTimeMillis();
@@ -80,7 +84,8 @@ public final class WeatherProvider extends ContentProvider {
             if (r != null && json != null) c.addRow(new Object[] {json, r.updatedAt, r.lat, r.lon});
         } else {
             c = new MatrixCursor(COLUMNS, 1);
-            if (r != null) c.addRow(new Object[] {r.tempC, r.code, r.highC, r.lowC, r.day ? 1 : 0, r.updatedAt, r.lat, r.lon});
+            if (r != null)
+                c.addRow(new Object[] {r.tempC, r.code, r.highC, r.lowC, r.day ? 1 : 0, r.updatedAt, r.lat, r.lon});
         }
         c.setNotificationUri(getContext().getContentResolver(), forecast ? FORECAST : CURRENT);
         return c;
@@ -103,11 +108,11 @@ public final class WeatherProvider extends ContentProvider {
                 e.remove("failed_key").remove("failed_at");
                 ok = true;
                 Log.i(TAG, "fetched " + key + ": " + r.tempC + " C, code " + r.code);
-            } catch (Exception ex) {   // IOException, JSONException, or a bad reply
+            } catch (Exception ex) { // IOException, JSONException, or a bad reply
                 e.putString("failed_key", key).putLong("failed_at", System.currentTimeMillis());
                 Log.w(TAG, "fetch " + key + " failed: " + ex);
             } finally {
-                e.apply();   // the in-memory copy updates now, so the re-query after notifyChange sees it
+                e.apply(); // the in-memory copy updates now, so the re-query after notifyChange sees it
                 synchronized (lock) {
                     inFlight = null;
                 }
@@ -121,20 +126,32 @@ public final class WeatherProvider extends ContentProvider {
 
     private static Reading load(SharedPreferences p) {
         if (!p.contains("updated_at")) return null;
-        return new Reading(p.getFloat("temp_c", 0), p.getInt("code", 0), p.getFloat("high_c", 0),
-                p.getFloat("low_c", 0), p.getBoolean("is_day", true), p.getLong("updated_at", 0),
-                Double.longBitsToDouble(p.getLong("lat", 0)), Double.longBitsToDouble(p.getLong("lon", 0)));
+        return new Reading(
+                p.getFloat("temp_c", 0),
+                p.getInt("code", 0),
+                p.getFloat("high_c", 0),
+                p.getFloat("low_c", 0),
+                p.getBoolean("is_day", true),
+                p.getLong("updated_at", 0),
+                Double.longBitsToDouble(p.getLong("lat", 0)),
+                Double.longBitsToDouble(p.getLong("lon", 0)));
     }
 
     private static void save(SharedPreferences.Editor e, Reading r) {
-        e.putFloat("temp_c", r.tempC).putInt("code", r.code).putFloat("high_c", r.highC).putFloat("low_c", r.lowC)
-                .putBoolean("is_day", r.day).putLong("updated_at", r.updatedAt)
-                .putLong("lat", Double.doubleToRawLongBits(r.lat)).putLong("lon", Double.doubleToRawLongBits(r.lon));
+        e.putFloat("temp_c", r.tempC)
+                .putInt("code", r.code)
+                .putFloat("high_c", r.highC)
+                .putFloat("low_c", r.lowC)
+                .putBoolean("is_day", r.day)
+                .putLong("updated_at", r.updatedAt)
+                .putLong("lat", Double.doubleToRawLongBits(r.lat))
+                .putLong("lon", Double.doubleToRawLongBits(r.lon));
     }
 
     @Override
     public String getType(Uri uri) {
-        return "vnd.android.cursor.item/vnd." + AUTHORITY + ("/forecast".equals(uri.getPath()) ? ".forecast" : ".current");
+        return "vnd.android.cursor.item/vnd." + AUTHORITY
+                + ("/forecast".equals(uri.getPath()) ? ".forecast" : ".current");
     }
 
     @Override

@@ -18,7 +18,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
-
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -41,9 +40,13 @@ final class SettingsPanel {
         void show(PopupWindow popup, View panel, View anchor);
         /** Where the panel's bottom edge goes, in window coordinates: just above the dock (MainActivity.riseBottom). */
         int bottom(View anchor);
+
         void appearanceChanged();
+
         void clockChanged(String format);
+
         void unitsChanged(String units);
+
         void cityChanged();
         /** The panel closed (the host forgets its open popup). */
         void closed();
@@ -124,8 +127,8 @@ final class SettingsPanel {
         look.glassPanel(inner, density);
         for (int i = 0; i < rows.getChildCount(); i++) {
             View r = rows.getChildAt(i);
-            if ("about".equals(r.getTag(R.id.look_glass))) continue;   // the footer keeps the artwork's own colours
-            if (r.getTag(R.id.look_glass) instanceof String) {   // a plain line of text
+            if ("about".equals(r.getTag(R.id.look_glass))) continue; // the footer keeps the artwork's own colours
+            if (r.getTag(R.id.look_glass) instanceof String) { // a plain line of text
                 ((TextView) r).setTextColor(look.text(0x73FFFFFF));
             } else if (r instanceof EditText) {
                 EditText e = (EditText) r;
@@ -139,7 +142,7 @@ final class SettingsPanel {
             } else if (r.findViewById(R.id.title) != null) {
                 look.glassRow(r, density);
             } else {
-                r.setBackgroundColor(look.text(0x1FFFFFFF));   // a separator
+                r.setBackgroundColor(look.text(0x1FFFFFFF)); // a separator
             }
         }
     }
@@ -160,7 +163,7 @@ final class SettingsPanel {
             prefs.setClockFormat(f);
             host.clockChanged(f);
             status(v, clockStatus());
-            refreshStatus(R.id.ls_appearance_row, appearanceStatus());   // its time follows the clock
+            refreshStatus(R.id.ls_appearance_row, appearanceStatus()); // its time follows the clock
         });
         row(R.id.ls_units_row, R.drawable.ic_thermostat, R.string.ls_temperature, unitsStatus(), v -> {
             String u = "F".equals(prefs.units()) ? "C" : "F";
@@ -198,24 +201,29 @@ final class SettingsPanel {
         inlay.setClipToOutline(true);
         android.graphics.drawable.GradientDrawable rim = new android.graphics.drawable.GradientDrawable();
         rim.setCornerRadius(radius);
-        rim.setStroke(Math.max(1, dp(0.75f)), 0x40B4AAFF);   // a faint violet glass edge, the frame's colour
+        rim.setStroke(Math.max(1, dp(0.75f)), 0x40B4AAFF); // a faint violet glass edge, the frame's colour
         inlay.setForeground(rim);
 
         ImageView art = new ImageView(ctx);
         art.setImageResource(R.drawable.about_inlay);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        inlay.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        inlay.addView(
+                art,
+                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // Leo sits at the right end; no star lands on the text block (84..210dp across, 10..56dp down).
-        inlay.addView(new StarfieldView(ctx, 84, 210, 10, 56),
+        inlay.addView(
+                new StarfieldView(ctx, 84, 210, 10, 56),
                 new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout text = new LinearLayout(ctx);
         text.setOrientation(LinearLayout.VERTICAL);
         // The block takes all the width right of the window: wrapped to its content, the thin face measured short
         // and the name lost its last letters.
-        FrameLayout.LayoutParams textLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
-        textLp.setMarginStart(dp(84));   // clear of the window, which fills the inlay's left 72dp
+        FrameLayout.LayoutParams textLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+        textLp.setMarginStart(dp(84)); // clear of the window, which fills the inlay's left 72dp
         textLp.setMarginEnd(dp(12));
         TextView name = new TextView(ctx);
         name.setText(R.string.app_name);
@@ -230,11 +238,12 @@ final class SettingsPanel {
         LinearLayout sunrise = new LinearLayout(ctx);
         sunrise.setOrientation(LinearLayout.HORIZONTAL);
         sunrise.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams sunriseLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams sunriseLp =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sunriseLp.topMargin = dp(7);
         View horizon = new View(ctx);
         horizon.setBackground(new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x0098C8FF, 0xB398C8FF}));
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x0098C8FF, 0xB398C8FF}));
         sunrise.addView(horizon, new LinearLayout.LayoutParams(dp(30), Math.max(1, dp(0.75f))));
         View sun = new View(ctx);
         android.graphics.drawable.GradientDrawable sunDot = new android.graphics.drawable.GradientDrawable();
@@ -251,7 +260,8 @@ final class SettingsPanel {
         version.setLetterSpacing(0.18f);
         version.setTextColor(0xFFFFD9A8);
         version.setIncludeFontPadding(false);
-        LinearLayout.LayoutParams versionLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams versionLp =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         versionLp.setMarginStart(dp(8));
         sunrise.addView(version, versionLp);
         text.addView(sunrise, sunriseLp);
@@ -309,8 +319,8 @@ final class SettingsPanel {
 
     private EditText search;
     private boolean coordsMode;
-    private final LinearLayout.LayoutParams fieldLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    private final LinearLayout.LayoutParams fieldLp =
+            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
     private void showCity() {
         cityPage = true;
@@ -327,9 +337,16 @@ final class SettingsPanel {
         fieldLp.setMargins(dp(4), dp(4), dp(4), dp(6));
         rows.addView(search, fieldLp);
         search.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void afterTextChanged(Editable s) { results(s.toString()); }
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                results(s.toString());
+            }
         });
         search.setOnEditorActionListener((v, id, e) -> {
             // Done closes the keyboard and leaves the remote in the panel, on the first match.
@@ -346,7 +363,9 @@ final class SettingsPanel {
                 } catch (Exception e) {
                     android.util.Log.w("Viewport", "cities: " + e);
                 }
-                handler.post(() -> { if (cityPage && search != null) results(search.getText().toString()); });
+                handler.post(() -> {
+                    if (cityPage && search != null) results(search.getText().toString());
+                });
             });
         }
         focusFirst(1);
@@ -361,16 +380,29 @@ final class SettingsPanel {
         if (coordsMode) {
             // The field's own hint already shows the example: nothing under it but the credit.
         } else if (typed.trim().isEmpty()) {
-            row(View.NO_ID, R.drawable.ic_place, prefs.cityName(), ctx.getString(R.string.ls_current), v -> showMain(R.id.ls_city_row));
+            row(
+                    View.NO_ID,
+                    R.drawable.ic_place,
+                    prefs.cityName(),
+                    ctx.getString(R.string.ls_current),
+                    v -> showMain(R.id.ls_city_row));
             if (!HomePrefs.PRESET_NAME.equals(prefs.cityName())) {
-                row(View.NO_ID, R.drawable.ic_place, HomePrefs.PRESET_NAME, ctx.getString(R.string.ls_preset),
+                row(
+                        View.NO_ID,
+                        R.drawable.ic_place,
+                        HomePrefs.PRESET_NAME,
+                        ctx.getString(R.string.ls_preset),
                         v -> pick(HomePrefs.PRESET_NAME, HomePrefs.PRESET_LAT, HomePrefs.PRESET_LON));
             }
         } else {
             Cities c = cities;
             List<Cities.City> found = c == null ? java.util.Collections.emptyList() : c.search(typed, RESULTS);
             for (Cities.City city : found) {
-                row(View.NO_ID, R.drawable.ic_place, city.label(), Cities.coords(city.lat, city.lon),
+                row(
+                        View.NO_ID,
+                        R.drawable.ic_place,
+                        city.label(),
+                        Cities.coords(city.lat, city.lon),
                         v -> pick(city.label(), city.lat, city.lon));
             }
             if (found.isEmpty() && c != null) line(ctx.getString(R.string.ls_no_match));
@@ -463,7 +495,8 @@ final class SettingsPanel {
     /** The panel grows upward from the button: keep its bottom where it was as rows come and go. */
     private void relayout() {
         if (popup == null || !popup.isShowing()) return;
-        panel.measure(View.MeasureSpec.makeMeasureSpec(popup.getWidth(), View.MeasureSpec.EXACTLY),
+        panel.measure(
+                View.MeasureSpec.makeMeasureSpec(popup.getWidth(), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.UNSPECIFIED);
         int[] xy = new int[2];
         anchor.getLocationInWindow(xy);

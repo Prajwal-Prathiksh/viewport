@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.viewport.tv.materialcolor.hct.Hct;
-
 import org.junit.Test;
 
 /** The scene's accent picker: area beats a small vivid detail, and every accent glows on black. */
@@ -25,7 +24,7 @@ public class NowPlayingAccentTest {
     @Test
     public void aSmallYellowLogoDoesNotBeatASlateBlueSky() {
         int sky = 0xFF708090, logo = 0xFFFFE000;
-        int accent = NowPlayingTrack.accents(cover(sky, logo, 10))[0];   // the logo is 0.6 % of the cover
+        int accent = NowPlayingTrack.accents(cover(sky, logo, 10))[0]; // the logo is 0.6 % of the cover
         assertTrue(hueDistance(accent, sky) < 15);
     }
 

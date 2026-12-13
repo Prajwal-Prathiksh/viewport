@@ -2,8 +2,6 @@ package com.viewport.tv;
 
 import android.content.Intent;
 import android.net.Uri;
-import java.util.Map;
-import java.util.function.BiFunction;
 
 /** Selects a configured, package-scoped action only when it resolves; otherwise keeps the normal launch. */
 final class LaunchActions {
@@ -11,6 +9,7 @@ final class LaunchActions {
     static final String VIEW_PREFIX = "view:";
 
     private LaunchActions() {}
+
     private static final String INPUT_PREFIX = "input:";
 
     /** The TV input id from an "input:<id>" launch_actions value, or null when the value isn't one, including

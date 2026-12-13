@@ -1,28 +1,32 @@
 package com.viewport.tv;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-import org.junit.Test;
+import static org.junit.Assert.*;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-
-import static org.junit.Assert.*;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.junit.Test;
 
 /** Forecast and visit policy tests use the helper's neutral fixture without a TV or provider. */
 public class WeatherLevelTest {
-    @Test public void dayAndNightFollowTheObservation() {
+    @Test
+    public void dayAndNightFollowTheObservation() {
         int[] codes = {0, 1, 2, 3, 45, 48, 51, 57, 61, 67, 71, 77, 82, 85, 95, 99, 42};
-        String[] names = {"CLEAR", "PARTLY", "PARTLY", "CLOUDY", "FOG", "FOG", "DRIZZLE", "DRIZZLE",
-                "RAIN", "RAIN", "SNOW", "SNOW", "RAIN", "SNOW", "STORM", "STORM", "CLOUDY"};
+        String[] names = {
+            "CLEAR", "PARTLY", "PARTLY", "CLOUDY", "FOG", "FOG", "DRIZZLE", "DRIZZLE", "RAIN", "RAIN", "SNOW", "SNOW",
+            "RAIN", "SNOW", "STORM", "STORM", "CLOUDY"
+        };
         for (int i = 0; i < codes.length; i++) {
             assertEquals(names[i], WeatherScene.forCode(codes[i], true).name());
-            assertEquals(names[i] + "_NIGHT", WeatherScene.forCode(codes[i], false).name());
+            assertEquals(
+                    names[i] + "_NIGHT", WeatherScene.forCode(codes[i], false).name());
         }
     }
 
-    @Test public void onlyCompletedChangesCountAndBrowsingResetsTheInterval() {
+    @Test
+    public void onlyCompletedChangesCountAndBrowsingResetsTheInterval() {
         WeatherCycle cycle = new WeatherCycle(3, 2, 30);
         assertFalse(cycle.changed());
         assertFalse(cycle.changed());
@@ -34,14 +38,16 @@ public class WeatherLevelTest {
         }
     }
 
-    @Test public void manualVisitsHaveNoDeadline() {
+    @Test
+    public void manualVisitsHaveNoDeadline() {
         WeatherCycle cycle = new WeatherCycle(5, 2, 50);
         assertEquals(0, cycle.stayMillis(false));
         assertEquals(100_000L, cycle.stayMillis(true));
         assertEquals(6_000_000L, new WeatherCycle(50, 10, 600).stayMillis(true));
     }
 
-    @Test public void themeLimitsIncludeBothEndpointsAndRejectInvalidValues() throws Exception {
+    @Test
+    public void themeLimitsIncludeBothEndpointsAndRejectInvalidValues() throws Exception {
         GalleryConfig cfg = GalleryConfig.parse(null, 50, false, "");
         JSONObject theme = new JSONObject().put("gallery_weather", false);
         int[][] cases = {{2, 1, 2, 1}, {50, 10, 50, 10}, {1, 0, 5, 2}, {51, 11, 5, 2}};
@@ -65,7 +71,8 @@ public class WeatherLevelTest {
         }
     }
 
-    @Test public void replyPreservesLocalTimesAndCelsiusAcrossMidnight() throws Exception {
+    @Test
+    public void replyPreservesLocalTimesAndCelsiusAcrossMidnight() throws Exception {
         Forecast f = new Forecast(sample(), 1000);
         assertEquals(WeatherScene.CLOUDY_NIGHT, f.scene);
         assertEquals(7.8f, f.hourly[0], .001f);
@@ -79,7 +86,8 @@ public class WeatherLevelTest {
         assertFalse(f.fresh(999));
     }
 
-    @Test public void incompleteForecastDoesNotReachThePanel() throws Exception {
+    @Test
+    public void incompleteForecastDoesNotReachThePanel() throws Exception {
         JSONObject body = new JSONObject(sample());
         body.getJSONObject("hourly").getJSONArray("temperature_2m").remove(12);
         assertThrows(JSONException.class, () -> new Forecast(body.toString(), 1000));

@@ -19,10 +19,11 @@ import android.widget.ImageView;
  * per frame. Older versions get {@link #softBlur} once per picture and a colour filter for the dim.
  */
 final class Fx {
-    private Fx() { }
+    private Fx() {}
 
     /** The motion spec's curves: a soft deceleration for things arriving, a gentle acceleration for things leaving. */
     static final Interpolator ARRIVE = new PathInterpolator(0.2f, 0f, 0f, 1f);
+
     static final Interpolator LEAVE = new PathInterpolator(0.4f, 0f, 1f, 1f);
     static final Interpolator EASE = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
 
@@ -39,8 +40,12 @@ final class Fx {
             setLive(view, blur, dim);
         } else if (view instanceof ImageView) {
             int g = Math.round(255 * (1f - Math.max(0f, Math.min(1f, dim))));
-            ((ImageView) view).setColorFilter(dim <= 0.004f ? null
-                    : new PorterDuffColorFilter(0xFF000000 | g << 16 | g << 8 | g, PorterDuff.Mode.MULTIPLY));
+            ((ImageView) view)
+                    .setColorFilter(
+                            dim <= 0.004f
+                                    ? null
+                                    : new PorterDuffColorFilter(
+                                            0xFF000000 | g << 16 | g << 8 | g, PorterDuff.Mode.MULTIPLY));
         }
     }
 
@@ -85,7 +90,10 @@ final class Fx {
             int sa = 0, sr = 0, sg = 0, sb = 0;
             for (int i = -r; i <= r; i++) {
                 int p = in[index(line, clamp(i, len), w, horizontal)];
-                sa += p >>> 24; sr += p >> 16 & 255; sg += p >> 8 & 255; sb += p & 255;
+                sa += p >>> 24;
+                sr += p >> 16 & 255;
+                sg += p >> 8 & 255;
+                sb += p & 255;
             }
             for (int i = 0; i < len; i++) {
                 out[index(line, i, w, horizontal)] = (sa / div) << 24 | (sr / div) << 16 | (sg / div) << 8 | sb / div;

@@ -20,7 +20,6 @@ import android.os.SystemClock;
 import android.text.format.DateFormat;
 import android.view.KeyEvent;
 import android.view.View;
-
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -73,12 +72,14 @@ final class AmbientHome extends View {
      * flag on the key repeat, or after this long for a remote that sends none.
      */
     private static final long PIN_HOLD_MS = 600, PIN_FADE_MS = 420;
+
     private static final String PREFS = "ambient_home", PREF_PINNED = "pinned";
     /**
      * The music pill's long title or artist scrolls once per showing (see {@link Marquee}), title first, then
      * artist; edge fades hide the cut either side.
      */
     private static final float MARQUEE_PX_PER_S = 26, FADE_LEFT = 16, FADE_RIGHT = 28;
+
     private final float[] scroll = new float[4];
 
     private final Host host;
@@ -114,7 +115,16 @@ final class AmbientHome extends View {
 
     private int target = HOME;
     private float show, gallery, sourceGallery, direction;
-    private long motion, slide, pressed, touched, revealed, captionAt, trackAt = Long.MIN_VALUE / 2, deadline, browseAt, last;
+    private long motion,
+            slide,
+            pressed,
+            touched,
+            revealed,
+            captionAt,
+            trackAt = Long.MIN_VALUE / 2,
+            deadline,
+            browseAt,
+            last;
     private long minute = -1;
     private String dayText = "", dateText = "", counter = "";
     private boolean holding;
@@ -127,9 +137,11 @@ final class AmbientHome extends View {
     private final Runnable wake = this::invalidate;
     /** Pinned: the four corners stay up instead of fading with the rest of the chrome. Saved, so it outlives Home. */
     private boolean pinned;
+
     private long pinAt = Long.MIN_VALUE / 2;
     /** When OK went down on Home, or -1; Home waits for the key to come up or be held before it acts. */
     private long okDownAt = -1;
+
     private boolean okUsed;
     /** When the music pill's scroll timeline starts: a new track, the chrome coming up, or the corners pinned. */
     private long marqueeAt;
@@ -148,8 +160,9 @@ final class AmbientHome extends View {
             varied.setFontVariationSettings("'wght' " + w * 100);
             font[w] = varied.getTypeface();
         }
-        toolNames = new String[]{ctx.getString(R.string.inputs), ctx.getString(R.string.home_settings),
-                ctx.getString(R.string.app_library)};
+        toolNames = new String[] {
+            ctx.getString(R.string.inputs), ctx.getString(R.string.home_settings), ctx.getString(R.string.app_library)
+        };
         Locale locale = Locale.getDefault();
         dayFormat = new java.text.SimpleDateFormat("EEEE", locale);
         dateFormat = new java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMMd"), locale);
@@ -247,9 +260,9 @@ final class AmbientHome extends View {
         if (title != null && trackTitle != null && !same) trackChanged();
         if (!same) marqueeAt = SystemClock.uptimeMillis();
         if (title == null || art == null) {
-            if (!same) trackArt = null;   // a new track's art can arrive after its title
+            if (!same) trackArt = null; // a new track's art can arrive after its title
         } else if (!same || art != trackSource) {
-            trackArt = rounded(art, 134, 32);   // 16 px corners at 67 px: nearer the pill's 36 than a sharp tile
+            trackArt = rounded(art, 134, 32); // 16 px corners at 67 px: nearer the pill's 36 than a sharp tile
         }
         trackSource = art;
         trackTitle = title;
@@ -277,7 +290,7 @@ final class AmbientHome extends View {
     float[] artBounds() {
         float s = getWidth() / 1920f;
         float x = PictureRoll.MUSIC.left + 16, y = PictureRoll.MUSIC.top + 14;
-        return new float[]{(x + 33.5f) * s, (y + 33.5f) * s, 67 * s, 10 * s};
+        return new float[] {(x + 33.5f) * s, (y + 33.5f) * s, 67 * s, 10 * s};
     }
 
     /** Automatic pictures run only while Home is in front and nothing covers it. */
@@ -328,11 +341,17 @@ final class AmbientHome extends View {
     /** Handles a key down; true when it was Home's. Left and Right repeat while held, at a pace per page. */
     boolean key(KeyEvent e) {
         int code = e.getKeyCode();
-        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER
+                || code == KeyEvent.KEYCODE_ENTER
                 || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         boolean arrow = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
-        boolean mine = ok || arrow || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
-                || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_BACK;
+        boolean mine = ok
+                || arrow
+                || code == KeyEvent.KEYCODE_DPAD_UP
+                || code == KeyEvent.KEYCODE_DPAD_DOWN
+                || code == KeyEvent.KEYCODE_INFO
+                || code == KeyEvent.KEYCODE_MENU
+                || code == KeyEvent.KEYCODE_BACK;
         if (!mine) return false;
         if (ok && target == HOME) {
             // OK on Home acts when it comes up (the dock) or once it has been held (the pin), never on the press.
@@ -362,7 +381,8 @@ final class AmbientHome extends View {
      */
     boolean keyUp(KeyEvent e) {
         int code = e.getKeyCode();
-        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER
+                || code == KeyEvent.KEYCODE_ENTER
                 || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         if (!ok || okDownAt < 0) return false;
         long held = SystemClock.uptimeMillis() - okDownAt;
@@ -380,7 +400,11 @@ final class AmbientHome extends View {
         long into = Math.min(PIN_FADE_MS, now - pinAt);
         pinAt = now - (PIN_FADE_MS - into);
         if (pinned) marqueeAt = now;
-        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_PINNED, pinned).apply();
+        getContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_PINNED, pinned)
+                .apply();
         invalidate();
     }
 
@@ -575,8 +599,8 @@ final class AmbientHome extends View {
      * overflowing line fades out over its last {@link #FADE_RIGHT} px instead of being cut, and over its first
      * {@link #FADE_LEFT} px once it has moved.
      */
-    private void marqueeLine(String s, float x, float y, float size, int w, float spacing, int col, float end,
-            float over, long t) {
+    private void marqueeLine(
+            String s, float x, float y, float size, int w, float spacing, int col, float end, float over, long t) {
         if (s.isEmpty()) return;
         Marquee.at(t, over, MARQUEE_PX_PER_S, scroll);
         float a = Color.alpha(col) / 255f;
@@ -585,11 +609,21 @@ final class AmbientHome extends View {
     }
 
     /** Draws a line shifted left by {@code offset}, its colour fading at whichever edge still hides text. */
-    private void fadedText(String s, float x, float y, float size, int w, int col, float spacing, float offset,
-            float end, float over) {
+    private void fadedText(
+            String s,
+            float x,
+            float y,
+            float size,
+            int w,
+            int col,
+            float spacing,
+            float offset,
+            float end,
+            float over) {
         if (Color.alpha(col) == 0) return;
         float left = FADE_LEFT * clamp(offset / FADE_LEFT), right = FADE_RIGHT * clamp((over - offset) / FADE_RIGHT);
-        // Sub-pixel glyph positions: at a few tenths of a pixel per frame, whole-pixel snapping moves the line in steps.
+        // Sub-pixel glyph positions: at a few tenths of a pixel per frame, whole-pixel snapping moves the line in
+        // steps.
         p.setSubpixelText(offset > 0);
         if (left <= 0 && right <= 0) {
             text(s, x - offset, y, size, w, col, false, spacing);
@@ -601,11 +635,16 @@ final class AmbientHome extends View {
         p.setLetterSpacing(spacing);
         p.setTextAlign(Paint.Align.LEFT);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(WHITE);   // the shader carries the colour; the paint's own alpha would multiply it
+        p.setColor(WHITE); // the shader carries the colour; the paint's own alpha would multiply it
         int clear = col & 0x00ffffff;
-        p.setShader(new LinearGradient(x, 0, end, 0,
-                new int[]{left > 0 ? clear : col, col, col, right > 0 ? clear : col},
-                new float[]{0, left / (end - x), 1 - right / (end - x), 1}, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(
+                x,
+                0,
+                end,
+                0,
+                new int[] {left > 0 ? clear : col, col, col, right > 0 ? clear : col},
+                new float[] {0, left / (end - x), 1 - right / (end - x), 1},
+                Shader.TileMode.CLAMP));
         c.drawText(s, x - offset, y, p);
         p.setShader(null);
         p.setSubpixelText(false);
@@ -742,9 +781,14 @@ final class AmbientHome extends View {
         int tint = Color.HSVToColor(238, hsv);
         hsv[1] = night ? .23f : .12f;
         int pearl = Color.HSVToColor(245, hsv);
-        clockShader = new LinearGradient(0, 92, 17, 278,
-                new int[]{WHITE, pearl, alpha(tint, .76f), alpha(pearl, .88f), tint},
-                new float[]{0, .24f, .58f, .76f, 1}, Shader.TileMode.CLAMP);
+        clockShader = new LinearGradient(
+                0,
+                92,
+                17,
+                278,
+                new int[] {WHITE, pearl, alpha(tint, .76f), alpha(pearl, .88f), tint},
+                new float[] {0, .24f, .58f, .76f, 1},
+                Shader.TileMode.CLAMP);
         return clockShader;
     }
 
@@ -757,7 +801,7 @@ final class AmbientHome extends View {
         solid(WHITE);
         p.setAlpha(Math.round(255 * clamp(a)));
         p.setShader(clockFill());
-        c.drawBitmap(clockMask, 0, 0, p);   // an alpha-only bitmap takes the paint's shader as its colour
+        c.drawBitmap(clockMask, 0, 0, p); // an alpha-only bitmap takes the paint's shader as its colour
         p.setShader(null);
         c.restore();
     }
@@ -810,8 +854,13 @@ final class AmbientHome extends View {
             DockApps.App app = apps.get(i);
             float bw = app.inkWidth / (app.ink[2] - app.ink[0]);
             float bh = bw * DockApps.LOGO_H / DockApps.LOGO_W;
-            blit(app.logos[1], centre(i) - (app.ink[0] + app.ink[2]) / 2 * bw,
-                    796 - (app.ink[1] + app.ink[3]) / 2 * bh, bw, bh, a);
+            blit(
+                    app.logos[1],
+                    centre(i) - (app.ink[0] + app.ink[2]) / 2 * bw,
+                    796 - (app.ink[1] + app.ink[3]) / 2 * bh,
+                    bw,
+                    bh,
+                    a);
         }
     }
 
@@ -822,7 +871,14 @@ final class AmbientHome extends View {
         Rect r = PictureRoll.DOCK;
         blit(current != null ? current.dock : fallbackDock, r.left, r.top, r.width(), r.height(), a);
         // The same smoked glass as the music pill; by night a darker inset, inside the baked rim.
-        if (night) rect(r.left + 2, r.top + 2, r.width() - 4, r.height() - 4, PictureRoll.DOCK_R - 1, alpha(0xff071320, .26f * a));
+        if (night)
+            rect(
+                    r.left + 2,
+                    r.top + 2,
+                    r.width() - 4,
+                    r.height() - 4,
+                    PictureRoll.DOCK_R - 1,
+                    alpha(0xff071320, .26f * a));
         details(a);
         line(488, 758, 488, 834, alpha(WHITE, .26f * a), 2);
         line(1441, 758, 1441, 834, alpha(WHITE, .26f * a), 2);
@@ -863,10 +919,14 @@ final class AmbientHome extends View {
         c.save();
         c.translate(x, y);
         if (dist > .0001f) {
-            quad[0] = -width / 2; quad[1] = -h / 2 - d;
-            quad[2] = width / 2;  quad[3] = -h / 2 + d;
-            quad[4] = width / 2;  quad[5] = h / 2 - d;
-            quad[6] = -width / 2; quad[7] = h / 2 + d;
+            quad[0] = -width / 2;
+            quad[1] = -h / 2 - d;
+            quad[2] = width / 2;
+            quad[3] = -h / 2 + d;
+            quad[4] = width / 2;
+            quad[5] = h / 2 - d;
+            quad[6] = -width / 2;
+            quad[7] = h / 2 + d;
             perspective.setPolyToPoly(bounds, 0, quad, 0, 4);
             c.concat(perspective);
             c.scale(1 / width, 1 / h);
@@ -915,7 +975,15 @@ final class AmbientHome extends View {
         rect(1621, 132, Math.max(6, 196f * (photo + 1) / roll.count()), 3, 2, alpha(WHITE, .92f * chrome));
         float clear = chrome * smooth((progress - .24f) / .76f);
         String label = roll.caption(photo, "title"), description = roll.caption(photo, "line");
-        text(label, 960, 805 + 20 * (1 - progress), fit(label, 58, 4, -.028f, 1570), 4, alpha(WHITE, clear), true, -.028f);
+        text(
+                label,
+                960,
+                805 + 20 * (1 - progress),
+                fit(label, 58, 4, -.028f, 1570),
+                4,
+                alpha(WHITE, clear),
+                true,
+                -.028f);
         text(description, 960, 862, fit(description, 30, 3, .002f, 1570), 3, alpha(WHITE, clear * .89f), true, .002f);
         int fg = alpha(WHITE, chrome * .91f);
         cue(479, 972, true, chrome);
@@ -970,13 +1038,21 @@ final class AmbientHome extends View {
         Rect r = PictureRoll.WEATHER;
         blit(current != null ? current.weather : fallbackWeather, r.left, r.top, r.width(), r.height(), a);
         c.saveLayerAlpha(r.left, r.top, r.right, r.bottom, Math.round(255 * a));
-        glyphs.draw(c, reading.code, reading.day, r.left + 50, r.top + 41, 50);   // centred over the music pill's art
+        glyphs.draw(c, reading.code, reading.day, r.left + 50, r.top + 41, 50); // centred over the music pill's art
         c.restore();
         float temp = fahrenheit ? reading.tempC * 9 / 5 + 32 : reading.tempC;
         text(Math.round(temp) + "°", r.left + 89, r.top + 55, 40, 4, alpha(WHITE, a), false, -.035f);
         String label = Weather.label(reading.code);
-        text(label, r.left + 176, r.top + 52, fit(label, 28, 4, 0, r.width() - 256), 4, alpha(WHITE, .92f * a), false, 0);
-        cue(r.right - 42, r.top + 40, true, a);   // the chevron lines up with the music pill's, 42 px in
+        text(
+                label,
+                r.left + 176,
+                r.top + 52,
+                fit(label, 28, 4, 0, r.width() - 256),
+                4,
+                alpha(WHITE, .92f * a),
+                false,
+                0);
+        cue(r.right - 42, r.top + 40, true, a); // the chevron lines up with the music pill's, 42 px in
     }
 
     /** The music pill, bottom right: the track while one is up, else a shortcut to the gallery. */
@@ -1011,17 +1087,27 @@ final class AmbientHome extends View {
             Context ctx = getContext();
             text(ctx.getString(R.string.home_gallery), x + 149, y + 45, 30, 4, alpha(WHITE, a), false, -.018f);
             int count = roll == null ? 0 : roll.count();
-            text(ctx.getString(R.string.home_pictures, count), x + 150, y + 72, 21, 3, alpha(WHITE, .87f * a), false, 0);
+            text(
+                    ctx.getString(R.string.home_pictures, count),
+                    x + 150,
+                    y + 72,
+                    21,
+                    3,
+                    alpha(WHITE, .87f * a),
+                    false,
+                    0);
         }
     }
 
     /** By night a low blue-black veil softens the picture and the white glass together. */
-    @Override public void draw(Canvas canvas) {
+    @Override
+    public void draw(Canvas canvas) {
         super.draw(canvas);
         if (night) canvas.drawColor(0x39051220);
     }
 
-    @Override protected void onDraw(Canvas canvas) {
+    @Override
+    protected void onDraw(Canvas canvas) {
         c = canvas;
         canvas.drawColor(0xff05090d);
         canvas.save();
@@ -1037,7 +1123,7 @@ final class AmbientHome extends View {
         float seconds = (now % 600000) / 1000f;
         boolean focusing = focus.advance(now);
         float pressAge = (now - pressed) / 282f;
-        float press = pressAge < 1 ? sin(Math.PI * Math.max(0, pressAge)) : 0;   // sin(π) is 1e-16, not 0
+        float press = pressAge < 1 ? sin(Math.PI * Math.max(0, pressAge)) : 0; // sin(π) is 1e-16, not 0
         show = clamp(show + dt * (target == DOCK ? 1 / 213f : -1 / 255f));
         float u = clamp((now - motion) / 805f);
         float v = smooth(u);
@@ -1075,10 +1161,13 @@ final class AmbientHome extends View {
             weather(info * a);
             float solo = target == HOME ? tune : 0;
             c.save();
-            if (solo > info) c.translate(0, 26 * (1 - solo));   // alone, the pill rises into place and sinks away
+            if (solo > info) c.translate(0, 26 * (1 - solo)); // alone, the pill rises into place and sinks away
             player(Math.max(info, solo) * a, seconds);
             c.restore();
-            animating |= show > 0 && show < 1 || press > 0 || f < 1 || focusing
+            animating |= show > 0 && show < 1
+                    || press > 0
+                    || f < 1
+                    || focusing
                     || Math.max(info, solo) * a > 0 && playing && trackTitle != null;
             if (solo > 0 && (told < 400 || told >= TRACK_MS)) animating = true;
             else if (solo > 0) next = Math.min(next, trackAt + TRACK_MS);

@@ -14,10 +14,11 @@ LIST="${1:?usage: disable.sh <debloat list>}"
 # dropped while the list went to the TV. restore.sh refuses both the same way.
 USAGE="usage: TV_HOST=<tv ip> tools/disable.sh <debloat list>"
 case "$LIST" in
-  -*)
-    echo "disable.sh takes a debloat list, and $LIST is a flag it does not have. Nothing was sent to the TV." >&2
-    echo "$USAGE" >&2
-    exit 2 ;;
+-*)
+  echo "disable.sh takes a debloat list, and $LIST is a flag it does not have. Nothing was sent to the TV." >&2
+  echo "$USAGE" >&2
+  exit 2
+  ;;
 esac
 if [ "$#" -gt 1 ]; then
   shift
@@ -51,24 +52,31 @@ done
 PY=tools/venv/bin/python
 [ -x "$PY" ] || PY=tools/venv/Scripts/python.exe
 export MSYS_NO_PATHCONV=1
-[ -x "$PY" ] || { echo "run: python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt" >&2; exit 1; }
+[ -x "$PY" ] || {
+  echo "run: python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt" >&2; exit 1
+}
 # Lists come from contributors, and the package name is pasted into a shell command on the TV.
 # Refuse the whole list unless every entry is a bare package name (#165).
 # A list read from a directory that is not there dies in the `cd` above; one whose file is not
 # readable only made awk complain, so say it in the script's own words, next to the empty-list
 # message below rather than as a stray awk line.
-[ -r "$LIST" ] || { echo "cannot read the list: $LIST" >&2; exit 1; }
+[ -r "$LIST" ] || {
+  echo "cannot read the list: $LIST" >&2; exit 1
+}
 # Normalise first: Notepad on Windows saves a BOM and CRLF, and without this the first "# TV" line
 # arrives as a package name and every entry keeps a trailing \r (#208).
 # `|| true`: an empty result is not a failure of this pipeline. Under pipefail the grep exits 1 when
 # the list holds no package line at all, and `set -e` then ended the run with no output and status 1,
 # so a list whose entries are all commented out (what CONTRIBUTING asks for while one is untested)
 # read exactly like a run that died halfway.
-PKGS=$(LC_ALL=C awk 'NR==1{sub(/^\357\273\277/,"")} {sub(/\r$/,""); print}' "$LIST" \
-  | grep -vE '^\s*(#|$)' | sed -E 's/#.*$//' | awk '{print $1}' || true)
+PKGS=$(LC_ALL=C awk 'NR==1{sub(/^\357\273\277/,"")} {sub(/\r$/,""); print}' "$LIST" |
+  grep -vE '^\s*(#|$)' | sed -E 's/#.*$//' | awk '{print $1}' || true)
 BAD=$(printf '%s\n' "$PKGS" | grep -vE '^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$' || true)
 if [ -n "$BAD" ]; then
-  { echo "refusing $LIST: not a package name:"; printf '%s\n' "$BAD" | sed 's/^/  /'; } >&2
+  {
+    echo "refusing $LIST: not a package name:"
+    printf '%s\n' "$BAD" | sed 's/^/  /'
+  } >&2
   exit 1
 fi
 # Nothing to do, and nothing to lose by saying so before the TV is asked anything: no record is
@@ -96,9 +104,11 @@ CORE_RE='^(android|android\.ext\.(services|shared)|com\.(google\.)?android\.sdks
 CORE_OK='^com\.android\.providers\.(calendar|contacts|userdictionary|blockednumber)$'
 CORE=$(printf '%s\n' "$PKGS" | grep -E "$CORE_RE" | grep -vE "$CORE_OK" || true)
 if [ -n "$CORE" ]; then
-  { echo "refusing $LIST: it disables core Android or TV middleware packages, and without them the TV may not boot again (#884, #1578):"
+  {
+    echo "refusing $LIST: it disables core Android or TV middleware packages, and without them the TV may not boot again (#884, #1578):"
     printf '%s\n' "$CORE" | sed 's/^/  /'
-    echo "Take these lines out of the list (or comment them) and run it again. Nothing was changed on the TV."; } >&2
+    echo "Take these lines out of the list (or comment them) and run it again. Nothing was changed on the TV."
+  } >&2
   exit 1
 fi
 # A Wi-Fi network saved during the first-run wizard belongs to setupwraith, and Android deletes it the
@@ -159,9 +169,9 @@ home_claims() {
   printf '%s\n' "$claims"
 }
 launchers_in() {
-  printf '%s\n' "$1" | grep -vE '/[^ ]*FallbackHome$' | cut -d/ -f1 | sort -u \
-    | grep -viE 'factorytest|factory_test|factorymode' \
-    | grep -vxF -e com.google.android.tungsten.setupwraith -e com.android.tv.settings -e com.android.settings -e com.android.provision || true
+  printf '%s\n' "$1" | grep -vE '/[^ ]*FallbackHome$' | cut -d/ -f1 | sort -u |
+    grep -viE 'factorytest|factory_test|factorymode' |
+    grep -vxF -e com.google.android.tungsten.setupwraith -e com.android.tv.settings -e com.android.settings -e com.android.provision || true
 }
 home_launchers() {
   local claims
@@ -184,8 +194,8 @@ if [ -z "${FORCE_HOME:-}" ] && [ -n "$PKGS" ]; then
   # grep -c, not -q: under pipefail an early exit could SIGPIPE printf and fail open (see above).
   HOME_SHAPE=$(printf '%s\n' "$HOME_PKG" | grep -cE "$PKG_RE" || true)
   if [ "${HOME_SHAPE:-0}" -eq 0 ]; then
-    HOME_PKG=$("$PY" -I tools/tv.py 'dumpsys activity' 2>/dev/null | tr -d '\r' \
-      | sed -nE 's/.*mHomeProcess:.*[: ]([A-Za-z0-9_.]+)\/[A-Za-z0-9_.]+.*/\1/p' | head -n 1 || true)
+    HOME_PKG=$("$PY" -I tools/tv.py 'dumpsys activity' 2>/dev/null | tr -d '\r' |
+      sed -nE 's/.*mHomeProcess:.*[: ]([A-Za-z0-9_.]+)\/[A-Za-z0-9_.]+.*/\1/p' | head -n 1 || true)
     HOME_SHAPE=$(printf '%s\n' "$HOME_PKG" | grep -cE "$PKG_RE" || true)
     # Diagnostic text is not an owner; use the same fail-closed path as an empty answer.
     [ "${HOME_SHAPE:-0}" -gt 0 ] || HOME_PKG=""
@@ -207,8 +217,8 @@ if [ -z "${FORCE_HOME:-}" ] && [ -n "$PKGS" ]; then
       # already owns Home is a different case: the owner is then not the stock launcher this guards.
       # grep without -q: an early exit could SIGPIPE printf and fail open under pipefail (see above).
       SETUP_HOME=""
-      if printf '%s\n' "$CLAIMS" | grep -F "$SETUP/" >/dev/null \
-          && ! printf '%s\n' "$PKGS" | grep -xF "$SETUP" >/dev/null; then
+      if printf '%s\n' "$CLAIMS" | grep -F "$SETUP/" >/dev/null &&
+        ! printf '%s\n' "$PKGS" | grep -xF "$SETUP" >/dev/null; then
         SETUP_HOME=1
       fi
       if [ -z "$OTHERS" ]; then
@@ -304,8 +314,8 @@ if [ -n "$PKGS" ] && [ -z "${TVINPUT_ALLOW:-}" ]; then
   # one the guard cannot read: either way the package is kept off the batch below instead of passing
   # silently.
   if TV_HW="$("$PY" -I tools/tv.py \
-      "s=\$(getprop ro.build.version.sdk); for p in $NAMES; do d=\$(dumpsys package \$p 2>/dev/null); case \$d in *'requested permissions:'*) printf '%s\n' \"\$d\" | sed -n -E '/requested permissions:/,/(install|runtime) permissions:|User [0-9]+:/p' | grep -q TV_INPUT_HARDWARE && echo \$p;; *'grantedPermissions:'*) printf '%s\n' \"\$d\" | sed -n -E '/grantedPermissions:/,/(install|runtime) permissions:|User [0-9]+:/p' | grep -q TV_INPUT_HARDWARE && echo \$p;; *'Service Resolver Table:'*) printf '%s\n' \"\$d\" | grep -q 'android.media.tv.TvInputService' && echo \$p;; *'Unable to find'*) :;; *'hung system process'*) echo \"HUNG \$p\";; *\"Package [\$p]\"*) [ \"\${s:-0}\" -ge 23 ] 2>/dev/null || echo \"NOCHK \$p\";; *) echo \"NOCHK \$p\";; esac; done; true" \
-      </dev/null 2>/dev/null | tr -d '\r')"; then
+    "s=\$(getprop ro.build.version.sdk); for p in $NAMES; do d=\$(dumpsys package \$p 2>/dev/null); case \$d in *'requested permissions:'*) printf '%s\n' \"\$d\" | sed -n -E '/requested permissions:/,/(install|runtime) permissions:|User [0-9]+:/p' | grep -q TV_INPUT_HARDWARE && echo \$p;; *'grantedPermissions:'*) printf '%s\n' \"\$d\" | sed -n -E '/grantedPermissions:/,/(install|runtime) permissions:|User [0-9]+:/p' | grep -q TV_INPUT_HARDWARE && echo \$p;; *'Service Resolver Table:'*) printf '%s\n' \"\$d\" | grep -q 'android.media.tv.TvInputService' && echo \$p;; *'Unable to find'*) :;; *'hung system process'*) echo \"HUNG \$p\";; *\"Package [\$p]\"*) [ \"\${s:-0}\" -ge 23 ] 2>/dev/null || echo \"NOCHK \$p\";; *) echo \"NOCHK \$p\";; esac; done; true" \
+    </dev/null 2>/dev/null | tr -d '\r')"; then
     # Packages whose dump shows neither block: keep them enabled (a black input is easy to blame on
     # the cable, and the ports are the one thing the owner cannot test from here) and say why.
     # Dumps switched off by the watchdog: every package answers the same, and the cure is a reboot,
@@ -368,8 +378,8 @@ if [ -n "$PKGS" ] && [ -z "${HANDLERS_ALLOW:-}" ]; then
   Q='cmd package query-activities --brief'
   # The two lists are split at the "==" line; `; true` so a firmware without a match still answers.
   if HANDLERS="$("$PY" -I tools/tv.py \
-      "$Q -a android.intent.action.VIEW -t vnd.android.cursor.item/channel 2>/dev/null; echo ==; $Q -a android.settings.SETTINGS 2>/dev/null; true" \
-      </dev/null 2>/dev/null | tr -d '\r')"; then
+    "$Q -a android.intent.action.VIEW -t vnd.android.cursor.item/channel 2>/dev/null; echo ==; $Q -a android.settings.SETTINGS 2>/dev/null; true" \
+    </dev/null 2>/dev/null | tr -d '\r')"; then
     NAME_RE='s#^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+)/.*#\1#p'
     INPUT_APPS="$(printf '%s\n' "$HANDLERS" | sed '/^==$/,$d' | sed -n -E "$NAME_RE" | sort -u)"
     SETTINGS_APPS="$(printf '%s\n' "$HANDLERS" | sed '1,/^==$/d' | sed -n -E "$NAME_RE" | sort -u)"
@@ -431,8 +441,8 @@ fi
 # not run; the batch itself went through.
 STILL_ON=""
 if [ -n "$PKGS" ]; then
-  ENABLED="$("$PY" -I tools/tv.py 'pm list packages -e --user 0' 2>/dev/null | tr -d '\r' \
-    | sed -n -E 's/^package:([^[:space:]]+).*/\1/p')" || ENABLED=""
+  ENABLED="$("$PY" -I tools/tv.py 'pm list packages -e --user 0' 2>/dev/null | tr -d '\r' |
+    sed -n -E 's/^package:([^[:space:]]+).*/\1/p')" || ENABLED=""
   if [ -z "$ENABLED" ]; then
     echo "Could not check which listed packages are still enabled: tv.py failed, or the TV listed" \
       "no package for 'pm list packages -e --user 0'. Compare 'pm list packages -d --user 0'" \
@@ -441,7 +451,8 @@ if [ -n "$PKGS" ]; then
     # Whole names, in the list's order, each once.
     STILL_ON="$(printf '%s\n' "$PKGS" | grep -xF "$ENABLED" | awk '!seen[$0]++' || true)"
     if [ -n "$STILL_ON" ]; then
-      { echo "Still enabled after this run, although the list disables them:"
+      {
+        echo "Still enabled after this run, although the list disables them:"
         printf '%s\n' "$STILL_ON" | sed 's/^/  /'
         if [ "$BATCH_RC" -ne 0 ]; then
           echo "The batch stopped early (above), so these were not sent, or their answer was lost. Once"
@@ -454,7 +465,8 @@ if [ -n "$PKGS" ]; then
           echo "more after a reboot. If every listed package stays enabled, this firmware refuses"
           echo "pm disable-user: stop there and say so (docs/TROUBLESHOOTING.md,"
           echo "\"Every way of disabling a package is refused\")."
-        fi; } >&2
+        fi
+      } >&2
     fi
   fi
 fi

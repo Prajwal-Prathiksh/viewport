@@ -199,6 +199,10 @@ same history in the repository.
 ## Everyday commands
 
 ```sh
+# Style: format Java, shaders, shell and Python in place, or check them the way CI does (make dev installs the tools)
+make format
+make lint
+
 # Launcher: check, build and install. HOME_KEY_SERVICE=1 keeps the remote's button helper on.
 (cd launcher && ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease)
 (cd launcher && HOME_KEY_SERVICE=1 SKIP_BUILD=1 ./build-and-install.sh)

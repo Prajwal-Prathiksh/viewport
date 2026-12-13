@@ -1,5 +1,15 @@
 plugins {
     id 'com.android.application'
+    id 'com.diffplug.spotless'
+}
+
+// Java style, checked by CI with spotlessCheck and applied by `make format` (spotlessApply). palantir-java-format
+// keeps the 4-space indent and 120 columns the code already used; google-java-format would wrap at 100.
+spotless {
+    java {
+        target 'src/**/*.java'
+        palantirJavaFormat('2.103.0')
+    }
 }
 
 android {

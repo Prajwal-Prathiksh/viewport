@@ -18,7 +18,6 @@ import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -38,6 +37,7 @@ final class InputsMenu {
     /** Hands the popup's window and its entrance to Home, which keeps one popup open at a time. */
     interface Host {
         PopupWindow popup(View panel, int width);
+
         void rise(PopupWindow popup, View panel, int right, int bottom);
     }
 
@@ -91,7 +91,8 @@ final class InputsMenu {
         int eq = sourcePanelExtra.indexOf('=');
         if (eq > 0) {
             try {
-                i.putExtra(sourcePanelExtra.substring(0, eq).trim(),
+                i.putExtra(
+                        sourcePanelExtra.substring(0, eq).trim(),
                         Integer.parseInt(sourcePanelExtra.substring(eq + 1).trim()));
             } catch (NumberFormatException ignored) {
             }
@@ -148,7 +149,8 @@ final class InputsMenu {
         Integer source = mappedSource(sourceId);
         if (source != null && source >= 0 && !inputAction.isEmpty()) {
             try {
-                activity.startActivity(inputActionIntent().putExtra("input", source.intValue())
+                activity.startActivity(inputActionIntent()
+                        .putExtra("input", source.intValue())
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return;
             } catch (ActivityNotFoundException | SecurityException e) {
@@ -167,8 +169,10 @@ final class InputsMenu {
         }
         Uri uri = TvContract.buildChannelUriForPassthroughInput(inputId);
         Intent view = (inputUriScheme.isEmpty()
-                ? new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.cursor.item/channel")
-                : new Intent(Intent.ACTION_VIEW, uri.buildUpon().scheme(inputUriScheme).build()))
+                        ? new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.cursor.item/channel")
+                        : new Intent(
+                                Intent.ACTION_VIEW,
+                                uri.buildUpon().scheme(inputUriScheme).build()))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         // Aim it at the TV app first: apps installed later (a streaming app, a file manager) can claim the same
         // channel URI too, and with two or more handlers Android shows a chooser instead of the input (WhaleOS).
@@ -184,7 +188,8 @@ final class InputsMenu {
             return;
         } catch (ActivityNotFoundException | SecurityException e) {
             if (inputAction.isEmpty()) {
-                Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
+                Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT)
+                        .show();
                 return;
             }
         }
@@ -193,8 +198,8 @@ final class InputsMenu {
 
     /** `input_action` as an intent: an explicit component when it reads "package/.Activity", else an action. */
     private Intent inputActionIntent() {
-        ComponentName component = InputSources.isComponent(inputAction)
-                ? ComponentName.unflattenFromString(inputAction) : null;
+        ComponentName component =
+                InputSources.isComponent(inputAction) ? ComponentName.unflattenFromString(inputAction) : null;
         return component != null ? new Intent().setComponent(component) : new Intent(inputAction);
     }
     /** Dropdown menu under the Inputs pill: HDMI ports (with connection state), AV and Live TV. */
@@ -277,7 +282,8 @@ final class InputsMenu {
                     boolean better = tunerId == null
                             || (hw && !tunerIsHw)
                             || (hw == tunerIsHw && tunerIsAnalog && !analog)
-                            || (hw == tunerIsHw && analog == tunerIsAnalog
+                            || (hw == tunerIsHw
+                                    && analog == tunerIsAnalog
                                     && info.getId().compareTo(tunerId) < 0);
                     if (better) {
                         tunerId = info.getId();
@@ -296,7 +302,9 @@ final class InputsMenu {
                 boolean hdmi = info.getType() == TvInputInfo.TYPE_HDMI;
                 if (hdmi && !label.toUpperCase(Locale.ROOT).contains("HDMI")) label = "HDMI " + label;
                 CharSequence custom = InputNames.tidy(info.loadCustomLabel(activity));
-                boolean named = custom != null && custom.length() > 0 && !custom.toString().equals(label);
+                boolean named = custom != null
+                        && custom.length() > 0
+                        && !custom.toString().equals(label);
                 if (!hdmi && rows.getChildCount() > 0 && !sawNonHdmi) {
                     View line = addSeparator(rows);
                     if (connectedOnly) fold(line, folded);
@@ -314,7 +322,8 @@ final class InputsMenu {
                         deviceLabel = InputRows.withTag(deviceLabel, galleryCfg.inputLabel(label));
                         final String deviceId = device.getId();
                         int state = hdmiStateBogus && !inputsCecStateOnly ? -1 : tim.getInputState(deviceId);
-                        View row = addInputRow(rows, popup, R.drawable.ic_input, deviceLabel, state, () -> openInput(deviceId));
+                        View row = addInputRow(
+                                rows, popup, R.drawable.ic_input, deviceLabel, state, () -> openInput(deviceId));
                         if (connectedOnly && InputFold.folds(true, state)) fold(row, folded);
                     }
                     continue;
@@ -328,8 +337,8 @@ final class InputsMenu {
                 // Analog AV jacks have no hotplug detection, and some TVs report them as always connected
                 // (TCL Smart TV Pro G03 says "Connected" with nothing plugged in), so AV rows show no state.
                 int state = !hdmi || hdmiStateBogus ? -1 : tim.getInputState(id);
-                View row = addInputRow(rows, popup, hdmi ? R.drawable.ic_input : R.drawable.ic_av, label, state,
-                        () -> openInput(id));
+                View row = addInputRow(
+                        rows, popup, hdmi ? R.drawable.ic_input : R.drawable.ic_av, label, state, () -> openInput(id));
                 if (connectedOnly && InputFold.folds(hdmi, state)) fold(row, folded);
                 if (extra != null) InputRows.addSubtitle(row, extra[1]);
             }
@@ -338,7 +347,12 @@ final class InputsMenu {
             TvInputInfo airPlay = InputRows.airPlay(activity, inputs);
             if (airPlay != null) {
                 final String airPlayId = airPlay.getId();
-                View row = addInputRow(rows, popup, R.drawable.ic_airplay, activity.getString(R.string.input_airplay), -1,
+                View row = addInputRow(
+                        rows,
+                        popup,
+                        R.drawable.ic_airplay,
+                        activity.getString(R.string.input_airplay),
+                        -1,
                         () -> openInput(airPlayId));
                 InputRows.addSubtitle(row, activity.getString(R.string.input_airplay_hint));
             }
@@ -353,7 +367,10 @@ final class InputsMenu {
                 for (View f : folded) f.setVisibility(View.VISIBLE);
                 rows.removeView(more);
                 for (View f : folded) {
-                    if (f.isFocusable()) { f.requestFocus(); break; }
+                    if (f.isFocusable()) {
+                        f.requestFocus();
+                        break;
+                    }
                 }
             });
             rows.addView(more);
@@ -361,18 +378,21 @@ final class InputsMenu {
         // Coocaa OS registers nothing with TvInputManager; com.skyworth.tv lists its sources instead.
         if (rows.getChildCount() == 0) {
             for (CoocaaSources.Source s : coocaa) {
-                int icon = "HDMI".equals(s.name) ? R.drawable.ic_input
+                int icon = "HDMI".equals(s.name)
+                        ? R.drawable.ic_input
                         : "VOD".equals(s.name) ? R.drawable.ic_livetv : R.drawable.ic_av;
                 addInputRow(rows, popup, icon, s.label, -1, () -> {
                     if (!CoocaaSources.open(activity, s)) {
-                        Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(activity, R.string.not_available, Toast.LENGTH_SHORT)
+                                .show();
                     }
                 });
             }
         }
         // Nothing to list where there is no TvInputManager: the TV's own source panel switches inputs.
         if (rows.getChildCount() == 0 && !sourcePanelService.isEmpty()) {
-            addInputRow(rows, popup, R.drawable.ic_input, activity.getString(R.string.inputs), -1, this::openSourcePanel);
+            addInputRow(
+                    rows, popup, R.drawable.ic_input, activity.getString(R.string.inputs), -1, this::openSourcePanel);
         }
         Intent liveTv = liveTvIntent();
         if (liveTv != null && tunerId != null) {
@@ -386,7 +406,9 @@ final class InputsMenu {
             // If the configured input is absent, tunerId stays null and the app opens normally.
             boolean configured = !liveTvInputId.isEmpty() && !rootChannel;
             Intent tuned = new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(configured ? TvContract.buildChannelsUriForInput(tunerId)
+                    .setDataAndType(
+                            configured
+                                    ? TvContract.buildChannelsUriForInput(tunerId)
                                     : TvContract.buildChannelUriForPassthroughInput(tunerId),
                             configured ? TvContract.Channels.CONTENT_TYPE : TvContract.Channels.CONTENT_ITEM_TYPE)
                     .setPackage(liveTvPkg);
@@ -395,14 +417,22 @@ final class InputsMenu {
                 // On some MediaTek sets the tuner passthrough URI leaves the app's HDMI source selected.
                 // The stock launcher addresses the same activity with the root channel URI instead (#1941).
                 liveTv = rootChannel
-                        ? new Intent(Intent.ACTION_VIEW).setData(TvContract.Channels.CONTENT_URI).setComponent(handler)
+                        ? new Intent(Intent.ACTION_VIEW)
+                                .setData(TvContract.Channels.CONTENT_URI)
+                                .setComponent(handler)
                         : tuned;
             }
         }
         if (liveTv != null) {
             if (rows.getChildCount() > 0) addSeparator(rows);
             final Intent liveTvIntent = liveTv;
-            addInputRow(rows, popup, R.drawable.ic_livetv, activity.getString(R.string.live_tv), -1, () -> open(liveTvIntent));
+            addInputRow(
+                    rows,
+                    popup,
+                    R.drawable.ic_livetv,
+                    activity.getString(R.string.live_tv),
+                    -1,
+                    () -> open(liveTvIntent));
         }
         if (rows.getChildCount() == 0) {
             Toast.makeText(activity, R.string.no_inputs, Toast.LENGTH_SHORT).show();
@@ -413,11 +443,14 @@ final class InputsMenu {
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         popup.setWidth(Math.max(width, Math.min(panel.getMeasuredWidth(), (int) (360 * density))));
 
-        styleGlass(panel, rows);   // the rows added since
+        styleGlass(panel, rows); // the rows added since
         host.rise(popup, panel, right, bottom);
         for (int i = 0; i < rows.getChildCount(); i++) {
             View child = rows.getChildAt(i);
-            if (child.getVisibility() == View.VISIBLE && child.isFocusable()) { child.requestFocus(); break; }
+            if (child.getVisibility() == View.VISIBLE && child.isFocusable()) {
+                child.requestFocus();
+                break;
+            }
         }
     }
 
@@ -441,7 +474,8 @@ final class InputsMenu {
     private View addSeparator(LinearLayout rows) {
         View line = new View(activity);
         line.setBackgroundColor(0x1FFFFFFF);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) density);
+        LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) density);
         int m = (int) (6 * density), h = (int) (12 * density);
         lp.setMargins(h, m, h, m);
         rows.addView(line, lp);
@@ -449,7 +483,8 @@ final class InputsMenu {
     }
 
     /** One row: icon, name and, when the TV reports a definite one, the connection state; OK closes the menu first. */
-    private View addInputRow(LinearLayout rows, PopupWindow popup, int iconRes, String title, int state, Runnable action) {
+    private View addInputRow(
+            LinearLayout rows, PopupWindow popup, int iconRes, String title, int state, Runnable action) {
         View row = activity.getLayoutInflater().inflate(R.layout.item_input, rows, false);
         ((ImageView) row.findViewById(R.id.icon)).setImageResource(iconRes);
         ((TextView) row.findViewById(R.id.title)).setText(title);

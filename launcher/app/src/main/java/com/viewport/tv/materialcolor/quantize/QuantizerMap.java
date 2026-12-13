@@ -21,22 +21,22 @@ import java.util.Map;
 
 /** Creates a dictionary with keys of colors, and values of count of the color */
 public final class QuantizerMap implements Quantizer {
-  Map<Integer, Integer> colorToCount;
+    Map<Integer, Integer> colorToCount;
 
-  @Override
-  public QuantizerResult quantize(int[] pixels, int colorCount) {
-    PixelCounts pixelCounts = new PixelCounts(pixels);
-    int[] colors = pixelCounts.colors();
-    int[] counts = pixelCounts.counts();
-    final Map<Integer, Integer> pixelByCount = new LinkedHashMap<>();
-    for (int i = 0; i < pixelCounts.size(); i++) {
-      pixelByCount.put(colors[i], counts[i]);
+    @Override
+    public QuantizerResult quantize(int[] pixels, int colorCount) {
+        PixelCounts pixelCounts = new PixelCounts(pixels);
+        int[] colors = pixelCounts.colors();
+        int[] counts = pixelCounts.counts();
+        final Map<Integer, Integer> pixelByCount = new LinkedHashMap<>();
+        for (int i = 0; i < pixelCounts.size(); i++) {
+            pixelByCount.put(colors[i], counts[i]);
+        }
+        colorToCount = pixelByCount;
+        return new QuantizerResult(pixelByCount);
     }
-    colorToCount = pixelByCount;
-    return new QuantizerResult(pixelByCount);
-  }
 
-  public Map<Integer, Integer> getColorToCount() {
-    return colorToCount;
-  }
+    public Map<Integer, Integer> getColorToCount() {
+        return colorToCount;
+    }
 }

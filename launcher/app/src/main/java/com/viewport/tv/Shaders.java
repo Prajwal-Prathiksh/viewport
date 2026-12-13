@@ -1,7 +1,6 @@
 package com.viewport.tv;
 
 import android.content.res.AssetManager;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -15,7 +14,7 @@ import java.nio.charset.StandardCharsets;
  * glslangValidator in CI; keep the two in step.
  */
 final class Shaders {
-    private Shaders() { }
+    private Shaders() {}
 
     /** Any thread; a missing or unreadable file is a packaging bug, so it throws rather than drawing nothing. */
     static String load(AssetManager assets, String name, String defines) {

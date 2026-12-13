@@ -14,8 +14,7 @@ final class LauncherLocale {
     // Subtags after the language, so "sr-Latn" and "ar-EG-u-nu-latn" (Arabic with Western digits) pass too.
     private static final Pattern TAG = Pattern.compile("[a-z]{2,3}(-[A-Za-z0-9]{1,8})*");
 
-    private LauncherLocale() {
-    }
+    private LauncherLocale() {}
 
     /** The Locale for a config tag such as "vi", "pt-BR" or "ar-EG-u-nu-latn", or null for "" or anything that is not a plain tag. */
     static Locale parse(String tag) {

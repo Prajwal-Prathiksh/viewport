@@ -8,8 +8,7 @@ import android.widget.TextClock;
 
 /** clock_format: "12" or "24" makes the launcher's clocks use that format whatever the TV is set to; else the TV's. */
 final class ClockFormat {
-    private ClockFormat() {
-    }
+    private ClockFormat() {}
 
     /** Every TextClock under root: its 12- and 24-hour patterns become the chosen one's (the AM/PM clock follows). */
     static void apply(View root, String mode) {
@@ -17,8 +16,9 @@ final class ClockFormat {
             TextClock c = (TextClock) root;
             // The clock's own patterns, kept the first time, so the Settings panel can switch back and forth.
             Object kept = c.getTag(R.id.clock_patterns);
-            CharSequence[] own = kept instanceof CharSequence[] ? (CharSequence[]) kept
-                    : new CharSequence[]{c.getFormat12Hour(), c.getFormat24Hour()};
+            CharSequence[] own = kept instanceof CharSequence[]
+                    ? (CharSequence[]) kept
+                    : new CharSequence[] {c.getFormat12Hour(), c.getFormat24Hour()};
             if (!"12".equals(mode) && !"24".equals(mode)) {
                 if (kept == null) return;
                 c.setFormat12Hour(own[0]);

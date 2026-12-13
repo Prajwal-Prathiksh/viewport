@@ -1,5 +1,6 @@
-# ruff for tools/ and scripts/, run by CI. Only the checks that catch real faults: syntax errors and pyflakes
-# (undefined names, unused imports and variables). tools/ is cleanyourtv's code, kept as it is, so style rules
-# would only produce churn there.
+# ruff for tools/ and scripts/, run by `make lint` and CI. Lint keeps to the checks that catch real faults: syntax
+# errors and pyflakes (undefined names, unused imports and variables); `ruff format` settles the style.
+line-length = 120
+
 [lint]
 select = ["E9", "F"]

@@ -1,15 +1,16 @@
 package com.viewport.tv;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
 import android.accessibilityservice.AccessibilityService;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.Test;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 public class RemoteKeysTest {
     // Key names resolved by a stand-in: android.view.KeyEvent isn't available in JVM tests.
@@ -27,7 +28,8 @@ public class RemoteKeysTest {
         return RemoteKeys.parseHoldAppKeys(Arrays.asList(entries), RemoteKeysTest::keyCode);
     }
 
-    @Test public void inFrontMatchesTheTargetsPackageOnly() {
+    @Test
+    public void inFrontMatchesTheTargetsPackageOnly() {
         assertTrue(RemoteKeys.inFront("com.vt.tv.tvcenter", "com.vt.tv.tvcenter"));
         assertTrue(RemoteKeys.inFront("io.github.maxhayim.brightness/.QuickActivity", "io.github.maxhayim.brightness"));
         assertFalse(RemoteKeys.inFront("com.vt.tv.tvcenter", "com.viewport.tv"));
@@ -37,7 +39,8 @@ public class RemoteKeysTest {
     }
 
     // Both helpers pick a tap's target here, so InputKeyService cannot open the usual app over a "front:" entry.
-    @Test public void tapPicksTheFrontEntryOnlyWhileTheButtonsAppIsInFront() {
+    @Test
+    public void tapPicksTheFrontEntryOnlyWhileTheButtonsAppIsInFront() {
         String before = RemoteKeys.frontPackage;
         try {
             RemoteKeys.frontPackage = "com.vt.tv.tvcenter";
@@ -53,50 +56,62 @@ public class RemoteKeysTest {
         }
     }
 
-    @Test public void frontEntriesAreReadApartFromTheRest() {
-        List<String> entries = Arrays.asList("172:com.vt.tv.tvcenter", "front:172:guide:com.vt.tv.tvcenter",
-                "front:scan:490:com.wbd.hbomax", "hold:172:a.b");
-        assertEquals("com.vt.tv.tvcenter", RemoteKeys.parseAppKeys(entries, RemoteKeysTest::keyCode).get(172));
+    @Test
+    public void frontEntriesAreReadApartFromTheRest() {
+        List<String> entries = Arrays.asList(
+                "172:com.vt.tv.tvcenter",
+                "front:172:guide:com.vt.tv.tvcenter",
+                "front:scan:490:com.wbd.hbomax",
+                "hold:172:a.b");
+        assertEquals(
+                "com.vt.tv.tvcenter",
+                RemoteKeys.parseAppKeys(entries, RemoteKeysTest::keyCode).get(172));
         Map<Integer, String> front = RemoteKeys.parseFrontAppKeys(entries, RemoteKeysTest::keyCode);
         assertEquals(1, front.size());
         assertEquals("guide:com.vt.tv.tvcenter", front.get(172));
-        assertEquals("com.wbd.hbomax", RemoteKeys.parseFrontAppScancodes(entries).get(490));
+        assertEquals(
+                "com.wbd.hbomax", RemoteKeys.parseFrontAppScancodes(entries).get(490));
         assertTrue(RemoteKeys.parseAppScancodes(entries).isEmpty());
     }
 
-    @Test public void guideTargetNamesItsPackage() {
+    @Test
+    public void guideTargetNamesItsPackage() {
         assertEquals("com.vt.tv.tvcenter", RemoteKeys.guidePackage("guide:com.vt.tv.tvcenter"));
         assertNull(RemoteKeys.guidePackage("guide:"));
         assertNull(RemoteKeys.guidePackage("com.vt.tv.tvcenter"));
         assertNull(RemoteKeys.guidePackage(null));
     }
 
-    @Test public void keyNamesWorkLikeNumbers() {
+    @Test
+    public void keyNamesWorkLikeNumbers() {
         Map<Integer, String> keys = parse("KEYCODE_BUTTON_3:com.google.android.youtube.tv", "KEYCODE_NOT_A_KEY:a.b");
         assertEquals(1, keys.size());
         assertEquals("com.google.android.youtube.tv", keys.get(190));
     }
 
-    @Test public void keycodeAndPackage() {
-        Map<Integer, String> keys = parse(
-                "190:com.google.android.youtube.tv", " 193 : com.netflix.ninja ");
+    @Test
+    public void keycodeAndPackage() {
+        Map<Integer, String> keys = parse("190:com.google.android.youtube.tv", " 193 : com.netflix.ninja ");
         assertEquals(2, keys.size());
         assertEquals("com.google.android.youtube.tv", keys.get(190));
         assertEquals("com.netflix.ninja", keys.get(193));
     }
 
-    @Test public void badEntriesAreSkipped() {
-        Map<Integer, String> keys = parse(
-                "com.google.android.youtube.tv", "youtube:com.google.android.youtube.tv", "190:", "");
+    @Test
+    public void badEntriesAreSkipped() {
+        Map<Integer, String> keys =
+                parse("com.google.android.youtube.tv", "youtube:com.google.android.youtube.tv", "190:", "");
         assertTrue(keys.isEmpty());
     }
 
-    @Test public void theLastEntryForAKeycodeWins() {
+    @Test
+    public void theLastEntryForAKeycodeWins() {
         Map<Integer, String> keys = parse("190:a.b", "190:c.d");
         assertEquals("c.d", keys.get(190));
     }
 
-    @Test public void scancodeEntries() {
+    @Test
+    public void scancodeEntries() {
         java.util.List<String> entries = Arrays.asList(
                 "scan:490:com.wbd.hbomax", " scan : 491 : a.b ", "scan:x:a.b", "scan:12:", "190:c.d", "scan:491:e.f");
         Map<Integer, String> scans = RemoteKeys.parseAppScancodes(entries);
@@ -108,20 +123,30 @@ public class RemoteKeysTest {
         // and the keycode parser leaves scancode entries alone
         assertEquals(1, parse(entries.toArray(new String[0])).size());
     }
-    @Test public void inputTargets() {
+
+    @Test
+    public void inputTargets() {
         String hdmi = "com.tcl.tvinput/.passthroughinput.TvPassThroughService/HW1413743104";
         Map<Integer, String> keys = parse("4062:input:" + hdmi);
         assertEquals(hdmi, RemoteKeys.inputId(keys.get(4062)));
-        assertEquals(hdmi, RemoteKeys.inputId(RemoteKeys.parseAppScancodes(
-                java.util.Arrays.asList("scan:586:input:" + hdmi)).get(586)));
+        assertEquals(
+                hdmi,
+                RemoteKeys.inputId(RemoteKeys.parseAppScancodes(java.util.Arrays.asList("scan:586:input:" + hdmi))
+                        .get(586)));
         assertEquals(null, RemoteKeys.inputId("com.netflix.ninja"));
         assertEquals(null, RemoteKeys.inputId("input: "));
     }
 
-    @Test public void holdEntriesGetTheirOwnMap() {
+    @Test
+    public void holdEntriesGetTheirOwnMap() {
         Map<Integer, String> holds = parseHold(
-                "hold:KEYCODE_BUTTON_8:org.xbmc.kodi", " hold:190:a.b ", "hold:KEYCODE_NOT_A_KEY:x.y",
-                "hold:195:", "190:c.d", "hold:scan:490:d.e", "hold:");
+                "hold:KEYCODE_BUTTON_8:org.xbmc.kodi",
+                " hold:190:a.b ",
+                "hold:KEYCODE_NOT_A_KEY:x.y",
+                "hold:195:",
+                "190:c.d",
+                "hold:scan:490:d.e",
+                "hold:");
         assertEquals(2, holds.size());
         assertEquals("org.xbmc.kodi", holds.get(195));
         assertEquals("a.b", holds.get(190));
@@ -129,14 +154,16 @@ public class RemoteKeysTest {
         assertTrue(parse("hold:190:a.b").isEmpty());
     }
 
-    @Test public void holdScancodeEntries() {
-        Map<Integer, String> scans = RemoteKeys.parseHoldAppScancodes(Arrays.asList(
-                "hold:scan:490:com.wbd.hbomax", "hold:scan:491:", "hold:190:a.b", "scan:492:c.d"));
+    @Test
+    public void holdScancodeEntries() {
+        Map<Integer, String> scans = RemoteKeys.parseHoldAppScancodes(
+                Arrays.asList("hold:scan:490:com.wbd.hbomax", "hold:scan:491:", "hold:190:a.b", "scan:492:c.d"));
         assertEquals(1, scans.size());
         assertEquals("com.wbd.hbomax", scans.get(490));
     }
 
-    @Test public void holdTimePicksTheHoldApp() {
+    @Test
+    public void holdTimePicksTheHoldApp() {
         assertEquals("hold.app", RemoteKeys.target("app", "hold.app", RemoteKeys.HOLD_MS));
         assertEquals("hold.app", RemoteKeys.target("app", "hold.app", 5000));
         assertEquals("app", RemoteKeys.target("app", "hold.app", RemoteKeys.HOLD_MS - 1));
@@ -144,18 +171,22 @@ public class RemoteKeysTest {
         assertNull(RemoteKeys.target(null, "hold.app", 0));
     }
 
-    @Test public void inputsTargetKeptForAScancode() {
+    @Test
+    public void inputsTargetKeptForAScancode() {
         Map<Integer, String> scans = RemoteKeys.parseAppScancodes(Arrays.asList("scan:365:inputs"));
         assertEquals(RemoteKeys.INPUTS, scans.get(365));
         assertNull(RemoteKeys.inputId(RemoteKeys.INPUTS));
     }
 
-    @Test public void actionWordsAreTargets() {
+    @Test
+    public void actionWordsAreTargets() {
         Map<Integer, String> keys = parse("190:mute", "KEYCODE_BUTTON_8:screensaver");
         assertEquals("mute", keys.get(190));
         assertEquals("screensaver", keys.get(195));
         assertEquals("sleep", parseHold("hold:190:sleep").get(190));
-        for (String word : new String[] {"back", "home", "recents", "mute", "sleep", "screensaver", "settings", "wifi", "library", "ignore"}) {
+        for (String word : new String[] {
+            "back", "home", "recents", "mute", "sleep", "screensaver", "settings", "wifi", "library", "ignore"
+        }) {
             assertTrue(word, RemoteKeys.isAction(word));
         }
         assertFalse(RemoteKeys.isAction("com.netflix.ninja"));
@@ -163,7 +194,8 @@ public class RemoteKeysTest {
         assertFalse(RemoteKeys.isAction("Mute"));
     }
 
-    @Test public void globalActions() {
+    @Test
+    public void globalActions() {
         assertEquals(AccessibilityService.GLOBAL_ACTION_BACK, RemoteKeys.globalAction("back", 26));
         assertEquals(AccessibilityService.GLOBAL_ACTION_HOME, RemoteKeys.globalAction("home", 26));
         assertEquals(AccessibilityService.GLOBAL_ACTION_RECENTS, RemoteKeys.globalAction("recents", 26));
@@ -174,7 +206,8 @@ public class RemoteKeysTest {
         assertEquals(0, RemoteKeys.globalAction("com.netflix.ninja", 34));
     }
 
-    @Test public void anInputTargetIsNotAnActivity() {
+    @Test
+    public void anInputTargetIsNotAnActivity() {
         // Its id has slashes, but it must reach the passthrough branch, not ComponentName.unflattenFromString().
         assertFalse(RemoteKeys.isActivity("input:com.tcl.tvinput/.passthroughinput.TvPassThroughService/HW1413744640"));
         assertTrue(RemoteKeys.isActivity("io.github.maxhayim.brightness/.QuickActivity"));
@@ -188,8 +221,15 @@ public class RemoteKeysTest {
         final List<Runnable> holds = new ArrayList<>();
         final List<String> opened = new ArrayList<>();
         final RemoteKeys.Presses presses = new RemoteKeys.Presses(new RemoteKeys.Presses.Timer() {
-            @Override public void post(Runnable hold, long delayMs) { holds.add(hold); }
-            @Override public void cancel(Runnable hold) { holds.remove(hold); }
+            @Override
+            public void post(Runnable hold, long delayMs) {
+                holds.add(hold);
+            }
+
+            @Override
+            public void cancel(Runnable hold) {
+                holds.remove(hold);
+            }
         });
 
         void down(String button, long at, String holdApp) {
@@ -212,7 +252,8 @@ public class RemoteKeysTest {
         }
     }
 
-    @Test public void chordedKeysKeepTheirOwnHold() {
+    @Test
+    public void chordedKeysKeepTheirOwnHold() {
         Remote remote = new Remote();
         remote.down("1:190:0", 1000, "a.hold");
         remote.down("1:191:0", 1100, "b.hold");
@@ -223,7 +264,8 @@ public class RemoteKeysTest {
         assertEquals(Arrays.asList("a.tap", "b.hold"), remote.opened);
     }
 
-    @Test public void holdsOnTwoDevicesStayApart() {
+    @Test
+    public void holdsOnTwoDevicesStayApart() {
         Remote remote = new Remote();
         remote.down("1:190:0", 1000, "hold");
         remote.holdTimeout();
@@ -234,7 +276,8 @@ public class RemoteKeysTest {
         assertEquals(Arrays.asList("hold", "hold"), remote.opened);
     }
 
-    @Test public void bothServicesAnswerEachPressOnce() {
+    @Test
+    public void bothServicesAnswerEachPressOnce() {
         Remote remote = new Remote();
         // A tap, each event delivered to both services, in either order.
         remote.down("1:190:0", 1000, "hold");
@@ -251,7 +294,8 @@ public class RemoteKeysTest {
         assertTrue(remote.holds.isEmpty());
     }
 
-    @Test public void aCanceledUpOpensNothingAndDropsTheHold() {
+    @Test
+    public void aCanceledUpOpensNothingAndDropsTheHold() {
         Remote remote = new Remote();
         remote.down("1:190:0", 1000, "hold");
         remote.presses.up("1:190:0", 1200, 1000, true, "tap", "hold", remote.opened::add);
@@ -259,17 +303,19 @@ public class RemoteKeysTest {
         assertTrue(remote.opened.isEmpty());
     }
 
-    @Test public void aHelperUnboundBeforeTheHoldCancelsIt() {
+    @Test
+    public void aHelperUnboundBeforeTheHoldCancelsIt() {
         Remote remote = new Remote();
         remote.down("home", "1:190:0", 1000, "hold");
         remote.presses.release("home");
-        remote.presses.release("home");   // onUnbind, then onDestroy
+        remote.presses.release("home"); // onUnbind, then onDestroy
         remote.holdTimeout();
         assertTrue(remote.opened.isEmpty());
         assertTrue(remote.holds.isEmpty());
     }
 
-    @Test public void losingOneHelperLeavesTheHoldWithTheOther() {
+    @Test
+    public void losingOneHelperLeavesTheHoldWithTheOther() {
         Remote remote = new Remote();
         remote.down("home", "1:190:0", 1000, "hold");
         remote.down("input", "1:190:0", 1000, "hold");
@@ -279,7 +325,8 @@ public class RemoteKeysTest {
         assertEquals(Arrays.asList("input: hold"), remote.opened);
     }
 
-    @Test public void losingOneHelperKeepsTheOthersTap() {
+    @Test
+    public void losingOneHelperKeepsTheOthersTap() {
         Remote remote = new Remote();
         remote.down("home", "1:190:0", 1000, "hold");
         remote.down("input", "1:190:0", 1000, "hold");
@@ -289,7 +336,8 @@ public class RemoteKeysTest {
         assertEquals(Arrays.asList("tap"), remote.opened);
     }
 
-    @Test public void aHelperThatStopsFilteringReleasesItsHold() {
+    @Test
+    public void aHelperThatStopsFilteringReleasesItsHold() {
         // gamepad_passthrough drops the key filter when a controller connects: the UP never reaches that helper.
         Remote remote = new Remote();
         remote.down("home", "1:190:0", 1000, "hold");
@@ -300,7 +348,8 @@ public class RemoteKeysTest {
         assertTrue(remote.opened.isEmpty());
     }
 
-    @Test public void anUpAfterTheHoldWasReleasedOpensNothing() {
+    @Test
+    public void anUpAfterTheHoldWasReleasedOpensNothing() {
         Remote remote = new Remote();
         remote.down("home", "1:190:0", 1000, "hold");
         remote.presses.release("home");
@@ -312,7 +361,8 @@ public class RemoteKeysTest {
         assertEquals(Arrays.asList("tap"), remote.opened);
     }
 
-    @Test public void releasingAHelperLeavesAnotherButtonsHoldAlone() {
+    @Test
+    public void releasingAHelperLeavesAnotherButtonsHoldAlone() {
         Remote remote = new Remote();
         remote.down("home", "1:190:0", 1000, "a.hold");
         remote.down("input", "1:191:0", 1100, "b.hold");
@@ -321,17 +371,19 @@ public class RemoteKeysTest {
         assertEquals(Arrays.asList("input: b.hold"), remote.opened);
     }
 
-    @Test public void anUpWithoutItsDownUsesTheEventsDownTime() {
+    @Test
+    public void anUpWithoutItsDownUsesTheEventsDownTime() {
         Remote remote = new Remote();
         remote.up("1:190:0", 1100, 1000, "tap", "hold");
         remote.up("1:191:0", 1700, 1000, "tap", "hold");
         assertEquals(Arrays.asList("tap", "hold"), remote.opened);
     }
 
-    @Test public void channelKeysAreChannelUpAndDownOnly() {
-        assertTrue(RemoteKeys.isChannelKey(166));   // KEYCODE_CHANNEL_UP
-        assertTrue(RemoteKeys.isChannelKey(167));   // KEYCODE_CHANNEL_DOWN
-        assertFalse(RemoteKeys.isChannelKey(170));  // KEYCODE_TV
-        assertFalse(RemoteKeys.isChannelKey(24));   // KEYCODE_VOLUME_UP
+    @Test
+    public void channelKeysAreChannelUpAndDownOnly() {
+        assertTrue(RemoteKeys.isChannelKey(166)); // KEYCODE_CHANNEL_UP
+        assertTrue(RemoteKeys.isChannelKey(167)); // KEYCODE_CHANNEL_DOWN
+        assertFalse(RemoteKeys.isChannelKey(170)); // KEYCODE_TV
+        assertFalse(RemoteKeys.isChannelKey(24)); // KEYCODE_VOLUME_UP
     }
 }

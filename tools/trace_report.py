@@ -18,6 +18,7 @@ For a start (cold, coldsys, home and custom traces) it reports the time from the
 inside that, and the frames drawn and deadlines missed in the 1.5 s after. For nav traces it reports
 frame times and missed deadlines over the whole recording.
 """
+
 import argparse
 import fnmatch
 import json
@@ -32,13 +33,24 @@ PACKAGE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$")
 WINDOW_NS = 1_500_000_000
 MS = 1e6
 
-START_METRICS = [("first frame", "start to first frame drawn (ms)"), ("bindApplication", "bindApplication (ms)"),
-                 ("activityStart", "onCreate (activityStart, ms)"), ("onStart", "onStart (performStart, ms)"),
-                 ("onResume", "onResume (activityResume, ms)"), ("first traversal", "first layout and draw (ms)"),
-                 ("frames", "frames drawn in 1.5 s"), ("missed", "frames that missed their deadline in 1.5 s")]
-NAV_METRICS = [("frames", "frames drawn"), ("frame median", "frame time, median (ms)"),
-               ("frame p90", "frame time, 90th percentile (ms)"), ("draw median", "RenderThread draw, median (ms)"),
-               ("gpu median", "waiting for the GPU, median (ms)"), ("missed", "frames that missed their deadline")]
+START_METRICS = [
+    ("first frame", "start to first frame drawn (ms)"),
+    ("bindApplication", "bindApplication (ms)"),
+    ("activityStart", "onCreate (activityStart, ms)"),
+    ("onStart", "onStart (performStart, ms)"),
+    ("onResume", "onResume (activityResume, ms)"),
+    ("first traversal", "first layout and draw (ms)"),
+    ("frames", "frames drawn in 1.5 s"),
+    ("missed", "frames that missed their deadline in 1.5 s"),
+]
+NAV_METRICS = [
+    ("frames", "frames drawn"),
+    ("frame median", "frame time, median (ms)"),
+    ("frame p90", "frame time, 90th percentile (ms)"),
+    ("draw median", "RenderThread draw, median (ms)"),
+    ("gpu median", "waiting for the GPU, median (ms)"),
+    ("missed", "frames that missed their deadline"),
+]
 
 
 def one(q, sql, default=None):
@@ -54,14 +66,18 @@ def threads(q, package):
     upid = one(q, f"select upid from process where name = '{package}' order by upid desc limit 1")
     if upid is None:
         return None, None, None
-    main = one(q, f"select utid from thread join process using(upid) where thread.upid = {upid} and thread.tid = process.pid")
+    main = one(
+        q, f"select utid from thread join process using(upid) where thread.upid = {upid} and thread.tid = process.pid"
+    )
     render = one(q, f"select utid from thread where upid = {upid} and name = 'RenderThread' order by utid limit 1")
     return upid, main, render
 
 
 def slices(utid, where, columns="s.ts, s.dur"):
-    return (f"select {columns} from slice s join thread_track tt on s.track_id = tt.id "
-            f"where tt.utid = {utid} and {where} order by s.ts")
+    return (
+        f"select {columns} from slice s join thread_track tt on s.track_id = tt.id "
+        f"where tt.utid = {utid} and {where} order by s.ts"
+    )
 
 
 def start_metrics(q, package):
@@ -112,14 +128,25 @@ def _start(q, package):
             if end is not None:
                 out["first frame"] = (end - anchor) / MS
     if render is not None:
-        out["frames"] = one(q, f"select count(*) from slice s join thread_track tt on s.track_id = tt.id "
-                               f"where tt.utid = {render} and s.name like 'DrawFrame%' and s.dur >= 0 "
-                               f"and s.ts >= {anchor} and s.ts < {anchor + WINDOW_NS}", 0)
-    if one(q, f"select 1 from actual_frame_timeline_slice where upid = {upid} and dur >= 0 "
-              f"and ts >= {anchor} and ts < {anchor + WINDOW_NS} limit 1"):
-        out["missed"] = one(q, f"select count(*) from actual_frame_timeline_slice where upid = {upid} "
-                               f"and dur >= 0 and jank_type like '%App Deadline Missed%' "
-                               f"and ts >= {anchor} and ts < {anchor + WINDOW_NS}", 0)
+        out["frames"] = one(
+            q,
+            f"select count(*) from slice s join thread_track tt on s.track_id = tt.id "
+            f"where tt.utid = {render} and s.name like 'DrawFrame%' and s.dur >= 0 "
+            f"and s.ts >= {anchor} and s.ts < {anchor + WINDOW_NS}",
+            0,
+        )
+    if one(
+        q,
+        f"select 1 from actual_frame_timeline_slice where upid = {upid} and dur >= 0 "
+        f"and ts >= {anchor} and ts < {anchor + WINDOW_NS} limit 1",
+    ):
+        out["missed"] = one(
+            q,
+            f"select count(*) from actual_frame_timeline_slice where upid = {upid} "
+            f"and dur >= 0 and jank_type like '%App Deadline Missed%' "
+            f"and ts >= {anchor} and ts < {anchor + WINDOW_NS}",
+            0,
+        )
     return out, anchor, end
 
 
@@ -128,8 +155,9 @@ def nav_metrics(q, package):
     upid, main, render = threads(q, package)
     if upid is None:
         return {}
-    frames = sorted(r["dur"] / MS for r in q(f"select dur from actual_frame_timeline_slice "
-                                            f"where upid = {upid} and dur >= 0"))
+    frames = sorted(
+        r["dur"] / MS for r in q(f"select dur from actual_frame_timeline_slice where upid = {upid} and dur >= 0")
+    )
     out = {}
     if frames:
         out["frames"] = len(frames)
@@ -141,20 +169,29 @@ def nav_metrics(q, package):
             out["frames"] = len(draws)
         if draws:
             out["draw median"] = statistics.median(draws)
-        waits = [r["dur"] / MS for r in q(f"select s.dur from slice s join thread_track tt on s.track_id = tt.id "
-                                           f"join thread t using(utid) where t.upid = {upid} "
-                                           f"and s.name like 'waiting for GPU completion%' and s.dur >= 0")]
+        waits = [
+            r["dur"] / MS
+            for r in q(
+                f"select s.dur from slice s join thread_track tt on s.track_id = tt.id "
+                f"join thread t using(utid) where t.upid = {upid} "
+                f"and s.name like 'waiting for GPU completion%' and s.dur >= 0"
+            )
+        ]
         if waits:
             out["gpu median"] = statistics.median(waits)
     if frames:
-        out["missed"] = one(q, f"select count(*) from actual_frame_timeline_slice where upid = {upid} "
-                               f"and dur >= 0 and jank_type like '%App Deadline Missed%'", 0)
+        out["missed"] = one(
+            q,
+            f"select count(*) from actual_frame_timeline_slice where upid = {upid} "
+            f"and dur >= 0 and jank_type like '%App Deadline Missed%'",
+            0,
+        )
     return out
 
 
 def scenario_of(path):
     """The scenario trace.py wrote next to the trace, or the start of its file name."""
-    sidecar = path[:-len(".pftrace")] + ".json" if path.endswith(".pftrace") else None
+    sidecar = path[: -len(".pftrace")] + ".json" if path.endswith(".pftrace") else None
     if sidecar and os.path.exists(sidecar):
         try:
             with open(sidecar) as f:
@@ -175,8 +212,14 @@ def expand(items):
             # folder, that silently drops recordings and changes the report's median and comparison.
             try:
                 with os.scandir(item) as entries:
-                    paths += sorted((entry.path for entry in entries if not entry.name.startswith(".")
-                                     and fnmatch.fnmatch(entry.name, "*.pftrace")), key=_run_order)
+                    paths += sorted(
+                        (
+                            entry.path
+                            for entry in entries
+                            if not entry.name.startswith(".") and fnmatch.fnmatch(entry.name, "*.pftrace")
+                        ),
+                        key=_run_order,
+                    )
             except OSError as e:
                 sys.exit(f"cannot read trace folder {item}: {e.strerror or e}. No trace was read.")
         else:
@@ -194,8 +237,7 @@ def unique_traces(paths):
                 raise ValueError(f"not a file: {path}")
             # stat follows symlinks; device/inode identity also covers hardlinks.
             # Some filesystems expose no inode, so fall back to the resolved path.
-            identity = ((info.st_dev, info.st_ino) if info.st_ino else
-                        os.path.normcase(os.path.realpath(path)))
+            identity = (info.st_dev, info.st_ino) if info.st_ino else os.path.normcase(os.path.realpath(path))
         except OSError as e:
             raise ValueError(f"cannot identify trace {path}: {e}") from e
         if identity not in seen:
@@ -224,15 +266,21 @@ def engine_path(engine):
     if engine is None:
         return None
     if not engine.strip():
-        raise ValueError("--engine is empty: name the trace_processor_shell you downloaded, or leave "
-                         "--engine out to have Perfetto download one (tools/trace.md)")
+        raise ValueError(
+            "--engine is empty: name the trace_processor_shell you downloaded, or leave "
+            "--engine out to have Perfetto download one (tools/trace.md)"
+        )
     if not os.path.isfile(engine):
-        raise ValueError(f"--engine {engine} is not a file: it is the trace_processor_shell you downloaded "
-                         "yourself (tools/trace.md), or leave --engine out to have Perfetto download one")
+        raise ValueError(
+            f"--engine {engine} is not a file: it is the trace_processor_shell you downloaded "
+            "yourself (tools/trace.md), or leave --engine out to have Perfetto download one"
+        )
     # Windows has no execute bit to read; the engine there is an .exe, and a wrong one fails to start.
     if os.name == "posix" and not os.access(engine, os.X_OK):
-        raise ValueError(f"--engine {engine} is not executable: run chmod +x on the trace_processor_shell "
-                         "you downloaded (tools/trace.md)")
+        raise ValueError(
+            f"--engine {engine} is not executable: run chmod +x on the trace_processor_shell "
+            "you downloaded (tools/trace.md)"
+        )
     # Perfetto passes this to Popen: a bare POSIX filename searches PATH instead of running the file
     # checked above. Keep paths containing / unchanged, including symlinks followed by .. .
     if os.name == "posix" and not os.path.dirname(engine):
@@ -250,8 +298,10 @@ def opener(engine=None):
     try:
         from perfetto.trace_processor import TraceProcessor, TraceProcessorConfig
     except ImportError:
-        sys.exit("trace_report.py needs the optional perfetto package: "
-                 "tools/venv/bin/pip install -r tools/requirements-perf.txt (see tools/trace.md)")
+        sys.exit(
+            "trace_report.py needs the optional perfetto package: "
+            "tools/venv/bin/pip install -r tools/requirements-perf.txt (see tools/trace.md)"
+        )
 
     def open_trace(path):
         tp = TraceProcessor(trace=path, config=TraceProcessorConfig(bin_path=engine))
@@ -260,7 +310,9 @@ def opener(engine=None):
             result = tp.query(sql)
             names = result.column_names
             return [dict(zip(names, (getattr(row, n) for n in names))) for row in result]
+
         return q, tp.close
+
     return open_trace
 
 
@@ -274,7 +326,7 @@ def measure(paths, package, open_trace):
         finally:
             close()
         name = os.path.basename(path)
-        out.append((name[:-len(".pftrace")] if name.endswith(".pftrace") else name, metrics))
+        out.append((name[: -len(".pftrace")] if name.endswith(".pftrace") else name, metrics))
     return out
 
 
@@ -300,7 +352,9 @@ def table(runs, names, markdown):
         if all(v is None for v in values):
             continue
         med, lo, hi = summary(values)
-        cells = [fmt(v) + ("*" if v is not None and med and key == "first frame" and v > 2 * med else "") for v in values]
+        cells = [
+            fmt(v) + ("*" if v is not None and med and key == "first frame" and v > 2 * med else "") for v in values
+        ]
         rows.append([label, *cells, fmt(med), f"{fmt(lo)}–{fmt(hi)}"])
     return render(head, rows, markdown)
 
@@ -319,10 +373,12 @@ def compare(before, after, names, markdown):
 
 def render(head, rows, markdown):
     if markdown:
+
         def row(cells):
             # Run names come from filenames: a pipe must stay inside its table cell.
             escaped = [str(c).replace("\\", "\\\\").replace("|", "\\|") for c in cells]
             return "| " + " | ".join(escaped) + " |"
+
         lines = [row(head), "|" + "---|" * len(head)]
         return "\n".join(lines + [row(r) for r in rows])
     widths = [max(len(str(r[i])) for r in [head] + rows) for i in range(len(head))]
@@ -334,11 +390,20 @@ def report(before, after, markdown, nav):
     names = NAV_METRICS if nav else START_METRICS
     parts = [("Before" if after else "Runs") + f" ({len(before)}):", table(before, names, markdown)]
     if after:
-        parts += ["", f"After ({len(after)}):", table(after, names, markdown), "",
-                  "Change in the median:", compare(before, after, names, markdown)]
+        parts += [
+            "",
+            f"After ({len(after)}):",
+            table(after, names, markdown),
+            "",
+            "Change in the median:",
+            compare(before, after, names, markdown),
+        ]
     if _has_outlier(before) or (after and _has_outlier(after)):
-        parts += ["", "* more than twice the median: often memory pressure on the TV (tools/trace.md). "
-                      "Report it rather than dropping it."]
+        parts += [
+            "",
+            "* more than twice the median: often memory pressure on the TV (tools/trace.md). "
+            "Report it rather than dropping it.",
+        ]
     return "\n".join(parts)
 
 

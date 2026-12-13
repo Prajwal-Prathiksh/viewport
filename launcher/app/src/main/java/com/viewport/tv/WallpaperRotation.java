@@ -9,8 +9,7 @@ import java.util.Locale;
 
 /** Lists a theme's loose wallpapers, the pictures Home falls back to when the theme has no gallery. */
 final class WallpaperRotation {
-    private WallpaperRotation() {
-    }
+    private WallpaperRotation() {}
 
     /** Up to 100 JPEG, PNG or WebP files of at most 10 MB in {@code directory}, sorted by name; empty when missing. */
     static List<File> images(File directory) {
@@ -20,9 +19,13 @@ final class WallpaperRotation {
         Arrays.sort(entries, Comparator.comparing(File::getName));
         for (File entry : entries) {
             String name = entry.getName().toLowerCase(Locale.ROOT);
-            if (entry.isFile() && entry.length() > 0 && entry.length() <= 10 * 1024 * 1024
-                    && (name.endsWith(".jpg") || name.endsWith(".jpeg")
-                    || name.endsWith(".png") || name.endsWith(".webp"))) {
+            if (entry.isFile()
+                    && entry.length() > 0
+                    && entry.length() <= 10 * 1024 * 1024
+                    && (name.endsWith(".jpg")
+                            || name.endsWith(".jpeg")
+                            || name.endsWith(".png")
+                            || name.endsWith(".webp"))) {
                 result.add(entry);
                 if (result.size() == 100) break;
             }

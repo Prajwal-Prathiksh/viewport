@@ -1,0 +1,6 @@
+# The formatters and linters Makefile runs (make dev installs them into tools/venv). Pinned so a new release's
+# defaults can't reformat the tree or fail CI; ruff matches the pin in .github/workflows/ci.yml.
+ruff==0.17.6
+shellcheck-py==0.11.0.1
+shfmt-py==4.3.0
+clang-format==23.1.5

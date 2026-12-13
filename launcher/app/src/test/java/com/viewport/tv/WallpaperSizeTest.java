@@ -1,23 +1,24 @@
 package com.viewport.tv;
 
-import org.junit.Test;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.Test;
+
 public class WallpaperSizeTest {
-    @Test public void veryWidePictureIsRefused() {
+    @Test
+    public void veryWidePictureIsRefused() {
         assertFalse(WallpaperSize.accepted(65535, 2159));
     }
 
-    @Test public void fourKPictureIsAccepted() {
+    @Test
+    public void fourKPictureIsAccepted() {
         assertTrue(WallpaperSize.accepted(3840, 2160));
         assertTrue(WallpaperSize.accepted(1920, 1080));
     }
 
-    @Test public void unreadablePictureIsRefused() {
+    @Test
+    public void unreadablePictureIsRefused() {
         assertFalse(WallpaperSize.accepted(-1, -1));
         assertFalse(WallpaperSize.accepted(0, 1080));
     }

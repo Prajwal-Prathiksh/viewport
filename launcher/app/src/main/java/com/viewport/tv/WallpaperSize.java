@@ -5,7 +5,7 @@ package com.viewport.tv;
  * picture decoded at full size: a 65535x2159 image is about 283 MB even in RGB_565.
  */
 final class WallpaperSize {
-    private WallpaperSize() { }
+    private WallpaperSize() {}
 
     /** 4K UHD (3840x2160, 8.3 M pixels) and a little more; anything bigger is refused. */
     static final long MAX_PIXELS = 8_400_000L;

@@ -14,18 +14,17 @@ import android.media.audiofx.Visualizer;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
-import android.os.SystemClock;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
-
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -52,6 +51,7 @@ public class NowPlayingActivity extends Activity {
     static final String EXTRA_PACKAGE = "package";
     /** float[]{centre x, centre y, size, corner radius} of the Home card's art, in screen pixels. */
     static final String EXTRA_FROM = "from";
+
     private static final String PREFS = "now_playing_scene", SYNC_MS = "sync_ms", DESIGN = "design";
 
     /** Home's side of the flight; set by MainActivity before it starts the scene, main thread only. */
@@ -79,6 +79,7 @@ public class NowPlayingActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Builds each track's sleeve, lettering and palette off the main and GL threads. */
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
+
     private GLSurfaceView surface;
     private Visualizer vis;
     private MediaController controller;
@@ -86,14 +87,26 @@ public class NowPlayingActivity extends Activity {
     private boolean closing, covered;
 
     private final MediaController.Callback cb = new MediaController.Callback() {
-        @Override public void onMetadataChanged(MediaMetadata m) { applyMeta(m); }
-        @Override public void onPlaybackStateChanged(PlaybackState s) { gl.state = s; }
-        @Override public void onSessionDestroyed() { close(); }
+        @Override
+        public void onMetadataChanged(MediaMetadata m) {
+            applyMeta(m);
+        }
+
+        @Override
+        public void onPlaybackStateChanged(PlaybackState s) {
+            gl.state = s;
+        }
+
+        @Override
+        public void onSessionDestroyed() {
+            close();
+        }
     };
 
     /** The music stream's volume, polled: volume keys never reach the app, and the Visualizer's data is normalised. */
     private final Runnable tick = new Runnable() {
-        @Override public void run() {
+        @Override
+        public void run() {
             int step = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
             boolean quiet = step == 0 || audio.isStreamMute(AudioManager.STREAM_MUSIC);
             // Most travel in the low steps of the TV's 100-step scale, where it is usually listened to.
@@ -133,14 +146,18 @@ public class NowPlayingActivity extends Activity {
         surface.setRenderer(gl);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         setContentView(surface);
-        surface.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        surface.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         attachSession(getIntent().getStringExtra(EXTRA_PACKAGE));
         startVisualizer();
         // Until it has been found once, the sync control introduces itself.
-        if (!prefs().getBoolean("sync_found", false)) main.postDelayed(() -> {
-            if (!closing && !syncOpen) gl.toast("HOLD OK FOR VISUAL SYNC");
-        }, 1800);
+        if (!prefs().getBoolean("sync_found", false))
+            main.postDelayed(
+                    () -> {
+                        if (!closing && !syncOpen) gl.toast("HOLD OK FOR VISUAL SYNC");
+                    },
+                    1800);
     }
 
     @Override
@@ -202,10 +219,12 @@ public class NowPlayingActivity extends Activity {
         gl.close(() -> {
             setCovered(false);
             // One more frame for Home to draw its art before this window, with the cover on top of it, goes.
-            main.postDelayed(() -> {
-                finish();
-                overridePendingTransition(0, 0);
-            }, 32);
+            main.postDelayed(
+                    () -> {
+                        finish();
+                        overridePendingTransition(0, 0);
+                    },
+                    32);
         });
     }
 
@@ -213,10 +232,12 @@ public class NowPlayingActivity extends Activity {
     private static final long HOLD_OK_MS = 650;
     /** The sync control closes by itself after this long without a key. */
     private static final long SYNC_IDLE_MS = 5000;
+
     private long okDownAt = -1;
     private boolean okHeld, syncOpen;
     /** Where a run of seeks is heading: later presses add to it, so a slow session update can't pull it back. */
     private long seekTarget = -1, seekHeldSince;
+
     private final Runnable syncTimeout = this::closeSync;
     private final Runnable seekSettled = () -> seekTarget = -1;
 
@@ -229,7 +250,8 @@ public class NowPlayingActivity extends Activity {
     public boolean onKeyDown(int code, KeyEvent e) {
         if (closing) return true;
         boolean first = e.getRepeatCount() == 0;
-        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER
+                || code == KeyEvent.KEYCODE_ENTER
                 || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         if (ok) {
             if (first) {
@@ -283,7 +305,8 @@ public class NowPlayingActivity extends Activity {
 
     @Override
     public boolean onKeyUp(int code, KeyEvent e) {
-        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER
+                || code == KeyEvent.KEYCODE_ENTER
                 || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         if (!ok) return super.onKeyUp(code, e);
         boolean tap = okDownAt >= 0 && !okHeld && !e.isCanceled();
@@ -304,7 +327,8 @@ public class NowPlayingActivity extends Activity {
         int n = NowPlayingRenderer.DESIGNS.length;
         int design = Math.floorMod(gl.variant + 1, n);
         gl.variant = design;
-        gl.toast(NowPlayingRenderer.DESIGNS[design].toUpperCase(java.util.Locale.ROOT) + "   " + (design + 1) + " / " + n);
+        gl.toast(NowPlayingRenderer.DESIGNS[design].toUpperCase(java.util.Locale.ROOT) + "   " + (design + 1) + " / "
+                + n);
         prefs().edit().putInt(DESIGN, design).apply();
     }
 
@@ -409,7 +433,10 @@ public class NowPlayingActivity extends Activity {
             List<MediaController> list = getSystemService(MediaSessionManager.class)
                     .getActiveSessions(new ComponentName(this, MediaListenerService.class));
             for (MediaController c : list) {
-                if (c.getPackageName().equals(pkg)) { controller = c; break; }
+                if (c.getPackageName().equals(pkg)) {
+                    controller = c;
+                    break;
+                }
             }
             for (MediaController c : list) {
                 if (controller == null && c.getPackageName().equals(NowPlaying.SPOTIFY)) controller = c;
@@ -443,14 +470,16 @@ public class NowPlayingActivity extends Activity {
      * resets it at boot); errored or default means it was turned off, so the equalizer stays off.
      */
     private boolean audioAllowed() {
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false;
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            return false;
         AppOpsManager ops = getSystemService(AppOpsManager.class);
         if (ops == null) return false;
         int mode = Build.VERSION.SDK_INT >= 29
                 ? ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_RECORD_AUDIO, Process.myUid(), getPackageName())
                 : ops.checkOpNoThrow(AppOpsManager.OPSTR_RECORD_AUDIO, Process.myUid(), getPackageName());
         // A foreground mode is reported as allowed while this activity is in front.
-        return mode == AppOpsManager.MODE_IGNORED || mode == AppOpsManager.MODE_FOREGROUND
+        return mode == AppOpsManager.MODE_IGNORED
+                || mode == AppOpsManager.MODE_FOREGROUND
                 || mode == AppOpsManager.MODE_ALLOWED;
     }
 
@@ -463,10 +492,19 @@ public class NowPlayingActivity extends Activity {
             vis = new Visualizer(0);
             vis.setCaptureSize(Math.min(1024, Visualizer.getCaptureSizeRange()[1]));
             vis.setScalingMode(Visualizer.SCALING_MODE_NORMALIZED);
-            vis.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
-                @Override public void onWaveFormDataCapture(Visualizer v, byte[] w, int rate) { }
-                @Override public void onFftDataCapture(Visualizer v, byte[] fft, int rate) { gl.fft(fft); }
-            }, Visualizer.getMaxCaptureRate(), false, true);
+            vis.setDataCaptureListener(
+                    new Visualizer.OnDataCaptureListener() {
+                        @Override
+                        public void onWaveFormDataCapture(Visualizer v, byte[] w, int rate) {}
+
+                        @Override
+                        public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
+                            gl.fft(fft);
+                        }
+                    },
+                    Visualizer.getMaxCaptureRate(),
+                    false,
+                    true);
             vis.setEnabled(true);
         } catch (RuntimeException t) {
             Log.w(TAG, "visualizer", t);
@@ -475,7 +513,9 @@ public class NowPlayingActivity extends Activity {
 
     /** The intent that opens the scene with the cover flying out of {@code from}: {cx, cy, size, corner} in screen pixels. */
     static Intent intent(Context ctx, String pkg, float[] from) {
-        return new Intent(ctx, NowPlayingActivity.class).putExtra(EXTRA_PACKAGE, pkg).putExtra(EXTRA_FROM, from);
+        return new Intent(ctx, NowPlayingActivity.class)
+                .putExtra(EXTRA_PACKAGE, pkg)
+                .putExtra(EXTRA_FROM, from);
     }
 
     /** The intent that opens the scene from a view showing the art: the cover flies out of it. */
@@ -483,9 +523,10 @@ public class NowPlayingActivity extends Activity {
         int[] at = new int[2];
         art.getLocationOnScreen(at);
         float w = art.getWidth() * art.getScaleX();
-        float r = Math.min(10 * ctx.getResources().getDisplayMetrics().density, art.getWidth() * 0.12f) * art.getScaleX();
+        float r =
+                Math.min(10 * ctx.getResources().getDisplayMetrics().density, art.getWidth() * 0.12f) * art.getScaleX();
         return new Intent(ctx, NowPlayingActivity.class)
                 .putExtra(EXTRA_PACKAGE, pkg)
-                .putExtra(EXTRA_FROM, new float[]{at[0] + w / 2, at[1] + art.getHeight() * art.getScaleY() / 2, w, r});
+                .putExtra(EXTRA_FROM, new float[] {at[0] + w / 2, at[1] + art.getHeight() * art.getScaleY() / 2, w, r});
     }
 }

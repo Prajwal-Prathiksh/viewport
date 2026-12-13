@@ -26,6 +26,7 @@ Batch input must be UTF-8 without NUL bytes; the whole list is checked before co
 Set TV_ADB_BINARY to the Google adb executable to use an already connected, paired transport
 (including encrypted Wireless debugging). See tools/native-adb.md.
 """
+
 import errno
 import io
 import os
@@ -112,7 +113,7 @@ def check_flags(args):
         sys.stderr.write(USAGE)
         sys.exit(2)
     if not args or not args[0].startswith("-"):
-        return                      # a shell command, or the bare run that is a probe
+        return  # a shell command, or the bare run that is a probe
     if args[0] == "--screenshot":
         if len(args) == 1:
             usage_error("--screenshot needs the file to save to")
@@ -139,8 +140,14 @@ except ImportError as e:
     if __name__ != "__main__":
         raise
     _dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "venv")
-    _venv = next((p for p in (os.path.join(_dir, "bin", "python"), os.path.join(_dir, "Scripts", "python.exe"))
-                  if os.path.isfile(p)), None)
+    _venv = next(
+        (
+            p
+            for p in (os.path.join(_dir, "bin", "python"), os.path.join(_dir, "Scripts", "python.exe"))
+            if os.path.isfile(p)
+        ),
+        None,
+    )
     # Once only, marked in the environment: a venv that lacks adb_shell as well gets the message below
     # rather than another run of itself.
     if _venv and not os.environ.get("CLEANYOURTV_TV_PY_VENV"):
@@ -150,9 +157,11 @@ except ImportError as e:
             # No exec on Windows: os.execv starts a second process, and the shell takes its prompt back.
             sys.exit(subprocess.call(_args))
         os.execv(_venv, _args)
-    _make = (r"python -m venv tools\venv; tools\venv\Scripts\python.exe -m pip install -r tools\requirements.txt"
-             if os.name == "nt" else
-             "python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt")
+    _make = (
+        r"python -m venv tools\venv; tools\venv\Scripts\python.exe -m pip install -r tools\requirements.txt"
+        if os.name == "nt"
+        else "python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt"
+    )
     sys.exit(f"tools/tv.py needs the packages in tools/requirements.txt ({e}).\nrun: {_make}")
 
 # Windows consoles often use an old code page (cp1251, cp1252 and others) that cannot print every character
@@ -164,13 +173,14 @@ for _stream in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
+
 def split_host_port(endpoint):
     """Split host:port or [ipv6]:port into (host, port_or_none)."""
     if endpoint.startswith("["):
         end = endpoint.find("]")
         if end != -1:
             host = endpoint[1:end]
-            rest = endpoint[end + 1:]
+            rest = endpoint[end + 1 :]
             if rest.startswith(":"):
                 return host, rest[1:]
             return host, None
@@ -202,21 +212,26 @@ def address_problem(raw):
 # socket read "192.168.1.50 " as a host name it could not find, so the TV and its network were blamed.
 _raw_host = (os.environ.get("TV_HOST") or "").strip()
 if not _raw_host:
-    sys.exit("Set TV_HOST to your TV's IP address, e.g.  TV_HOST=192.168.1.50 tools/tv.py --probe\n"
-             "(find it under Settings → Network, or look for the TV in `arp -a`)")
+    sys.exit(
+        "Set TV_HOST to your TV's IP address, e.g.  TV_HOST=192.168.1.50 tools/tv.py --probe\n"
+        "(find it under Settings → Network, or look for the TV in `arp -a`)"
+    )
 _problem = address_problem(_raw_host)
 if _problem:
     # 2, like the flag refusals below: nothing reached the TV, and manage.py answers 2 for a run that asked
     # it nothing - a URL read as TV_HOST there would otherwise look like a command the TV refused (1).
-    sys.stderr.write(f"TV_HOST={_raw_host!r}: {_problem}. Pass the address alone, e.g.  "
-                     f"TV_HOST=192.168.1.50 tools/tv.py --probe\n")
+    sys.stderr.write(
+        f"TV_HOST={_raw_host!r}: {_problem}. Pass the address alone, e.g.  TV_HOST=192.168.1.50 tools/tv.py --probe\n"
+    )
     sys.exit(2)
 HOST, _endpoint_port = split_host_port(_raw_host)
 if not HOST:
     # `:5555` or `[]:5555`: a port with no address in front of it, which the socket answered as a TV it
     # could not reach.
-    sys.stderr.write(f"TV_HOST={_raw_host!r} has no address before the port. Pass the TV's IP, e.g.  "
-                     f"TV_HOST=192.168.1.50:5555 tools/tv.py --probe\n")
+    sys.stderr.write(
+        f"TV_HOST={_raw_host!r} has no address before the port. Pass the TV's IP, e.g.  "
+        f"TV_HOST=192.168.1.50:5555 tools/tv.py --probe\n"
+    )
     sys.exit(2)
 _port_str = _endpoint_port or os.environ.get("TV_PORT") or "5555"
 try:
@@ -263,7 +278,7 @@ def get_signer():
             keygen(KEY)
         finally:
             os.umask(old_umask)
-    if KEY != ADB_KEY:   # the stock key belongs to the user's own adb; don't touch its permissions
+    if KEY != ADB_KEY:  # the stock key belongs to the user's own adb; don't touch its permissions
         restrict(KEY)
     with open(KEY) as f:
         priv = f.read()
@@ -289,7 +304,7 @@ def stock_signer():
         with open(ADB_KEY + ".pub") as f:
             pub = f.read()
         return PythonRSASigner(pub, priv)
-    except Exception:   # unreadable (a `sudo adb` run can leave it root's), or not a key adb_shell parses
+    except Exception:  # unreadable (a `sudo adb` run can leave it root's), or not a key adb_shell parses
         return None
 
 
@@ -321,8 +336,14 @@ class NativeAdbDevice:
         limit = self.timeout if timeout is None else float(timeout)
         try:
             # Android shell text is UTF-8, including when the host uses a Windows code page.
-            result = subprocess.run([self.binary, "-s", self.serial, *args],
-                                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit)
+            result = subprocess.run(
+                [self.binary, "-s", self.serial, *args],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=limit,
+            )
         except subprocess.TimeoutExpired as e:
             raise NativeAdbError(f"Google ADB {args[0]} on {self.serial} timed out after {limit:g}s.") from e
         except OSError as e:
@@ -339,12 +360,16 @@ class NativeAdbDevice:
         return self._run(["shell", "-T", "-x", command], read_timeout_s)
 
     def push(self, local, remote, transport_timeout_s=None, read_timeout_s=None, **kwargs):
-        self._run(["push", os.fspath(local), os.fspath(remote)],
-                  read_timeout_s if read_timeout_s is not None else transport_timeout_s)
+        self._run(
+            ["push", os.fspath(local), os.fspath(remote)],
+            read_timeout_s if read_timeout_s is not None else transport_timeout_s,
+        )
 
     def pull(self, remote, local, transport_timeout_s=None, read_timeout_s=None, **kwargs):
-        self._run(["pull", os.fspath(remote), os.fspath(local)],
-                  read_timeout_s if read_timeout_s is not None else transport_timeout_s)
+        self._run(
+            ["pull", os.fspath(remote), os.fspath(local)],
+            read_timeout_s if read_timeout_s is not None else transport_timeout_s,
+        )
 
     def reboot(self):
         self._run(["reboot"])
@@ -358,7 +383,7 @@ def connect(timeout=120):
     if binary:
         return NativeAdbDevice(binary, HOST, PORT, timeout)
     dev = AdbDeviceTcp(HOST, PORT, default_transport_timeout_s=float(timeout))
-    keys = [get_signer()]   # first, so the prompt asks for the same key as before
+    keys = [get_signer()]  # first, so the prompt asks for the same key as before
     stock = stock_signer()
     if stock is not None:
         keys.append(stock)
@@ -378,12 +403,17 @@ def connect_error(e):
     # Imported here rather than with the client above, so the stub adb_shell in the tests (adb_device
     # and auth only) still loads this file.
     from adb_shell.exceptions import AdbTimeoutError, InvalidCommandError, TcpTimeoutException
+
     target = f"{HOST}:{PORT}"
     # The way to port 5555 on a TV whose only network ADB is Wireless debugging (docs/TROUBLESHOOTING.md).
-    pair = ("pair the TV once with the stock adb (`adb pair`, then `adb connect` to the port its Wireless "
-            "debugging screen shows) and run `adb tcpip 5555`")
-    reboot = ("Port 5555 usually closes at the next reboot; `adb connect` and `adb tcpip 5555` open it "
-              "again, with no new pairing.")
+    pair = (
+        "pair the TV once with the stock adb (`adb pair`, then `adb connect` to the port its Wireless "
+        "debugging screen shows) and run `adb tcpip 5555`"
+    )
+    reboot = (
+        "Port 5555 usually closes at the next reboot; `adb connect` and `adb tcpip 5555` open it "
+        "again, with no new pairing."
+    )
     see = "See docs/TROUBLESHOOTING.md#connecting."
     if isinstance(e, InvalidCommandError) and "STLS" in str(e):
         # Android 11+ answers the handshake on its Wireless debugging port with STLS, a request for TLS.
@@ -391,22 +421,28 @@ def connect_error(e):
         # Google's own adb does, which is what TV_ADB_BINARY and tools/native-adb.md are for. Sending the
         # reader to `adb tcpip 5555` alone answered a question the repo already has a better answer to:
         # that opens the plaintext port the security section asks them to close.
-        return (f"{target} is a Wireless debugging port: it asks for TLS, which tv.py cannot use.\n"
-                f"Google's adb can use it: pair and connect with it once, then set TV_ADB_BINARY to that "
-                f"adb and keep TV_HOST as it is (the Wireless debugging port) - this same tool then goes "
-                f"through that paired connection, with nothing opened on 5555 "
-                f"(tools/native-adb.md).\n"
-                f"To use port 5555 instead, {pair}, then set TV_HOST to the TV's IP alone and leave TV_PORT "
-                f"unset. {reboot} {see}")
+        return (
+            f"{target} is a Wireless debugging port: it asks for TLS, which tv.py cannot use.\n"
+            f"Google's adb can use it: pair and connect with it once, then set TV_ADB_BINARY to that "
+            f"adb and keep TV_HOST as it is (the Wireless debugging port) - this same tool then goes "
+            f"through that paired connection, with nothing opened on 5555 "
+            f"(tools/native-adb.md).\n"
+            f"To use port 5555 instead, {pair}, then set TV_HOST to the TV's IP alone and leave TV_PORT "
+            f"unset. {reboot} {see}"
+        )
     if isinstance(e, ConnectionRefusedError):
-        return (f"{target} refused the connection: nothing listens for ADB there, so network ADB is off "
-                f"or on another port.\nIf the TV has Wireless debugging, {pair}. {reboot} A firmware that "
-                f"runs adbd on a port of its own takes TV_HOST=<tv ip>:<port>.\nNot an Android TV (Samsung, LG, "
-                f"Roku)? There's no ADB to connect to; see https://cleanyour.tv/not-android. {see}")
+        return (
+            f"{target} refused the connection: nothing listens for ADB there, so network ADB is off "
+            f"or on another port.\nIf the TV has Wireless debugging, {pair}. {reboot} A firmware that "
+            f"runs adbd on a port of its own takes TV_HOST=<tv ip>:<port>.\nNot an Android TV (Samsung, LG, "
+            f"Roku)? There's no ADB to connect to; see https://cleanyour.tv/not-android. {see}"
+        )
     if isinstance(e, (TcpTimeoutException, AdbTimeoutError)):
-        return (f"{target} took the connection, but ADB did not finish the handshake "
-                f"({type(e).__name__}: {e}).\nIf the TV shows \"Allow USB debugging?\", accept it and run "
-                f"this again; otherwise check that TV_HOST is the TV's address. {see}")
+        return (
+            f"{target} took the connection, but ADB did not finish the handshake "
+            f'({type(e).__name__}: {e}).\nIf the TV shows "Allow USB debugging?", accept it and run '
+            f"this again; otherwise check that TV_HOST is the TV's address. {see}"
+        )
     # Only a socket error means the TV was not reached. get_signer() runs inside connect() too, before any
     # socket opens, and its errors (adbkey.pub missing, a key or folder a `sudo` run left owned by root)
     # carry the file's name, which no socket error does: they keep the traceback, which names the file. A
@@ -420,12 +456,14 @@ def connect_error(e):
         # stays discoverable and only unicast fails, which is what makes it read as a network fault. The
         # default gateway kept answering throughout, so it is the one address that tells the two apart.
         if sys.platform == "darwin" and e.errno == errno.EHOSTUNREACH:
-            return (f"could not reach {target} ({e}). Is the TV on and on this network?\n"
-                    f"On macOS this is also what Local Network privacy looks like. Allow the app that runs "
-                    f"tv.py (Terminal, iTerm2, VS Code) under System Settings > Privacy & Security > Local "
-                    f"Network, then quit and reopen it; granting it to python or adb does nothing. To tell "
-                    f"the two apart, try the default gateway: if it answers while every other address on "
-                    f"the subnet gives this error, it is the permission and not the TV. {see}")
+            return (
+                f"could not reach {target} ({e}). Is the TV on and on this network?\n"
+                f"On macOS this is also what Local Network privacy looks like. Allow the app that runs "
+                f"tv.py (Terminal, iTerm2, VS Code) under System Settings > Privacy & Security > Local "
+                f"Network, then quit and reopen it; granting it to python or adb does nothing. To tell "
+                f"the two apart, try the default gateway: if it answers while every other address on "
+                f"the subnet gives this error, it is the permission and not the TV. {see}"
+            )
         return f"could not reach {target} ({e}). Is the TV on and on this network? {see}"
     return None
 
@@ -447,17 +485,21 @@ def lost_connection(e, command, position=None):
     # Imported here rather than with the client above, as connect_error does, so a stub adb_shell that
     # answers only adb_device and auth still loads this file.
     from adb_shell.exceptions import AdbConnectionError, AdbTimeoutError, TcpTimeoutException
-    if not isinstance(e, (OSError, NativeAdbError, AdbConnectionError, AdbTimeoutError,
-                          TcpTimeoutException)):
+
+    if not isinstance(e, (OSError, NativeAdbError, AdbConnectionError, AdbTimeoutError, TcpTimeoutException)):
         return None
     where = f" (command {position} of this batch)" if position else ""
-    rest = ("and the commands after it were not sent: look at the TV before running the batch again"
-            if position else
-            "look at the TV before running it again")
-    return (f'the connection to the TV dropped while running "{command}"{where}: '
-            f"{type(e).__name__}: {e}\n"
-            f"The TV may or may not have run it, {rest} (`tv.py \"pm list packages -d\"` names the "
-            f"packages a debloat batch disabled). See docs/TROUBLESHOOTING.md#connecting.")
+    rest = (
+        "and the commands after it were not sent: look at the TV before running the batch again"
+        if position
+        else "look at the TV before running it again"
+    )
+    return (
+        f'the connection to the TV dropped while running "{command}"{where}: '
+        f"{type(e).__name__}: {e}\n"
+        f'The TV may or may not have run it, {rest} (`tv.py "pm list packages -d"` names the '
+        f"packages a debloat batch disabled). See docs/TROUBLESHOOTING.md#connecting."
+    )
 
 
 # screencap writes the PNG on the TV and we pull the file afterwards: adb_shell's shell() decodes
@@ -472,7 +514,7 @@ PNG = b"\x89PNG\r\n\x1a\n"
 PNG_END = b"IEND\xaeB`\x82"
 # Key names go into a shell command on the TV, so only plain key names and numeric keycodes get through.
 KEY_NAME = re.compile(r"^[A-Z0-9_]+$")
-KEY_GAP_S = 0.6   # between two keys, so the UI has finished reacting to the first
+KEY_GAP_S = 0.6  # between two keys, so the UI has finished reacting to the first
 # The pause after the last key is there for a screen to settle. The capture's read timeout is 120 s and
 # the pull's 300 s, so a pause longer than that is a unit typo rather than a settle: "seconds" typed as
 # milliseconds or nanoseconds ("--wait 1000000000") used to hang the run for years instead of returning.
@@ -508,7 +550,7 @@ def transfer_args(args):
     The two directions do not share one rule: a folder is a valid --push argument (adb_shell sends the
     files inside it), while --pull needs a file name inside a folder that is there.
     """
-    if len(args) != 3:      # check_arity has already answered the count
+    if len(args) != 3:  # check_arity has already answered the count
         return
     push = args[0] == "--push"
     local, remote = (args[1], args[2]) if push else (args[2], args[1])
@@ -518,7 +560,7 @@ def transfer_args(args):
         if not local:
             usage_error("--push needs the local file to send")
         if os.path.isdir(local):
-            return          # adb_shell pushes the files inside it
+            return  # adb_shell pushes the files inside it
         try:
             # Opened, not read: adb_shell opens it the same way, and a 500 KB APK is not loaded to
             # find out that it is not there.
@@ -537,15 +579,21 @@ def transfer_args(args):
     if not local.strip():
         usage_error(f"--pull's local file is blank ({local!r}): name the file to save to")
     if local.endswith(("/", os.sep)) or os.path.basename(local) in (".", ".."):
-        path_error(f"{local} names a folder, and --pull writes the file to the name it is given: give a "
-                   f"file name. Nothing was pulled.")
+        path_error(
+            f"{local} names a folder, and --pull writes the file to the name it is given: give a "
+            f"file name. Nothing was pulled."
+        )
     folder = os.path.dirname(os.path.abspath(local))
     if not os.path.isdir(folder):
-        path_error(f"there is no folder {folder} for {local}: create it, or pull into a folder that is "
-                   f"there. Nothing was pulled.")
+        path_error(
+            f"there is no folder {folder} for {local}: create it, or pull into a folder that is "
+            f"there. Nothing was pulled."
+        )
     if os.path.isdir(local):
-        path_error(f"{local} is a folder, and --pull writes the file to the name it is given: give a "
-                   f"file name. Nothing was pulled.")
+        path_error(
+            f"{local} is a folder, and --pull writes the file to the name it is given: give a "
+            f"file name. Nothing was pulled."
+        )
     if os.path.exists(local) and not os.access(local, os.W_OK):
         path_error(f"cannot write {local}: permission denied. Nothing was pulled.")
 
@@ -578,27 +626,33 @@ def screenshot_target(local):
     if not local:
         usage_error("--screenshot needs the file to save to")
     if not local.strip():
-        usage_error(f"--screenshot's file is blank ({local!r}): name the file to save to, such as "
-                    f"shots/01-home.png")
+        usage_error(f"--screenshot's file is blank ({local!r}): name the file to save to, such as shots/01-home.png")
     if os.path.isdir(local):
-        path_error(f"{local} is a folder, and --screenshot saves the PNG to a file: give a file name, such "
-                   f"as {os.path.join(local, '01-home.png')}. Nothing was captured.")
+        path_error(
+            f"{local} is a folder, and --screenshot saves the PNG to a file: give a file name, such "
+            f"as {os.path.join(local, '01-home.png')}. Nothing was captured."
+        )
     if local.endswith(("/", os.sep)):
-        path_error(f"{local} ends with a separator, so it names a folder, and --screenshot saves the PNG "
-                   f"to a file: give a file name such as {os.path.join(local, '01-home.png')}. "
-                   f"Nothing was captured.")
+        path_error(
+            f"{local} ends with a separator, so it names a folder, and --screenshot saves the PNG "
+            f"to a file: give a file name such as {os.path.join(local, '01-home.png')}. "
+            f"Nothing was captured."
+        )
     if os.path.basename(local) in (".", ".."):
         # `--screenshot newshots/.` names that folder itself (and `newshots/..` its parent), and the folder
         # is not there yet: os.path.isdir() answers no, the check above sees a dot rather than a separator,
         # and os.path.abspath() drops the tail, so the parent was made, `screencap` ran on the TV, and the
         # pull's open() of the destination - a path with no such folder - was the first thing to fail.
-        path_error(f"{local} ends in {os.path.basename(local)!r}, which names a folder rather than a file, "
-                   f"and --screenshot saves the PNG to a file: give the file a name such as "
-                   f"{os.path.join(local, '01-home.png')}. Nothing was captured.")
+        path_error(
+            f"{local} ends in {os.path.basename(local)!r}, which names a folder rather than a file, "
+            f"and --screenshot saves the PNG to a file: give the file a name such as "
+            f"{os.path.join(local, '01-home.png')}. Nothing was captured."
+        )
     folder = os.path.dirname(os.path.abspath(local))
     if os.path.exists(folder) and not os.path.isdir(folder):
-        path_error(f"{folder} is a file, not a folder: --screenshot cannot save {local} inside it. "
-                   f"Nothing was captured.")
+        path_error(
+            f"{folder} is a file, not a folder: --screenshot cannot save {local} inside it. Nothing was captured."
+        )
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError as e:
@@ -635,8 +689,7 @@ def screenshot_args(rest):
             # on screen, with no PNG and the capture never taken. A NaN fails both comparisons, so this
             # one test covers it too.
             if not 0 <= wait <= WAIT_MAX_S:
-                usage_error(f"--wait needs a number of seconds between 0 and {WAIT_MAX_S:g}, "
-                            f"not {rest[i + 1]!r}")
+                usage_error(f"--wait needs a number of seconds between 0 and {WAIT_MAX_S:g}, not {rest[i + 1]!r}")
             i += 2
             continue
         if local is None and not arg.startswith("--"):
@@ -644,8 +697,9 @@ def screenshot_args(rest):
         elif KEY_NAME.match(arg):
             keys.append(arg)
         else:
-            usage_error(f"not a key name: {arg!r} (use names such as HOME or DPAD_RIGHT, in capitals, "
-                        "or a numeric keycode)")
+            usage_error(
+                f"not a key name: {arg!r} (use names such as HOME or DPAD_RIGHT, in capitals, or a numeric keycode)"
+            )
         i += 1
     if local is None:
         usage_error("--screenshot needs the file to save to")
@@ -690,7 +744,9 @@ def screenshot(dev, local, keys=(), wait=0.0):
     said = dev.shell(f"rm -f {SHOT_REMOTE}; screencap -p {SHOT_REMOTE}; echo rc=$?", read_timeout_s=120.0)
     rc = next((int(line.strip()[3:]) for line in said.splitlines() if re.fullmatch(r"rc=-?\d+", line.strip())), None)
     if rc not in (None, 0, 1):
-        other = " ".join(line.strip() for line in said.splitlines() if line.strip() and not line.strip().startswith("rc="))
+        other = " ".join(
+            line.strip() for line in said.splitlines() if line.strip() and not line.strip().startswith("rc=")
+        )
         dev.shell(f"rm -f {SHOT_REMOTE}", read_timeout_s=60.0)
         print(f"screencap failed on the TV (exit status {rc}): {other or 'no output'}", file=sys.stderr)
         return 1
@@ -707,14 +763,17 @@ def screenshot(dev, local, keys=(), wait=0.0):
         except Exception:
             pass
         return 1
-    dev.shell(f"rm -f {SHOT_REMOTE}", read_timeout_s=60.0)   # leave nothing behind on the TV
+    dev.shell(f"rm -f {SHOT_REMOTE}", read_timeout_s=60.0)  # leave nothing behind on the TV
     size = os.path.getsize(local) if os.path.exists(local) else 0
     if size == 0:
         # 0 bytes means the input, not the connection: Live TV and HDMI captures come back empty on
         # most sets, and PROMPT.md tells the agent to look at the screen rather than the ADB link.
-        print(f"captured 0 bytes into {local}: Live TV and HDMI inputs come back empty on most TVs, as do "
-              "some streaming apps (Netflix), so check what is on screen before the ADB connection "
-              "(see docs/TROUBLESHOOTING.md)", file=sys.stderr)
+        print(
+            f"captured 0 bytes into {local}: Live TV and HDMI inputs come back empty on most TVs, as do "
+            "some streaming apps (Netflix), so check what is on screen before the ADB connection "
+            "(see docs/TROUBLESHOOTING.md)",
+            file=sys.stderr,
+        )
         return 1
     with open(local, "rb") as f:
         if f.read(len(PNG)) != PNG:
@@ -727,8 +786,11 @@ def screenshot(dev, local, keys=(), wait=0.0):
         # description. The end marker is what tells the two apart.
         f.seek(max(0, size - len(PNG_END)))
         if f.read() != PNG_END:
-            print(f"{local} is {size} bytes of a PNG that stops before its IEND chunk: the pull from the "
-                  "TV ended before the picture did; try again", file=sys.stderr)
+            print(
+                f"{local} is {size} bytes of a PNG that stops before its IEND chunk: the pull from the "
+                "TV ended before the picture did; try again",
+                file=sys.stderr,
+            )
             return 1
     print(f"screenshot {local} ({size} bytes)")
     return 0
@@ -761,10 +823,24 @@ def pull(dev, remote, local, announce=True):
         except OSError:
             pass
         # Imported here, as lost_connection() does, so a stub adb_shell without exceptions still loads.
-        from adb_shell.exceptions import (AdbCommandFailureException, AdbConnectionError, AdbTimeoutError,
-                                          TcpTimeoutException)
-        if not isinstance(e, (OSError, NativeAdbError, AdbCommandFailureException, AdbConnectionError,
-                              AdbTimeoutError, TcpTimeoutException)):
+        from adb_shell.exceptions import (
+            AdbCommandFailureException,
+            AdbConnectionError,
+            AdbTimeoutError,
+            TcpTimeoutException,
+        )
+
+        if not isinstance(
+            e,
+            (
+                OSError,
+                NativeAdbError,
+                AdbCommandFailureException,
+                AdbConnectionError,
+                AdbTimeoutError,
+                TcpTimeoutException,
+            ),
+        ):
             raise
         kept = "was left as it was" if os.path.exists(local) else "was not written"
         print(f"could not pull {remote}: {type(e).__name__}: {e}\n{local} {kept}.", file=sys.stderr)
@@ -791,18 +867,36 @@ def push(dev, local, remote):
         dev.push(local, remote, transport_timeout_s=300.0, read_timeout_s=300.0)
     except Exception as e:
         # Imported here, as pull() does, so a stub adb_shell without exceptions still loads.
-        from adb_shell.exceptions import (AdbCommandFailureException, AdbConnectionError, AdbTimeoutError,
-                                          PushFailedError, TcpTimeoutException)
-        if not isinstance(e, (OSError, NativeAdbError, AdbCommandFailureException, AdbConnectionError,
-                              AdbTimeoutError, PushFailedError, TcpTimeoutException)):
+        from adb_shell.exceptions import (
+            AdbCommandFailureException,
+            AdbConnectionError,
+            AdbTimeoutError,
+            PushFailedError,
+            TcpTimeoutException,
+        )
+
+        if not isinstance(
+            e,
+            (
+                OSError,
+                NativeAdbError,
+                AdbCommandFailureException,
+                AdbConnectionError,
+                AdbTimeoutError,
+                PushFailedError,
+                TcpTimeoutException,
+            ),
+        ):
             raise
         # PushFailedError's argument is the TV's answer as bytes; every other one reads as it is.
         said = e.args[0].decode("utf-8", "replace") if e.args and isinstance(e.args[0], bytes) else str(e)
         # Not "was not written": a push that stopped part-way can leave a cut-short file behind, so the
         # sentence says what to look at rather than promising the TV still holds the old one.
-        print(f"could not push {local} to {remote}: {type(e).__name__}: {said}\n"
-              f"{remote} may be incomplete or missing: look at it on the TV before relying on it.",
-              file=sys.stderr)
+        print(
+            f"could not push {local} to {remote}: {type(e).__name__}: {said}\n"
+            f"{remote} may be incomplete or missing: look at it on the TV before relying on it.",
+            file=sys.stderr,
+        )
         return 1
     print(f"pushed {local} -> {remote}")
     return 0
@@ -839,18 +933,24 @@ def _run():
             text = raw.decode("utf-8-sig")
         except UnicodeDecodeError as e:
             # e.start counts from after a BOM; a lone CR ends a line too, as it does in the loop below.
-            head = raw[:e.start + (3 if raw.startswith(b"\xef\xbb\xbf") else 0)]
+            head = raw[: e.start + (3 if raw.startswith(b"\xef\xbb\xbf") else 0)]
             bad_line = head.replace(b"\r\n", b"\n").replace(b"\r", b"\n").count(b"\n") + 1
-            print(f"--batch: line {bad_line} of the list is not UTF-8; nothing was sent to the TV. "
-                  f"Save the file as UTF-8 and run it again.", file=sys.stderr)
+            print(
+                f"--batch: line {bad_line} of the list is not UTF-8; nothing was sent to the TV. "
+                f"Save the file as UTF-8 and run it again.",
+                file=sys.stderr,
+            )
             return 2
         # NUL is valid UTF-8 but cannot be passed as a command argument to native ADB. In particular,
         # BOM-less UTF-16 made from ASCII commands decodes as UTF-8 with NULs between the letters.
         if "\0" in text:
             head = text.split("\0", 1)[0]
             bad_line = head.replace("\r\n", "\n").replace("\r", "\n").count("\n") + 1
-            print(f"--batch: line {bad_line} of the list contains a NUL byte; nothing was sent to the TV. "
-                  "Check the file encoding and save it as UTF-8 without NUL bytes.", file=sys.stderr)
+            print(
+                f"--batch: line {bad_line} of the list contains a NUL byte; nothing was sent to the TV. "
+                "Check the file encoding and save it as UTF-8 without NUL bytes.",
+                file=sys.stderr,
+            )
             return 2
         batch_lines = io.StringIO(text, newline=None)
     try:
@@ -871,11 +971,18 @@ def _run():
         return 0
     status = 0
     if not args or args == ["--probe"]:
-        for p in ("ro.product.model", "ro.product.device", "ro.build.version.release",
-                  "ro.build.version.sdk", "ro.build.display.id", "ro.product.manufacturer",
-                  "ro.adb.secure", "service.adb.tcp.port"):
+        for p in (
+            "ro.product.model",
+            "ro.product.device",
+            "ro.build.version.release",
+            "ro.build.version.sdk",
+            "ro.build.display.id",
+            "ro.product.manufacturer",
+            "ro.adb.secure",
+            "service.adb.tcp.port",
+        ):
             try:
-                got = dev.shell(f'getprop {p}').strip()
+                got = dev.shell(f"getprop {p}").strip()
             except Exception as e:
                 why = lost_connection(e, f"getprop {p}")
                 if why is None:

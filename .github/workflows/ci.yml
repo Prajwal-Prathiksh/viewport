@@ -1,6 +1,7 @@
 # Checks every push to main and every pull request: the launcher and the weather helper build, pass their unit
 # tests and keep lint at zero errors (the same commands as AGENTS.md's Verification), and the Python tools and shell
-# scripts pass ruff and shellcheck, and the launcher's GL shaders compile. Each job runs only when its own files (or
+# scripts pass ruff and shellcheck, and the launcher's GL shaders compile. Every job also checks formatting the way
+# `make lint` does (Spotless, ruff format, shfmt, clang-format); `make format` fixes a failure. Each job runs only when its own files (or
 # this workflow) changed, so a docs-only change builds nothing. The jobs are skipped rather than the workflow left
 # out: branch protection requires the launcher, weather and scripts checks, and GitHub counts a skipped job as passed
 # but waits forever on a workflow that never started.
@@ -49,10 +50,14 @@ jobs:
               - 'scripts/**'
               - 'launcher/*.sh'
               - 'ruff.toml'
+              - 'Makefile'
               - '.github/workflows/ci.yml'
             # The shaders, their loader, the renderer whose sizes become their #defines, and the check itself.
             shaders:
-              - 'launcher/app/src/main/assets/shaders/**'
+              - 'launcher/app/src/main/assets/*/*.frag'
+              - 'launcher/app/src/main/assets/*/*.vert'
+              - 'launcher/app/src/main/assets/*/*.agsl'
+              - '.clang-format'
               - 'launcher/app/src/main/java/com/viewport/tv/Shaders.java'
               - 'launcher/app/src/main/java/com/viewport/tv/NowPlayingRenderer.java'
               - 'scripts/check_shaders.py'
@@ -77,7 +82,7 @@ jobs:
         # Uses, not mentions: the imports or fully qualified names, the constructors and the recognizer's factory.
         run: '! grep -rnE "android\.media\.(AudioRecord|MediaRecorder)|android\.speech\.|new (AudioRecord|MediaRecorder)\b|SpeechRecognizer\.create" app/src/main/java'
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+      - run: ./gradlew --no-daemon spotlessCheck testReleaseUnitTest lintRelease assembleRelease
 
   weather:
     needs: changes
@@ -93,7 +98,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - run: ./gradlew --no-daemon spotlessCheck testDebugUnitTest lintDebug assembleDebug
 
   scripts:
     needs: changes
@@ -101,11 +106,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
       # ruff is pinned so a new release's default rules can't fail a build; the rule set lives in ruff.toml.
-      - run: uvx ruff@0.17.6 check tools scripts
-      # shellcheck comes with the ubuntu-latest image.
-      - run: shellcheck -S warning tools/*.sh scripts/*.sh launcher/*.sh
+      - run: python3 -m venv tools/venv && tools/venv/bin/pip install -q -r scripts/requirements-dev.txt
+      - run: make lint-python lint-shell
 
   # The GL shaders are compiled by the TV's driver only when the Now playing scene opens; glslangValidator,
   # Khronos's reference compiler, catches a broken one here instead.
@@ -116,4 +119,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get install -y --no-install-recommends glslang-tools
-      - run: python3 scripts/check_shaders.py
+      - run: python3 -m venv tools/venv && tools/venv/bin/pip install -q -r scripts/requirements-dev.txt
+      - run: make lint-shaders

@@ -1,5 +1,7 @@
 package com.viewport.tv;
 
+import static android.opengl.GLES30.*;
+
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -11,16 +13,12 @@ import android.opengl.GLUtils;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.HashMap;
-
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
-
-import static android.opengl.GLES30.*;
 
 /**
  * Everything in the Now playing scene, on one GL timeline in 1920x1080 design pixels: the atmosphere at quarter
@@ -51,6 +49,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     volatile Runnable onFirstFrame;
     /** Posted to the main thread once the scene is fully open and opaque, so Home behind it can stop being drawn. */
     volatile Runnable onEntered;
+
     private volatile Runnable onClosed;
     private volatile long closeAt;
     private volatile float[] from;
@@ -77,6 +76,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
      * rest {@link #MARQUEE_AGAIN_MS} and scroll again.
      */
     private float marquee;
+
     private static final float MARQUEE_PX_PER_S = 60;
     private static final long MARQUEE_AGAIN_MS = 12000;
     private final float[] titleScroll = new float[4], artistScroll = new float[4];
@@ -90,7 +90,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
 
     /** Main thread, before the first frame: the Home card's art, in design pixels, that the cover flies out of. */
     void flyFrom(float cx, float cy, float size, float corner) {
-        from = new float[]{cx, cy, size / 2, corner};
+        from = new float[] {cx, cy, size / 2, corner};
     }
 
     /** Main thread: flies the cover back and fades the scene out; {@code done} runs on the main thread after. */
@@ -133,7 +133,8 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
             int lo = (int) Math.pow(end, i / (double) BANDS);
             int hi = Math.min(end, Math.max(lo + 1, (int) Math.pow(end, (i + 1) / (double) BANDS)));
             int power = 0;
-            for (int k = lo * 2; k < hi * 2; k += 2) power = Math.max(power, data[k] * data[k] + data[k + 1] * data[k + 1]);
+            for (int k = lo * 2; k < hi * 2; k += 2)
+                power = Math.max(power, data[k] * data[k] + data[k + 1] * data[k + 1]);
             row[i] = (float) Math.log1p(power);
         }
         rowAt[head] = SystemClock.elapsedRealtime();
@@ -157,8 +158,12 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         float sum = 0;
         float attack = 1 - (float) Math.exp(-dt * 16), decay = 1 - (float) Math.exp(-dt * 4.8);
         for (int i = 0; i < BANDS; i++) {
-            float x = (raw[Math.max(0, i - 2)] + raw[Math.max(0, i - 1)] + 2 * raw[i]
-                    + raw[Math.min(BANDS - 1, i + 1)] + raw[Math.min(BANDS - 1, i + 2)]) / 6;
+            float x = (raw[Math.max(0, i - 2)]
+                            + raw[Math.max(0, i - 1)]
+                            + 2 * raw[i]
+                            + raw[Math.min(BANDS - 1, i + 1)]
+                            + raw[Math.min(BANDS - 1, i + 2)])
+                    / 6;
             peak[i] = Math.max(x, peak[i] * (1 - .26f * dt));
             float goal = live && now - audioAt < 350 ? Math.max(0, (x - .5f) / Math.max(2.5f, peak[i] - .5f)) : 0;
             goal *= goal;
@@ -174,7 +179,8 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     }
 
     /** All GL resources are recreated together after a context loss; the entry does not replay. */
-    @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+    @Override
+    public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         String q = source("quad.vert");
         air = new Prog(q, source("nowplaying_air.frag"));
         blit = new Prog(q, source("nowplaying_blit.frag"));
@@ -184,7 +190,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         face = new Prog(q, source("nowplaying_face.frag"));
         rail = new Prog(q, source("nowplaying_rail.frag"));
         badge = new Prog(q, source("nowplaying_label.frag"));
-        buffer(floats(new float[]{0, 0, 1, 0, 0, 1, 1, 1}));
+        buffer(floats(new float[] {0, 0, 1, 0, 0, 1, 1, 1}));
         glEnableVertexAttribArray(0);
         glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, 0);
         for (int i = 0; i < 2; i++) {
@@ -205,7 +211,8 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         glClearColor(0, 0, 0, 0);
     }
 
-    @Override public void onSurfaceChanged(GL10 gl, int w, int h) {
+    @Override
+    public void onSurfaceChanged(GL10 gl, int w, int h) {
         width = w;
         height = h;
     }
@@ -255,11 +262,13 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         PlaybackState s = state;
         if (s == null || current.duration <= 0) return 0;
         long dt = s.getLastPositionUpdateTime() > 0 && s.getState() == PlaybackState.STATE_PLAYING
-                ? now - s.getLastPositionUpdateTime() : 0;
+                ? now - s.getLastPositionUpdateTime()
+                : 0;
         return Math.max(0, Math.min(1, (s.getPosition() + dt * s.getPlaybackSpeed()) / current.duration));
     }
 
-    @Override public void onDrawFrame(GL10 gl) {
+    @Override
+    public void onDrawFrame(GL10 gl) {
         long now = SystemClock.elapsedRealtime();
         NowPlayingTrack card = next;
         long closing = closeAt;
@@ -505,7 +514,9 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     }
 
     private static FloatBuffer floats(float[] a) {
-        FloatBuffer b = ByteBuffer.allocateDirect(a.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        FloatBuffer b = ByteBuffer.allocateDirect(a.length * 4)
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer();
         b.put(a).position(0);
         return b;
     }

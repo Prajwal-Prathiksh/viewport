@@ -1,0 +1,7 @@
+# clang-format for the launcher's GLSL and AGSL shaders (make format).
+# It has no shader mode; Makefile feeds each shader as C, whose rules cover their C-like syntax.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+AllowShortFunctionsOnASingleLine: Empty
+SortIncludes: Never

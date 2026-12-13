@@ -10,7 +10,6 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
-
 import androidx.annotation.NonNull;
 
 /**
@@ -42,7 +41,7 @@ final class GlassWeatherIcon extends Drawable {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path cloud = new Path(), back = new Path(), moon = new Path(), bolt = new Path();
     private final RectF r = new RectF();
-    private float u;   // one unit in px
+    private float u; // one unit in px
     private boolean dirty = true;
 
     void set(int group, boolean day) {
@@ -99,8 +98,11 @@ final class GlassWeatherIcon extends Drawable {
         t.addCircle(x(cx + 9.5f * s), y(baseY - 1f * s), 6.5f * s * u, Path.Direction.CW);
         a.op(t, Path.Op.UNION);
         t.reset();
-        t.addRoundRect(new RectF(x(cx - 14f * s), y(baseY - 4f * s), x(cx + 16f * s), y(baseY + 6f * s)),
-                5f * s * u, 5f * s * u, Path.Direction.CW);
+        t.addRoundRect(
+                new RectF(x(cx - 14f * s), y(baseY - 4f * s), x(cx + 16f * s), y(baseY + 6f * s)),
+                5f * s * u,
+                5f * s * u,
+                Path.Direction.CW);
         a.op(t, Path.Op.UNION);
         out.op(a, Path.Op.UNION);
     }
@@ -127,12 +129,23 @@ final class GlassWeatherIcon extends Drawable {
             drawCloud(c, cloud, false);
         }
         switch (group) {
-            case FOG: drawFog(c); break;
-            case DRIZZLE: drawBeads(c, 3, 1.35f, false); break;
-            case RAIN: drawDrops(c); break;
-            case SNOW: drawBeads(c, 3, 1.9f, true); break;
-            case THUNDER: drawBolt(c); break;
-            default: break;
+            case FOG:
+                drawFog(c);
+                break;
+            case DRIZZLE:
+                drawBeads(c, 3, 1.35f, false);
+                break;
+            case RAIN:
+                drawDrops(c);
+                break;
+            case SNOW:
+                drawBeads(c, 3, 1.9f, true);
+                break;
+            case THUNDER:
+                drawBolt(c);
+                break;
+            default:
+                break;
         }
         c.restoreToCount(save);
     }
@@ -142,12 +155,22 @@ final class GlassWeatherIcon extends Drawable {
         p.reset();
         p.setAntiAlias(true);
         // Warm glow behind the disc.
-        p.setShader(new RadialGradient(x(cx), y(cy), rr * 2.1f * u, new int[]{0x80FFC86A, 0x30FFB347, 0x00FFB347},
-                new float[]{0.35f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+        p.setShader(new RadialGradient(
+                x(cx),
+                y(cy),
+                rr * 2.1f * u,
+                new int[] {0x80FFC86A, 0x30FFB347, 0x00FFB347},
+                new float[] {0.35f, 0.65f, 1f},
+                Shader.TileMode.CLAMP));
         c.drawCircle(x(cx), y(cy), rr * 2.1f * u, p);
         // The glass disc: bright core to amber edge, a soft drop shadow under it.
-        p.setShader(new RadialGradient(x(cx - rr * 0.3f), y(cy - rr * 0.35f), rr * 1.35f * u,
-                new int[]{0xFFFFF7E0, 0xFFFFD27A, 0xFFF4A341}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+        p.setShader(new RadialGradient(
+                x(cx - rr * 0.3f),
+                y(cy - rr * 0.35f),
+                rr * 1.35f * u,
+                new int[] {0xFFFFF7E0, 0xFFFFD27A, 0xFFF4A341},
+                new float[] {0f, 0.55f, 1f},
+                Shader.TileMode.CLAMP));
         p.setShadowLayer(1.6f * u, 0, 0.8f * u, 0x40000000);
         c.drawCircle(x(cx), y(cy), rr * u, p);
         p.clearShadowLayer();
@@ -158,11 +181,22 @@ final class GlassWeatherIcon extends Drawable {
         float cx = small ? 31f : 24f, cy = small ? 17f : 24f, rr = small ? 7.5f : 11f;
         p.reset();
         p.setAntiAlias(true);
-        p.setShader(new RadialGradient(x(cx), y(cy), rr * 1.9f * u, new int[]{0x665B6CFF, 0x223A4AC8, 0x003A4AC8},
-                new float[]{0.3f, 0.7f, 1f}, Shader.TileMode.CLAMP));
+        p.setShader(new RadialGradient(
+                x(cx),
+                y(cy),
+                rr * 1.9f * u,
+                new int[] {0x665B6CFF, 0x223A4AC8, 0x003A4AC8},
+                new float[] {0.3f, 0.7f, 1f},
+                Shader.TileMode.CLAMP));
         c.drawCircle(x(cx), y(cy), rr * 1.9f * u, p);
-        p.setShader(new LinearGradient(x(cx - rr), y(cy - rr), x(cx + rr), y(cy + rr),
-                new int[]{0xFFF5F7FF, 0xFFC9D2F2, 0xFF97A4D6}, null, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(
+                x(cx - rr),
+                y(cy - rr),
+                x(cx + rr),
+                y(cy + rr),
+                new int[] {0xFFF5F7FF, 0xFFC9D2F2, 0xFF97A4D6},
+                null,
+                Shader.TileMode.CLAMP));
         p.setShadowLayer(1.6f * u, 0, 0.8f * u, 0x40000000);
         c.drawPath(moon, p);
         p.clearShadowLayer();
@@ -185,17 +219,33 @@ final class GlassWeatherIcon extends Drawable {
     private int[] body(boolean behind) {
         int top, bottom;
         switch (group) {
-            case RAIN: case DRIZZLE: top = 0xA6E4EEFF; bottom = 0x6699B3E0; break;
-            case THUNDER: top = 0xA6DCDFEA; bottom = 0x737C8299; break;
-            case FOG: top = 0x99EEF0F4; bottom = 0x66C4C9D2; break;
-            case SNOW: top = 0xBFFFFFFF; bottom = 0x80DCE6F5; break;
-            default: top = day ? 0xA6FFFFFF : 0x99E6EBFF; bottom = day ? 0x66E9EEF5 : 0x598C98C8; break;
+            case RAIN:
+            case DRIZZLE:
+                top = 0xA6E4EEFF;
+                bottom = 0x6699B3E0;
+                break;
+            case THUNDER:
+                top = 0xA6DCDFEA;
+                bottom = 0x737C8299;
+                break;
+            case FOG:
+                top = 0x99EEF0F4;
+                bottom = 0x66C4C9D2;
+                break;
+            case SNOW:
+                top = 0xBFFFFFFF;
+                bottom = 0x80DCE6F5;
+                break;
+            default:
+                top = day ? 0xA6FFFFFF : 0x99E6EBFF;
+                bottom = day ? 0x66E9EEF5 : 0x598C98C8;
+                break;
         }
         if (behind) {
             top = (top & 0xFFFFFF) | (((top >>> 24) * 3 / 5) << 24);
             bottom = (bottom & 0xFFFFFF) | (((bottom >>> 24) * 3 / 5) << 24);
         }
-        return new int[]{top, bottom};
+        return new int[] {top, bottom};
     }
 
     private void drawCloud(Canvas c, Path path, boolean behind) {
@@ -209,14 +259,20 @@ final class GlassWeatherIcon extends Drawable {
         c.drawPath(path, p);
         p.clearShadowLayer();
         // Darker lower edge for depth.
-        p.setShader(new LinearGradient(0, b.top + b.height() * 0.6f, 0, b.bottom, 0x00000000, 0x2E101830,
-                Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(
+                0, b.top + b.height() * 0.6f, 0, b.bottom, 0x00000000, 0x2E101830, Shader.TileMode.CLAMP));
         c.drawPath(path, p);
         // Specular rim along the top: a bright stroke that fades out by the middle.
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth((behind ? 0.6f : 0.9f) * u);
-        p.setShader(new LinearGradient(0, b.top, 0, b.top + b.height() * 0.55f, behind ? 0x8CFFFFFF : 0xF2FFFFFF,
-                0x00FFFFFF, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(
+                0,
+                b.top,
+                0,
+                b.top + b.height() * 0.55f,
+                behind ? 0x8CFFFFFF : 0xF2FFFFFF,
+                0x00FFFFFF,
+                Shader.TileMode.CLAMP));
         c.drawPath(path, p);
         p.setStyle(Paint.Style.FILL);
     }
@@ -243,8 +299,13 @@ final class GlassWeatherIcon extends Drawable {
             float bx = at[i][0], by = at[i][1];
             p.reset();
             p.setAntiAlias(true);
-            p.setShader(new RadialGradient(x(bx - rr * 0.35f), y(by - rr * 0.35f), rr * 1.4f * u,
-                    snow ? new int[]{0xFFFFFFFF, 0xD9E4ECFA} : new int[]{0xF2E0F0FF, 0xB37AAEE6}, null, Shader.TileMode.CLAMP));
+            p.setShader(new RadialGradient(
+                    x(bx - rr * 0.35f),
+                    y(by - rr * 0.35f),
+                    rr * 1.4f * u,
+                    snow ? new int[] {0xFFFFFFFF, 0xD9E4ECFA} : new int[] {0xF2E0F0FF, 0xB37AAEE6},
+                    null,
+                    Shader.TileMode.CLAMP));
             p.setShadowLayer(0.9f * u, 0, 0.5f * u, 0x40000000);
             c.drawCircle(x(bx), y(by), rr * u, p);
             p.clearShadowLayer();
@@ -287,7 +348,19 @@ final class GlassWeatherIcon extends Drawable {
         p.setStyle(Paint.Style.FILL);
     }
 
-    @Override public void setAlpha(int a) { alpha = a; invalidateSelf(); }
-    @Override public void setColorFilter(ColorFilter cf) { p.setColorFilter(cf); }
-    @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    @Override
+    public void setAlpha(int a) {
+        alpha = a;
+        invalidateSelf();
+    }
+
+    @Override
+    public void setColorFilter(ColorFilter cf) {
+        p.setColorFilter(cf);
+    }
+
+    @Override
+    public int getOpacity() {
+        return PixelFormat.TRANSLUCENT;
+    }
 }

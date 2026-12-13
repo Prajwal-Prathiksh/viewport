@@ -1,12 +1,11 @@
 package com.viewport.tv;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The helper's cached forecast in Celsius and local wall time. Keep only the values the level draws,
@@ -39,8 +38,10 @@ final class Forecast {
         for (int i = 0; i < 7; i++) {
             int index = i * 2;
             hours[i] = LocalDateTime.parse(h.getJSONArray("time").getString(index));
-            hourly[i] = i == 0 ? temp : temperature(h.getJSONArray("temperature_2m").getDouble(index));
-            hourlyCodes[i] = i == 0 ? scene.code : h.getJSONArray("weather_code").getInt(index);
+            hourly[i] =
+                    i == 0 ? temp : temperature(h.getJSONArray("temperature_2m").getDouble(index));
+            hourlyCodes[i] =
+                    i == 0 ? scene.code : h.getJSONArray("weather_code").getInt(index);
             daylight[i] = i == 0 ? !scene.night : h.getJSONArray("is_day").getInt(index) == 1;
             dates[i] = LocalDate.parse(d.getJSONArray("time").getString(i));
             dailyCodes[i] = d.getJSONArray("weather_code").getInt(i);

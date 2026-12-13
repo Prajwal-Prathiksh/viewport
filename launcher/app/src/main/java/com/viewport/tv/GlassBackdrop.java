@@ -2,7 +2,6 @@ package com.viewport.tv;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-
 import java.io.File;
 
 /**
@@ -21,6 +20,7 @@ final class GlassBackdrop {
      * light from above).
      */
     final float lightX, lightY, lightAmount;
+
     final int lightColour;
     /**
      * The picture's accent: the average of its most vivid pixels (saturated and not dark), at full brightness; 0 for
@@ -36,9 +36,9 @@ final class GlassBackdrop {
         java.util.Arrays.sort(sorted);
         float median = sorted[sorted.length / 2], p75 = sorted[sorted.length * 3 / 4];
         float p95 = sorted[sorted.length * 95 / 100];
-        // The light's centroid: the pixels above the upper quartile, weighted by how far above it they are, so a sun or a
-        // bright window pulls hard and a uniformly lit sky only a little. Measured with the picture's own aspect, so a
-        // light at a side corner reads as sideways rather than diagonal.
+        // The light's centroid: the pixels above the upper quartile, weighted by how far above it they are, so a sun or
+        // a bright window pulls hard and a uniformly lit sky only a little. Measured with the picture's own aspect, so
+        // a light at a side corner reads as sideways rather than diagonal.
         double sx = 0, sy = 0, sw = 0;
         long cr = 0, cg = 0, cb = 0;
         int cn = 0;

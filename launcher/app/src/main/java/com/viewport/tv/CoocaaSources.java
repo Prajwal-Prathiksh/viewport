@@ -4,7 +4,6 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -28,6 +27,7 @@ final class CoocaaSources {
     static final class Source {
         /** HDMI, AV, VOD (the RF tuner), ... */
         final String name;
+
         final int index;
         final String label;
 
@@ -38,8 +38,7 @@ final class CoocaaSources {
         }
     }
 
-    private CoocaaSources() {
-    }
+    private CoocaaSources() {}
 
     /** HDMI ports in port order, then AV, then the tuner; empty where the provider is missing. */
     static List<Source> list(Context ctx) {
@@ -53,7 +52,7 @@ final class CoocaaSources {
         try (Cursor c = ctx.getContentResolver().query(Uri.parse(uri), COLUMNS, null, null, null)) {
             if (c == null) return null;
             while (c.moveToNext()) {
-                rows.add(new Object[]{c.getString(0), c.getInt(1), c.getString(2)});
+                rows.add(new Object[] {c.getString(0), c.getInt(1), c.getString(2)});
             }
         } catch (RuntimeException e) {
             return null;
@@ -78,17 +77,24 @@ final class CoocaaSources {
                 out.add(new Source(name, (Integer) row[1], label == null || label.isEmpty() ? name : label));
             }
         }
-        Collections.sort(out, (a, b) -> a.name.equals(b.name) ? Integer.compare(a.index, b.index)
-                : Integer.compare(rank(a.name), rank(b.name)));
+        Collections.sort(
+                out,
+                (a, b) -> a.name.equals(b.name)
+                        ? Integer.compare(a.index, b.index)
+                        : Integer.compare(rank(a.name), rank(b.name)));
         return out;
     }
 
     private static int rank(String name) {
         switch (name) {
-            case "HDMI": return 0;
-            case "AV": return 1;
-            case "VOD": return 3;
-            default: return 2;
+            case "HDMI":
+                return 0;
+            case "AV":
+                return 1;
+            case "VOD":
+                return 3;
+            default:
+                return 2;
         }
     }
 

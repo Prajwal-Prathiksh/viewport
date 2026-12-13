@@ -8,12 +8,13 @@ final class ThemeFiles {
     static final String WALLPAPERS = "wallpapers";
     /** gallery_mode's own images and their captions (gallery.json); AVIF too. */
     static final String GALLERY = "gallery";
+
     static final String GALLERY_JSON = "gallery.json";
-    private static final Pattern GALLERY_IMAGE = Pattern.compile("[A-Za-z0-9_.-]+\\.(jpg|jpeg|png|webp|avif)",
-            Pattern.CASE_INSENSITIVE);
+    private static final Pattern GALLERY_IMAGE =
+            Pattern.compile("[A-Za-z0-9_.-]+\\.(jpg|jpeg|png|webp|avif)", Pattern.CASE_INSENSITIVE);
     /** The names tools/theme.sh accepts for a collection image, and the types WallpaperRotation reads. */
-    private static final Pattern IMAGE = Pattern.compile("[A-Za-z0-9_.-]+\\.(jpg|jpeg|png|webp)",
-            Pattern.CASE_INSENSITIVE);
+    private static final Pattern IMAGE =
+            Pattern.compile("[A-Za-z0-9_.-]+\\.(jpg|jpeg|png|webp)", Pattern.CASE_INSENSITIVE);
 
     private ThemeFiles() {}
 
@@ -23,13 +24,16 @@ final class ThemeFiles {
         if (segments.size() == 1) {
             String name = segments.get(0);
             return Config.FILE_NAME.equals(name) || "wallpaper.jpg".equals(name) || "theme_revision".equals(name)
-                    ? name : null;
+                    ? name
+                    : null;
         }
-        if (segments.size() == 2 && WALLPAPERS.equals(segments.get(0))
+        if (segments.size() == 2
+                && WALLPAPERS.equals(segments.get(0))
                 && (collectionImage(segments.get(1)) || WallpaperCaptions.FILE_NAME.equals(segments.get(1)))) {
             return WALLPAPERS + "/" + segments.get(1);
         }
-        if (segments.size() == 2 && GALLERY.equals(segments.get(0))
+        if (segments.size() == 2
+                && GALLERY.equals(segments.get(0))
                 && (galleryImage(segments.get(1)) || GALLERY_JSON.equals(segments.get(1)))) {
             return GALLERY + "/" + segments.get(1);
         }
@@ -47,7 +51,9 @@ final class ThemeFiles {
     }
 
     static boolean galleryImage(String name) {
-        return name != null && !name.startsWith(".") && GALLERY_IMAGE.matcher(name).matches();
+        return name != null
+                && !name.startsWith(".")
+                && GALLERY_IMAGE.matcher(name).matches();
     }
 
     static boolean collectionImage(String name) {

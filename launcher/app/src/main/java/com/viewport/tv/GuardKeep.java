@@ -11,7 +11,6 @@ import android.content.pm.PackageManager;
 import android.os.PowerManager;
 import android.os.UserManager;
 import android.provider.Settings;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,8 +30,7 @@ final class GuardKeep {
 
     private static BroadcastReceiver screenOn;
 
-    private GuardKeep() {
-    }
+    private GuardKeep() {}
 
     static boolean offInStandby(Context context) {
         UserManager users = context.getSystemService(UserManager.class);
@@ -41,7 +39,10 @@ final class GuardKeep {
     }
 
     static void setOffInStandby(Context context, boolean off) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_OFF, off).commit();
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_OFF, off)
+                .commit();
     }
 
     /** Puts HomeKeyService back on the enabled list when standby exit is opted in. Other services stay. */
@@ -50,8 +51,8 @@ final class GuardKeep {
         // that arrives after that, so the first screen-off does nothing (Philips 65PUS8102).
         HomeKeyService.applyStandbyOptIn();
         if (!offInStandby(context)) return;
-        if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
-                != PackageManager.PERMISSION_GRANTED) return;
+        if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED)
+            return;
         PowerManager power = context.getSystemService(PowerManager.class);
         // Still off: binding the helper again would sit on the power key. Wait for the screen.
         if (power != null && !power.isInteractive()) {
@@ -60,8 +61,8 @@ final class GuardKeep {
         }
         try {
             ComponentName mine = new ComponentName(context, HomeKeyService.class);
-            String list = Settings.Secure.getString(context.getContentResolver(),
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            String list = Settings.Secure.getString(
+                    context.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
             List<String> entries = new ArrayList<>();
             boolean found = false;
             if (list != null && !list.equals("null")) {
@@ -74,8 +75,10 @@ final class GuardKeep {
             }
             if (!found) {
                 entries.add(mine.flattenToShortString());
-                Settings.Secure.putString(context.getContentResolver(),
-                        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, String.join(":", entries));
+                Settings.Secure.putString(
+                        context.getContentResolver(),
+                        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                        String.join(":", entries));
             }
             Settings.Secure.putInt(context.getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
         } catch (RuntimeException ignored) {

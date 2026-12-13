@@ -63,6 +63,7 @@ does hold the permission. Save it as `relay.py`:
 ```python
 #!/usr/bin/env python3
 """Forward 127.0.0.1:<local port> to <tv ip>:<tv port>, for a stock adb blocked on macOS."""
+
 import socket
 import sys
 import threading
@@ -92,8 +93,7 @@ def main():
             upstream = socket.create_connection((tv_host, tv_port), timeout=10)
             upstream.settimeout(None)  # the connect timeout must not cut an idle session off later
         except OSError as e:
-            print(f"cannot reach {tv_host}:{tv_port}: {e} (is the TV on, and network debugging still on?)",
-                  flush=True)
+            print(f"cannot reach {tv_host}:{tv_port}: {e} (is the TV on, and network debugging still on?)", flush=True)
             client.close()
             continue
         threading.Thread(target=pipe, args=(client, upstream), daemon=True).start()

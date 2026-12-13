@@ -50,6 +50,7 @@ that moves the focus in a single frame (no animation), the frame that reacts to 
 from the vsync BEFORE the key and only finishes after it. Matching on the intended vsync drops
 most of those keys and leaves a sample too small to say anything.
 """
+
 import argparse
 import atexit
 import errno
@@ -69,9 +70,15 @@ import uuid
 DEFAULT_SEQUENCE = (22, 22, 22, 21, 21, 21, 20, 22, 22, 21, 21, 19)
 
 # Android key codes: 19 is UP, 20 is DOWN, 21 is LEFT, 22 is RIGHT.
-KEYCODE_NAMES = {19: "KEYCODE_DPAD_UP", 20: "KEYCODE_DPAD_DOWN", 21: "KEYCODE_DPAD_LEFT",
-                 22: "KEYCODE_DPAD_RIGHT", 66: "KEYCODE_ENTER", 3: "KEYCODE_HOME",
-                 4: "KEYCODE_BACK"}
+KEYCODE_NAMES = {
+    19: "KEYCODE_DPAD_UP",
+    20: "KEYCODE_DPAD_DOWN",
+    21: "KEYCODE_DPAD_LEFT",
+    22: "KEYCODE_DPAD_RIGHT",
+    66: "KEYCODE_ENTER",
+    3: "KEYCODE_HOME",
+    4: "KEYCODE_BACK",
+}
 
 # An activity as package/activity, e.g. org.videolan.vlc/.StartActivity (the same pattern as tools/trace.py).
 COMPONENT = re.compile(r"^[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+$")
@@ -113,9 +120,12 @@ class TV:
                 # docstring gives a run that never reached the TV - it used to be a SystemExit carrying
                 # this text, which the interpreter answers with 1, the status of a run whose numbers
                 # exist and whose result.json could not be written.
-                print(f"bench.py needs {e.name}: python3 -m venv tools/venv && "
-                      "tools/venv/bin/pip install -r tools/requirements.txt. Nothing was measured, "
-                      "and nothing was written.", file=sys.stderr)
+                print(
+                    f"bench.py needs {e.name}: python3 -m venv tools/venv && "
+                    "tools/venv/bin/pip install -r tools/requirements.txt. Nothing was measured, "
+                    "and nothing was written.",
+                    file=sys.stderr,
+                )
                 raise SystemExit(2) from e
             except SystemExit as exit_request:
                 # tv.py refuses two shapes while it is imported, before it has a connection: a TV_PORT
@@ -154,8 +164,7 @@ class TV:
                 why = tv_client.connect_error(error)
                 if why is None:
                     raise
-                print(f"{why}\nNothing was written: result.json is written at the end of a run.",
-                      file=sys.stderr)
+                print(f"{why}\nNothing was written: result.json is written at the end of a run.", file=sys.stderr)
                 raise SystemExit(2) from error
         return self.client
 
@@ -194,8 +203,9 @@ class TV:
     def home_component(self):
         """The component that answers HOME, e.g. com.viewport.tv/.MainActivity."""
         out = self.shell(
-            "cmd package resolve-activity --brief -a android.intent.action.MAIN "
-            "-c android.intent.category.HOME", retry=True)
+            "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME",
+            retry=True,
+        )
         lines = [line.strip() for line in out.splitlines() if "/" in line]
         return lines[-1] if lines else None
 
@@ -271,6 +281,7 @@ def key_event_time(tv, keycode, binary=None):
     state["misses"] += 1
     return None
 
+
 def android_uptime(tv, package=None, binary=None):
     """The Android uptime in ms, the clock the frame timestamps use.
 
@@ -321,8 +332,7 @@ def measure_key(tv, keycode, binary=None, package=None, frame_time=False):
     # The log line is only trusted when it falls inside the window between the reset (before the
     # key) and the dump (after it). A line left over from an earlier key is outside the window
     # and would give a latency of seconds.
-    if t0 is None or (t_before is not None and t0 < t_before) \
-            or (t_after is not None and t0 > t_after):
+    if t0 is None or (t_before is not None and t0 < t_before) or (t_after is not None and t0 > t_after):
         t0 = t_before
     if t0 is None:
         return None
@@ -337,7 +347,7 @@ def measure_key(tv, keycode, binary=None, package=None, frame_time=False):
         if first is None:
             first, last, prev = completed, completed, intended
             continue
-        if (intended - prev) / 1e6 > 50:      # a gap: the movement is over
+        if (intended - prev) / 1e6 > 50:  # a gap: the movement is over
             break
         last, prev = completed, max(prev, intended)
     if first is None:
@@ -403,14 +413,15 @@ def other_app(tv):
     if tv._other_app:
         return tv._other_app
     launcher = tv.package_of(tv.home_component() or "")
-    candidates = tv.shell(
-        "cmd package resolve-activity --brief -a android.settings.SETTINGS", retry=True).splitlines()
-    candidates += tv.shell("cmd package query-activities --brief -a android.intent.action.MAIN "
-                           "-c android.intent.category.LEANBACK_LAUNCHER", retry=True).splitlines()
+    candidates = tv.shell("cmd package resolve-activity --brief -a android.settings.SETTINGS", retry=True).splitlines()
+    candidates += tv.shell(
+        "cmd package query-activities --brief -a android.intent.action.MAIN "
+        "-c android.intent.category.LEANBACK_LAUNCHER",
+        retry=True,
+    ).splitlines()
     for line in candidates:
         line = line.strip()
-        if COMPONENT.match(line) and not line.startswith(("android/", launcher + "/")) \
-                and "Resolver" not in line:
+        if COMPONENT.match(line) and not line.startswith(("android/", launcher + "/")) and "Resolver" not in line:
             tv._other_app = line
             return line
     return None
@@ -428,7 +439,7 @@ def _norm_component(component):
         return component
     package, cls = component.split("/", 1)
     if cls.startswith(package + "."):
-        return package + "/" + cls[len(package):]
+        return package + "/" + cls[len(package) :]
     return component
 
 
@@ -483,12 +494,11 @@ def unbound_helpers(tv, package, services):
     if here not in sys.path:
         sys.path.insert(0, here)
     import theme_restart
+
     user = tv.shell("am get-current-user", retry=True).strip()
     user = int(user) if user.isdecimal() else 0
-    bound = theme_restart.bound_services(
-        tv.shell(f"dumpsys activity services {package}", retry=True), user)
-    return [service for service in services
-            if not theme_restart.components(_norm_component(service)).keys() <= bound]
+    bound = theme_restart.bound_services(tv.shell(f"dumpsys activity services {package}", retry=True), user)
+    return [service for service in services if not theme_restart.components(_norm_component(service)).keys() <= bound]
 
 
 REBIND_DONE = "__CYT_REBIND_DONE__"
@@ -510,18 +520,20 @@ def rebind_accessibility(tv, merged):
     rather than letting a run end with the key helpers off the list.
     """
     put = "settings put secure"
-    restore = (f"{put} enabled_accessibility_services {shlex.quote(':'.join(merged))} && "
-               f"{put} accessibility_enabled 1")
-    out = tv.shell(f"cyt_restore() {{ {restore}; }}; trap cyt_restore EXIT; "
-                   "trap 'cyt_restore; exit 1' HUP INT TERM; "
-                   f"{put} enabled_accessibility_services ''; {put} accessibility_enabled 0; sleep 2; "
-                   f"cyt_restore && trap - EXIT HUP INT TERM && echo {REBIND_DONE}")
+    restore = f"{put} enabled_accessibility_services {shlex.quote(':'.join(merged))} && {put} accessibility_enabled 1"
+    out = tv.shell(
+        f"cyt_restore() {{ {restore}; }}; trap cyt_restore EXIT; "
+        "trap 'cyt_restore; exit 1' HUP INT TERM; "
+        f"{put} enabled_accessibility_services ''; {put} accessibility_enabled 0; sleep 2; "
+        f"cyt_restore && trap - EXIT HUP INT TERM && echo {REBIND_DONE}"
+    )
     if REBIND_DONE not in out.split():
         raise RuntimeError(
             "The key helpers could not be put back on the accessibility list after the cold start "
             "(the TV refused the write, or its answer was lost). The remote's app buttons may do "
             "nothing until the theme is pushed again with tools/theme.sh, or the helpers are "
-            "switched on in Settings > Accessibility.")
+            "switched on in Settings > Accessibility."
+        )
 
 
 def cold_start(tv, component, repeats):
@@ -550,8 +562,7 @@ def cold_start(tv, component, repeats):
             time.sleep(3)
             # An explicit component alone creates a regular task. Start the HOME task,
             # so the next Home press cannot create a second launcher instance.
-            out = tv.shell(f"am start -W -a android.intent.action.MAIN "
-                           f"-c android.intent.category.HOME -n {component}")
+            out = tv.shell(f"am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n {component}")
             match = re.search(r"WaitTime:\s*(\d+)", out)
             if match:
                 values.append(int(match.group(1)))
@@ -589,8 +600,11 @@ def return_to_home(tv, component, repeats, frame_time=False):
         clear_log(tv)
         tv.shell("input keyevent 3")
         time.sleep(3)
-        out = tv.shell("logcat -d -b main -b events -v epoch | grep -e injectKeyEvent "
-                       "-e am_on_resume_called -e wm_on_resume_called", retry=True)
+        out = tv.shell(
+            "logcat -d -b main -b events -v epoch | grep -e injectKeyEvent "
+            "-e am_on_resume_called -e wm_on_resume_called",
+            retry=True,
+        )
         key_at = resume_at = None
         for line in out.splitlines():
             # The log indents its lines, so the timestamp is not at the start of the line.
@@ -622,9 +636,9 @@ def launcher_pid(tv, package):
 
 def idle_cpu(tv, package, seconds):
     """The CPU of the whole device and of the launcher, over `seconds`, from /proc/stat."""
+
     def sample():
-        return tv.shell("head -1 /proc/stat; cat /proc/[0-9]*/stat /proc/uptime 2>/dev/null",
-                        retry=True).splitlines()
+        return tv.shell("head -1 /proc/stat; cat /proc/[0-9]*/stat /proc/uptime 2>/dev/null", retry=True).splitlines()
 
     def uptime(lines):
         # /proc/uptime is the only two-number line: elapsed seconds, then summed CPU idle seconds.
@@ -649,7 +663,7 @@ def idle_cpu(tv, package, seconds):
             if line.startswith(prefix):
                 # comm is printed verbatim inside parentheses and may itself contain ')'.
                 # The last ')' ends it; state and the numeric counters follow.
-                parts = line[line.rindex(")") + 2:].split()
+                parts = line[line.rindex(")") + 2 :].split()
                 if len(parts) > 12:
                     return int(parts[11]) + int(parts[12])
         return None
@@ -674,8 +688,13 @@ def idle_cpu(tv, package, seconds):
     # The PID query, ADB round trips and host scheduling also lie between the counter reads.
     # Dividing by the requested sleep alone overstates usage on a slow connection. Use the TV's
     # own elapsed time from the same snapshots; without it the launcher percentage is unknown.
-    if (before_ticks is not None and after_ticks is not None
-            and before_time is not None and after_time is not None and after_time > before_time):
+    if (
+        before_ticks is not None
+        and after_ticks is not None
+        and before_time is not None
+        and after_time is not None
+        and after_time > before_time
+    ):
         launcher = 100 * (after_ticks - before_ticks) / (ticks_per_second * (after_time - before_time))
     return device, launcher
 
@@ -690,11 +709,18 @@ def stats(values):
     if not values:
         return {"p50": None, "p95": None, "p99": None, "max": None, "n": 0}
     ordered = sorted(values)
+
     def pick(fraction):
         index = min(len(ordered) - 1, int(len(ordered) * fraction + 0.999) - 1)
         return ordered[max(0, index)]
-    return {"p50": statistics.median(ordered), "p95": pick(0.95),
-            "p99": pick(0.99), "max": ordered[-1], "n": len(ordered)}
+
+    return {
+        "p50": statistics.median(ordered),
+        "p95": pick(0.95),
+        "p99": pick(0.99),
+        "max": ordered[-1],
+        "n": len(ordered),
+    }
 
 
 def staging_file(folder, name):
@@ -735,7 +761,7 @@ def write_result(path, result):
     try:
         mode = stat.S_IMODE(os.stat(path).st_mode)
     except OSError:
-        mode = None   # no earlier result to match, so the new file takes the usual mode
+        mode = None  # no earlier result to match, so the new file takes the usual mode
     stage = None
     try:
         stage, handle = staging_file(folder, name)
@@ -750,7 +776,7 @@ def write_result(path, result):
             try:
                 os.unlink(stage)
             except OSError:
-                pass   # the folder went away with it: nothing to clean
+                pass  # the folder went away with it: nothing to clean
         return e
     return None
 
@@ -778,33 +804,40 @@ def out_dir(value):
             break
         existing = parent
     if os.path.exists(existing) and not os.path.isdir(existing):
-        raise argparse.ArgumentTypeError(
-            f"{value} runs through {existing}, which is a file, not a folder")
+        raise argparse.ArgumentTypeError(f"{value} runs through {existing}, which is a file, not a folder")
     return value
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--host", default=os.environ.get("TV_HOST"),
-                        help="TV address, IP or IP:port (or set TV_HOST)")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--host", default=os.environ.get("TV_HOST"), help="TV address, IP or IP:port (or set TV_HOST)")
     # Left as typed: tools/tv.py parses TV_HOST/TV_PORT when TV._connect imports it, refuses a port that
     # is not 1..65535 there, and splits the port out of the address. int() here ran before any of that,
     # so TV_PORT=abc (or an empty TV_PORT, which tools/tv.py reads as 5555) was a ValueError traceback.
-    parser.add_argument("--port", default=os.environ.get("TV_PORT") or "5555",
-                        help="the TV's ADB port (or set TV_PORT); default 5555")
+    parser.add_argument(
+        "--port", default=os.environ.get("TV_PORT") or "5555", help="the TV's ADB port (or set TV_PORT); default 5555"
+    )
     parser.add_argument("--keys", type=int, default=36, help="keys per series")
     parser.add_argument("--series", type=int, default=3, help="how many series")
     parser.add_argument("--cold", type=int, default=5, help="cold starts")
     parser.add_argument("--returns", type=int, default=10, help="returns to Home")
     parser.add_argument("--idle", type=int, default=60, help="idle seconds")
-    parser.add_argument("--out-dir", type=out_dir, default="bench-results",
-                        metavar="DIR", help="where to write the results (default bench-results)")
-    parser.add_argument("--frame-time", action="store_true",
-                        help="for a TV that does not log injected keys: time the reacting frame from its own "
-                             "vsync, and the return to Home with `am start -W` (not comparable with the default)")
-    parser.add_argument("--app", metavar="COMPONENT",
-                        help="the app to leave Home for, as package/activity (default: found on the TV)")
+    parser.add_argument(
+        "--out-dir",
+        type=out_dir,
+        default="bench-results",
+        metavar="DIR",
+        help="where to write the results (default bench-results)",
+    )
+    parser.add_argument(
+        "--frame-time",
+        action="store_true",
+        help="for a TV that does not log injected keys: time the reacting frame from its own "
+        "vsync, and the return to Home with `am start -W` (not comparable with the default)",
+    )
+    parser.add_argument(
+        "--app", metavar="COMPONENT", help="the app to leave Home for, as package/activity (default: found on the TV)"
+    )
     args = parser.parse_args()
     if args.app and not COMPONENT.match(args.app):
         parser.error(f"--app needs package/activity, not {args.app!r}")
@@ -817,8 +850,12 @@ def main():
     # gone, with the traceback and exit 1 that a run which wrote nothing returns. Judged here, before
     # the host is looked at and before the venv re-exec, the way --out-dir and tools/trace.py's --runs
     # are; no run loses a capability, since a TV that cannot do a cold start already reports null.
-    for option, unit in (("keys", "keys per series"), ("series", "series"),
-                         ("cold", "cold starts"), ("returns", "returns to Home")):
+    for option, unit in (
+        ("keys", "keys per series"),
+        ("series", "series"),
+        ("cold", "cold starts"),
+        ("returns", "returns to Home"),
+    ):
         if getattr(args, option) < 1:
             parser.error(f"--{option} is the number of {unit}: pass at least 1, not {getattr(args, option)}")
     if args.idle < 1:
@@ -829,12 +866,18 @@ def main():
         # Nothing has been measured: a run with no address is the 2 the docstring gives a run that never
         # got as far as the TV, not the 1 a run keeps when its numbers exist and result.json could not be
         # written. The line names both ways to pass the address, the two this run was given.
-        print("bench.py needs the TV's address: pass --host <ip> (or set TV_HOST). Nothing was "
-              "measured, and nothing was written.", file=sys.stderr)
+        print(
+            "bench.py needs the TV's address: pass --host <ip> (or set TV_HOST). Nothing was "
+            "measured, and nothing was written.",
+            file=sys.stderr,
+        )
         raise SystemExit(2)
     venv = venv_python()
-    if importlib.util.find_spec("adb_shell") is None and venv \
-            and os.path.realpath(venv) != os.path.realpath(sys.executable):
+    if (
+        importlib.util.find_spec("adb_shell") is None
+        and venv
+        and os.path.realpath(venv) != os.path.realpath(sys.executable)
+    ):
         # Started with a Python that lacks adb_shell: run again with the project's venv, which has it.
         os.execv(venv, [venv, os.path.abspath(__file__), *sys.argv[1:]])
 
@@ -852,8 +895,11 @@ def main():
         # --out-dir itself was judged in argparse; a folder that exists but cannot be created into
         # (a read-only checkout, a full disk) is only knowable here. Say it before a run of several
         # minutes measures keys for a folder that will not take the result; the TV was only read.
-        print(f"cannot create {args.out_dir}: {e.strerror or e}. Nothing was measured, and nothing "
-              "on the TV was changed.", file=sys.stderr)
+        print(
+            f"cannot create {args.out_dir}: {e.strerror or e}. Nothing was measured, and nothing "
+            "on the TV was changed.",
+            file=sys.stderr,
+        )
         return 2
 
     print(f"Launcher: {component} ({version})")
@@ -879,10 +925,17 @@ def main():
                 samples.append({"series": series, "key": keycode, "measured": False})
                 continue
             response, movement, frames, janky = measured
-            samples.append({"series": series, "key": keycode, "measured": True,
-                            "response_ms": round(response, 1),
-                            "movement_ms": round(movement, 1),
-                            "frames": frames, "janky": janky})
+            samples.append(
+                {
+                    "series": series,
+                    "key": keycode,
+                    "measured": True,
+                    "response_ms": round(response, 1),
+                    "movement_ms": round(movement, 1),
+                    "frames": frames,
+                    "janky": janky,
+                }
+            )
 
     measured = [s for s in samples if s.get("measured")]
     responses = [s["response_ms"] for s in measured]
@@ -901,7 +954,9 @@ def main():
     pss = pss_of(tv, package)
 
     result = {
-        "launcher": component, "version": version, "package": package,
+        "launcher": component,
+        "version": version,
+        "package": package,
         "host": args.host,
         "timing": "frame" if args.frame_time else "key",
         "environment": {
@@ -910,12 +965,17 @@ def main():
             "model": tv.shell("getprop ro.product.model", retry=True).strip(),
             "fingerprint": tv.shell("getprop ro.build.fingerprint", retry=True).strip(),
         },
-        "keys": {"series": args.series, "per_series": args.keys,
-                 "measured": len(measured), "lost": len(samples) - len(measured)},
+        "keys": {
+            "series": args.series,
+            "per_series": args.keys,
+            "measured": len(measured),
+            "lost": len(samples) - len(measured),
+        },
         "response_ms": stats(responses),
         "movement_ms": stats(movements),
         "jank_pct": round(100 * janky / frames, 2) if frames else None,
-        "frames": frames, "janky_frames": janky,
+        "frames": frames,
+        "janky_frames": janky,
         "cold_start_ms": stats(colds),
         "return_to_home_ms": stats(returns),
         "idle_cpu_pct": round(device_cpu, 1) if device_cpu is not None else None,
@@ -932,9 +992,11 @@ def main():
         # same way, so they are printed: this is the only copy, and exit 1 says the file is not it.
         # The write goes through a part file, so the result.json of an earlier run is still there.
         print(json.dumps(summary, indent=2))
-        print(f"cannot write {path}: {failed.strerror or failed}. The result.json that was already "
-              "in that folder is left as it was: the numbers above are this run's only copy.",
-              file=sys.stderr)
+        print(
+            f"cannot write {path}: {failed.strerror or failed}. The result.json that was already "
+            "in that folder is left as it was: the numbers above are this run's only copy.",
+            file=sys.stderr,
+        )
         return 1
     print(json.dumps(summary, indent=2))
     print(f"Written: {path}")

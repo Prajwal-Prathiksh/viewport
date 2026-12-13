@@ -22,7 +22,6 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.PopupWindow;
 import android.widget.Toast;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +44,7 @@ public class MainActivity extends Activity {
     static final String ACTION_APP_LIBRARY = "com.viewport.tv.action.APP_LIBRARY";
     /** The system input switcher, forwarded here by InputsRequestActivity while handle_view_inputs is on. */
     static final String ACTION_VIEW_INPUTS = "com.android.tv.action.VIEW_INPUTS";
+
     private static final long MINUTE_MS = 60_000L;
     /** The weather pill's reading is asked for again after this long while Home is in front. */
     private static final long WEATHER_MS = 10 * MINUTE_MS;
@@ -91,20 +91,23 @@ public class MainActivity extends Activity {
     private int popupRight, popupBottom;
 
     private final Runnable minuteTick = new Runnable() {
-        @Override public void run() {
+        @Override
+        public void run() {
             checkAppearance();
             handler.postDelayed(this, MINUTE_MS - System.currentTimeMillis() % MINUTE_MS + 50);
         }
     };
     private final Runnable weatherTick = new Runnable() {
-        @Override public void run() {
+        @Override
+        public void run() {
             readWeather();
             handler.postDelayed(this, WEATHER_MS);
         }
     };
     /** Apps installed, updated or removed: the dock is rebuilt now, or on the next return when Home is away. */
     private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) {
+        @Override
+        public void onReceive(Context context, Intent intent) {
             if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction())
                     && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return;
             if (resumed) reloadApps();
@@ -138,8 +141,9 @@ public class MainActivity extends Activity {
         if (galleryCfg.liquidGlass) look.setLiquid(true);
 
         home = new AmbientHome(this, new HomeHost());
-        root.addView(home, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(
+                home,
+                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         home.setNight(night);
         home.setClock24(ClockFormat.is24(this, clockFormat));
         home.setGallerySeconds(galleryCfg.gallerySeconds);
@@ -151,13 +155,25 @@ public class MainActivity extends Activity {
         home.requestFocus();
 
         inputs = new InputsMenu(this, root, cfg, galleryCfg, look, new InputsMenu.Host() {
-            @Override public PopupWindow popup(View panel, int width) { return glassPopup(panel, width); }
-            @Override public void rise(PopupWindow popup, View panel, int right, int bottom) {
+            @Override
+            public PopupWindow popup(View panel, int width) {
+                return glassPopup(panel, width);
+            }
+
+            @Override
+            public void rise(PopupWindow popup, View panel, int right, int bottom) {
                 MainActivity.this.rise(popup, panel, right, bottom);
             }
         });
-        level = new WeatherLevel(root, home, prefs, look, galleryCfg, worker,
-                () -> home.setRunning(false), () -> home.setRunning(resumed));
+        level = new WeatherLevel(
+                root,
+                home,
+                prefs,
+                look,
+                galleryCfg,
+                worker,
+                () -> home.setRunning(false),
+                () -> home.setRunning(resumed));
 
         weatherCfg = Weather.Cfg.load(this);
         if (weatherCfg.on) {
@@ -187,38 +203,52 @@ public class MainActivity extends Activity {
 
     /** What the ambient view asks for. */
     private final class HomeHost implements AmbientHome.Host {
-        @Override public void open(int index) {
-            if (index < apps.size()) DockApps.launch(MainActivity.this, apps.get(index), cfg.launchActions, inputs::openInput);
+        @Override
+        public void open(int index) {
+            if (index < apps.size())
+                DockApps.launch(MainActivity.this, apps.get(index), cfg.launchActions, inputs::openInput);
         }
 
-        @Override public void inputs(int right, int bottom) {
+        @Override
+        public void inputs(int right, int bottom) {
             if (openPopup == null) showInputs(right, bottom);
         }
 
-        @Override public void settings(int right, int bottom) {
+        @Override
+        public void settings(int right, int bottom) {
             showSettingsPanel(right, bottom);
         }
 
-        @Override public void library() {
+        @Override
+        public void library() {
             showLibrary();
         }
 
-        @Override public void weather() {
+        @Override
+        public void weather() {
             level.open(false, clockFormat);
         }
 
-        @Override public boolean music() {
+        @Override
+        public boolean music() {
             return openNowPlaying();
         }
 
-        @Override public void shown(String name, boolean automatic) {
+        @Override
+        public void shown(String name, boolean automatic) {
             // Remembered so a restarted Home opens on the same picture (read in onCreate).
-            getSharedPreferences("wallpaper_rotation", MODE_PRIVATE).edit().putString("image", name)
-                    .putLong("changed", System.currentTimeMillis()).apply();
+            getSharedPreferences("wallpaper_rotation", MODE_PRIVATE)
+                    .edit()
+                    .putString("image", name)
+                    .putLong("changed", System.currentTimeMillis())
+                    .apply();
             // The weather level counts automatic pictures for its own visits, once the crossfade has settled.
-            if (automatic) handler.postDelayed(() -> {
-                if (resumed && home.state() == AmbientHome.HOME) level.changed(clockFormat);
-            }, 1000);
+            if (automatic)
+                handler.postDelayed(
+                        () -> {
+                            if (resumed && home.state() == AmbientHome.HOME) level.changed(clockFormat);
+                        },
+                        1000);
         }
     }
 
@@ -252,7 +282,7 @@ public class MainActivity extends Activity {
         resumed = true;
         front = this;
         inFront = true;
-        home.setArtCovered(false);   // the scene gone without landing its cover (the Home button, a crash)
+        home.setArtCovered(false); // the scene gone without landing its cover (the Home button, a crash)
         if (appsStale) reloadApps();
         checkAppearance();
         home.setRunning(!level.active());
@@ -283,7 +313,8 @@ public class MainActivity extends Activity {
         if (nowPlaying != null) nowPlaying.stop();
         // Back from an app, Home starts from the plain picture, not the dock or the gallery left behind.
         if (!NowPlayingActivity.inFront()) home.reset(false);
-        android.app.ActivityManager.RunningAppProcessInfo state = new android.app.ActivityManager.RunningAppProcessInfo();
+        android.app.ActivityManager.RunningAppProcessInfo state =
+                new android.app.ActivityManager.RunningAppProcessInfo();
         android.app.ActivityManager.getMyMemoryState(state);
         if (MemoryTrimPolicy.shouldRelease(state.lastTrimLevel, started)) onTrimMemory(state.lastTrimLevel);
     }
@@ -311,8 +342,7 @@ public class MainActivity extends Activity {
     /** Home is the root of its task: Back never closes it. */
     @SuppressWarnings("deprecation")
     @Override
-    public void onBackPressed() {
-    }
+    public void onBackPressed() {}
 
     // ---- keys ------------------------------------------------------------------------------------
 
@@ -325,7 +355,8 @@ public class MainActivity extends Activity {
         if (cfg.homeIgnoreChannelKeys && RemoteKeys.isChannelKey(code)) return true;
         // Vendor keys (TCL's Netflix button, 4062) reach only the focused window, not the key services, so their
         // "hold:" entries run here too. Only while resumed: onPause releases Home's holds.
-        if (resumed && code >= 1000 && RemoteKeys.handle(this, event, appKeys.get(code), holdAppKeys.get(code))) return true;
+        if (resumed && code >= 1000 && RemoteKeys.handle(this, event, appKeys.get(code), holdAppKeys.get(code)))
+            return true;
         if (handleSettingsKey(event)) return true;
         if (level.active()) {
             // Over the weather, the D-pad, OK and Back all come back down; volume and the rest pass through.
@@ -362,7 +393,8 @@ public class MainActivity extends Activity {
      * restarts Spotify's buffering, and a held key's burst would land on a random track.
      */
     private boolean skipTrackKey(KeyEvent event) {
-        if (!RemoteKeys.isChannelKey(event.getKeyCode()) || nowPlaying == null || !nowPlaying.hasSession()) return false;
+        if (!RemoteKeys.isChannelKey(event.getKeyCode()) || nowPlaying == null || !nowPlaying.hasSession())
+            return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_CHANNEL_UP) nowPlaying.next();
             else nowPlaying.previous();
@@ -514,33 +546,59 @@ public class MainActivity extends Activity {
         popupBottom = bottom;
         home.hold(true);
         new SettingsPanel(this, prefs, look, new SettingsPanel.Host() {
-            @Override public PopupWindow popup(View panel, int width) { return glassPopup(panel, width); }
-            @Override public void show(PopupWindow popup, View panel, View anchor) {
-                rise(popup, panel, popupRight, popupBottom);
-            }
-            @Override public int bottom(View anchor) { return popupBottom; }
-            @Override public void appearanceChanged() { checkAppearance(); }
-            @Override public void clockChanged(String format) {
-                clockFormat = format;
-                home.setClock24(ClockFormat.is24(MainActivity.this, format));
-            }
-            @Override public void unitsChanged(String units) { readWeather(); }
-            @Override public void cityChanged() {
-                if (weatherSource != null) {
-                    weatherSource.lat = prefs.lat();
-                    weatherSource.lon = prefs.lon();
-                    readWeather();
-                }
-                checkAppearance();
-            }
-            @Override public void closed() {
-                openPopup = null;
-                home.hold(false);
-            }
-            @Override public void systemSettings() {
-                open(SystemSettings.intent(MainActivity.this, Settings.ACTION_SETTINGS));
-            }
-        }).open(home);
+                    @Override
+                    public PopupWindow popup(View panel, int width) {
+                        return glassPopup(panel, width);
+                    }
+
+                    @Override
+                    public void show(PopupWindow popup, View panel, View anchor) {
+                        rise(popup, panel, popupRight, popupBottom);
+                    }
+
+                    @Override
+                    public int bottom(View anchor) {
+                        return popupBottom;
+                    }
+
+                    @Override
+                    public void appearanceChanged() {
+                        checkAppearance();
+                    }
+
+                    @Override
+                    public void clockChanged(String format) {
+                        clockFormat = format;
+                        home.setClock24(ClockFormat.is24(MainActivity.this, format));
+                    }
+
+                    @Override
+                    public void unitsChanged(String units) {
+                        readWeather();
+                    }
+
+                    @Override
+                    public void cityChanged() {
+                        if (weatherSource != null) {
+                            weatherSource.lat = prefs.lat();
+                            weatherSource.lon = prefs.lon();
+                            readWeather();
+                        }
+                        checkAppearance();
+                    }
+
+                    @Override
+                    public void closed() {
+                        openPopup = null;
+                        home.hold(false);
+                    }
+
+                    @Override
+                    public void systemSettings() {
+                        open(SystemSettings.intent(MainActivity.this, Settings.ACTION_SETTINGS));
+                    }
+                })
+                .open(home);
     }
 
     /** The dock's More apps slot: every app on the TV, opened with OK. */
@@ -550,12 +608,20 @@ public class MainActivity extends Activity {
         HashSet<String> docked = new HashSet<>();
         for (DockApps.App a : apps) docked.add(a.pkg);
         home.hold(true);
-        library = new AppLibraryDialog(this, cfg.animations, cfg.reducedMotion, false, true, docked::contains,
-                () -> { }, () -> {
+        library = new AppLibraryDialog(
+                this,
+                cfg.animations,
+                cfg.reducedMotion,
+                false,
+                true,
+                docked::contains,
+                () -> {},
+                () -> {
                     library = null;
                     openPopup = null;
                     home.hold(false);
-                }, new HashSet<>(cfg.libraryExcludedApps));
+                },
+                new HashSet<>(cfg.libraryExcludedApps));
         openPopup = library.popup;
         library.show();
     }
@@ -563,7 +629,7 @@ public class MainActivity extends Activity {
     /** A focusable glass popup; Back dismisses it and Home forgets it. One at a time. */
     private PopupWindow glassPopup(View panel, int width) {
         final PopupWindow popup = new PopupWindow(panel, width, ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));   // needed for Back to dismiss
+        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT)); // needed for Back to dismiss
         popup.setOutsideTouchable(true);
         popup.setAnimationStyle(0);
         popup.setElevation(0f);
@@ -577,7 +643,8 @@ public class MainActivity extends Activity {
 
     /** Shows a popup rising to ({@code right}, {@code bottom}) in window pixels: just above the dock slot it came from. */
     private void rise(PopupWindow popup, View panel, int right, int bottom) {
-        panel.measure(View.MeasureSpec.makeMeasureSpec(popup.getWidth(), View.MeasureSpec.EXACTLY),
+        panel.measure(
+                View.MeasureSpec.makeMeasureSpec(popup.getWidth(), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.UNSPECIFIED);
         int x = Math.max(0, right - popup.getWidth());
         int y = Math.max(0, bottom - panel.getMeasuredHeight());
@@ -587,7 +654,12 @@ public class MainActivity extends Activity {
         panel.setScaleY(0.94f);
         panel.setTranslationY(8 * density);
         popup.showAtLocation(root, Gravity.TOP | Gravity.START, x, y);
-        panel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(cfg.reducedMotion ? Motion.REDUCED_MS : 240)
-                .setInterpolator(Fx.ARRIVE).start();
+        panel.animate()
+                .alpha(1f)
+                .scaleY(1f)
+                .translationY(0f)
+                .setDuration(cfg.reducedMotion ? Motion.REDUCED_MS : 240)
+                .setInterpolator(Fx.ARRIVE)
+                .start();
     }
 }

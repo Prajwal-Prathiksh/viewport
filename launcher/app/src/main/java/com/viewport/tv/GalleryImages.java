@@ -6,9 +6,6 @@ import android.graphics.BitmapFactory;
 import android.graphics.ColorSpace;
 import android.graphics.ImageDecoder;
 import android.os.Build;
-
-import org.json.JSONObject;
-
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import org.json.JSONObject;
 
 /**
  * gallery_mode's pictures and captions. The theme's gallery/ folder (jpg, png, webp and, on Android 12+, AVIF) with
@@ -28,7 +26,7 @@ import java.util.Random;
  * size so a 4K picture never becomes a 4K bitmap.
  */
 final class GalleryImages {
-    private GalleryImages() { }
+    private GalleryImages() {}
 
     static final int MAX_IMAGES = 600;
 
@@ -64,7 +62,10 @@ final class GalleryImages {
         boolean avif = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
         for (File f : entries) {
             String n = f.getName().toLowerCase(Locale.ROOT);
-            if (!f.isFile() || f.length() == 0 || f.length() > 20L * 1024 * 1024 || !ThemeFiles.galleryImage(f.getName())) continue;
+            if (!f.isFile()
+                    || f.length() == 0
+                    || f.length() > 20L * 1024 * 1024
+                    || !ThemeFiles.galleryImage(f.getName())) continue;
             if (n.endsWith(".avif") && !avif) continue;
             out.add(f);
             if (out.size() == MAX_IMAGES) break;
@@ -77,7 +78,8 @@ final class GalleryImages {
         File dir = Config.dir(ctx);
         Map<String, Caption> out = new HashMap<>();
         if (dir == null) return out;
-        for (Map.Entry<String, String> e : WallpaperCaptions.read(new File(dir, ThemeFiles.WALLPAPERS)).entrySet()) {
+        for (Map.Entry<String, String> e :
+                WallpaperCaptions.read(new File(dir, ThemeFiles.WALLPAPERS)).entrySet()) {
             out.put(e.getKey(), new Caption(e.getValue(), "", ""));
         }
         JSONObject images = galleryJson(dir);
@@ -97,9 +99,10 @@ final class GalleryImages {
         File json = new File(new File(dir, ThemeFiles.GALLERY), ThemeFiles.GALLERY_JSON);
         if (!json.isFile() || json.length() >= 2L * 1024 * 1024) return null;
         try {
-            return new JSONObject(new String(Files.readAllBytes(json.toPath()), StandardCharsets.UTF_8)).optJSONObject("images");
+            return new JSONObject(new String(Files.readAllBytes(json.toPath()), StandardCharsets.UTF_8))
+                    .optJSONObject("images");
         } catch (Exception e) {
-            return null;   // a broken gallery.json: no captions, no tones
+            return null; // a broken gallery.json: no captions, no tones
         }
     }
 
@@ -113,7 +116,7 @@ final class GalleryImages {
             String name = it.next();
             JSONObject c = images.optJSONObject(name);
             if (c == null || !(c.opt("lum") instanceof Number) || !(c.opt("hi") instanceof Number)) continue;
-            out.put(name, new int[]{c.optInt("lum"), c.optInt("hi")});
+            out.put(name, new int[] {c.optInt("lum"), c.optInt("hi")});
         }
         return out;
     }
@@ -143,8 +146,9 @@ final class GalleryImages {
     }
 
     /** Screen fractions {left, top, right, bottom}: the clock, the caption, the Now playing card. */
-    private static final float[][] TEXT_AREAS = {{0f, 0.02f, 0.24f, 0.17f}, {0.04f, 0.64f, 0.46f, 0.90f},
-            {0.63f, 0.66f, 0.96f, 0.88f}};
+    private static final float[][] TEXT_AREAS = {
+        {0f, 0.02f, 0.24f, 0.17f}, {0.04f, 0.64f, 0.46f, 0.90f}, {0.63f, 0.66f, 0.96f, 0.88f}
+    };
 
     /**
      * gallery_legibility: {behind the clock, behind the caption or card (the brighter)}, each the 80th-percentile
@@ -169,7 +173,8 @@ final class GalleryImages {
                 for (int y = Math.max(0, t); y < Math.min(h, bt); y += step) {
                     for (int x = Math.max(0, l); x < Math.min(w, r); x += step) {
                         int c = sw.getPixel(x, y);
-                        float lum = (0.2126f * ((c >> 16) & 255) + 0.7152f * ((c >> 8) & 255) + 0.0722f * (c & 255)) / 255f;
+                        float lum =
+                                (0.2126f * ((c >> 16) & 255) + 0.7152f * ((c >> 8) & 255) + 0.0722f * (c & 255)) / 255f;
                         hist[Math.min(31, (int) (lum * 32))]++;
                         n++;
                     }
@@ -178,7 +183,7 @@ final class GalleryImages {
                 while (bin < 31 && (seen += hist[bin]) < want) bin++;
                 p80[a] = (bin + 0.5f) / 32f;
             }
-            return new float[]{p80[0], Math.max(p80[1], p80[2])};
+            return new float[] {p80[0], Math.max(p80[1], p80[2])};
         } catch (RuntimeException e) {
             return null;
         } finally {
@@ -217,7 +222,8 @@ final class GalleryImages {
             if (o.outWidth <= 0 || o.outHeight <= 0) return null;
             boolean lb = !cover && letterbox(o.outWidth, o.outHeight, screenW, screenH);
             o.inJustDecodeBounds = false;
-            o.inSampleSize = lb ? fitSample(o.outWidth, o.outHeight, screenW, screenH)
+            o.inSampleSize = lb
+                    ? fitSample(o.outWidth, o.outHeight, screenW, screenH)
                     : WallpaperSize.sampleSize(o.outWidth, o.outHeight, screenW, screenH);
             if (!WallpaperSize.accepted(o.outWidth / o.inSampleSize, o.outHeight / o.inSampleSize)) return null;
             Bitmap b = BitmapFactory.decodeFile(file.getPath(), o);

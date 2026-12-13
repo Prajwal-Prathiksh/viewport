@@ -12,6 +12,7 @@ pixelated (your Wi-Fi name, an account picture), ready to attach.
 Boxes are x0,y0,x1,y1 in the screenshots' pixels. Exit status: 0 identical, 1 different, 2 an error.
 Needs Pillow (tools/requirements-perf.txt). Read tools/screendiff.md first.
 """
+
 import argparse
 from pathlib import Path
 import re
@@ -50,14 +51,18 @@ def output_path(option, path):
         return None
     if not path.strip():
         example = "--out shots/before-after.png" if option == "--out" else "--diff shots/diff.png"
-        raise ValueError(f"{option} was given as {path!r}, an empty name, so no picture would be written: "
-                         f"name the file, e.g. {example} - and if the name came from a "
-                         f"shell variable, that variable was empty. Leave the option out to compare without "
-                         f"writing it")
+        raise ValueError(
+            f"{option} was given as {path!r}, an empty name, so no picture would be written: "
+            f"name the file, e.g. {example} - and if the name came from a "
+            f"shell variable, that variable was empty. Leave the option out to compare without "
+            f"writing it"
+        )
     target = Path(path)
     if target.is_dir():
-        raise ValueError(f"{option} {path} is a folder, so nothing could be written there: "
-                         f"name the file, e.g. --out shots/before-after.png")
+        raise ValueError(
+            f"{option} {path} is a folder, so nothing could be written there: "
+            f"name the file, e.g. --out shots/before-after.png"
+        )
     if not target.parent.is_dir():
         if target.parent.is_file():
             raise ValueError(f"{option} {path}: {target.parent} is a file, not a folder")
@@ -102,6 +107,7 @@ def screenshot(which, path):
     the before or after argument named.
     """
     from PIL import Image
+
     image = None
     try:
         image = Image.open(path)
@@ -109,7 +115,7 @@ def screenshot(which, path):
     except (OSError, SyntaxError) as e:
         # PNG chunk errors can surface as SyntaxError after the header was accepted.
         if image is not None:
-            image.close()   # the file is open; a refusal should not leave the handle for the GC
+            image.close()  # the file is open; a refusal should not leave the handle for the GC
         raise ValueError(f"cannot read the {which} screenshot {path}: {e}. Nothing was compared.")
     return image
 
@@ -122,6 +128,7 @@ def compare(a, b, masks, threshold):
 def _compare(a, b, masks, threshold):
     """The comparison numbers and the binary pixel mask they describe."""
     from PIL import ImageChops, ImageDraw
+
     a, b = a.convert("RGB").copy(), b.convert("RGB").copy()
     for im in (a, b):
         draw = ImageDraw.Draw(im)
@@ -143,6 +150,7 @@ def _compare(a, b, masks, threshold):
 def redact(im, region):
     """Pixelate then blur a region, so text in it can't be read back."""
     from PIL import Image, ImageFilter
+
     part = im.crop(region)
     small = part.resize((max(1, part.size[0] // 14), max(1, part.size[1] // 14)), Image.BILINEAR)
     im.paste(small.resize(part.size, Image.NEAREST).filter(ImageFilter.GaussianBlur(4)), region)
@@ -152,6 +160,7 @@ def redact(im, region):
 def pair(a, b, blurs, labels, scale):
     """The two screenshots side by side, blurred where asked, scaled, with a label over each."""
     from PIL import Image, ImageDraw, ImageFont
+
     a, b = a.convert("RGB").copy(), b.convert("RGB").copy()
     for region in blurs:
         redact(a, region)
@@ -172,16 +181,32 @@ def parse(argv):
     p = argparse.ArgumentParser(description="Compare two screenshots and draw the pair. See tools/screendiff.md.")
     p.add_argument("before")
     p.add_argument("after")
-    p.add_argument("--mask", type=box, action="append", default=[], metavar="BOX",
-                   help="leave a region out of the comparison (repeatable), e.g. the clock")
-    p.add_argument("--blur", type=box, action="append", default=[], metavar="BOX",
-                   help="pixelate a region in the picture (repeatable), e.g. the Wi-Fi name")
+    p.add_argument(
+        "--mask",
+        type=box,
+        action="append",
+        default=[],
+        metavar="BOX",
+        help="leave a region out of the comparison (repeatable), e.g. the clock",
+    )
+    p.add_argument(
+        "--blur",
+        type=box,
+        action="append",
+        default=[],
+        metavar="BOX",
+        help="pixelate a region in the picture (repeatable), e.g. the Wi-Fi name",
+    )
     p.add_argument("--out", help="write the side-by-side pair here")
     p.add_argument("--diff", metavar="PNG", help="write the differing pixels here, white on black")
     p.add_argument("--labels", default="Before,After", help="labels over the pair, comma-separated")
     p.add_argument("--scale", type=float, default=0.5, help="size of each screenshot in the pair (default 0.5)")
-    p.add_argument("--threshold", type=int, default=8,
-                   help="ignore channel differences up to this (0-255, default 8: compression noise)")
+    p.add_argument(
+        "--threshold",
+        type=int,
+        default=8,
+        help="ignore channel differences up to this (0-255, default 8: compression noise)",
+    )
     args = p.parse_args(argv)
     if not 0 < args.scale <= 1:
         p.error("--scale is between 0 and 1")
@@ -249,8 +274,10 @@ def main(argv=None):
     if count == 0:
         print(f"identical{masked}: no pixel differs by more than {args.threshold}")
         return 0
-    print(f"different{masked}: {count} pixels differ by more than {args.threshold}, inside "
-          f"{bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]} (largest difference {worst})")
+    print(
+        f"different{masked}: {count} pixels differ by more than {args.threshold}, inside "
+        f"{bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]} (largest difference {worst})"
+    )
     return 1
 
 

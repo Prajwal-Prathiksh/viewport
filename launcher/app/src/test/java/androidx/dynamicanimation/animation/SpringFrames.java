@@ -7,15 +7,14 @@ package androidx.dynamicanimation.animation;
  */
 public final class SpringFrames {
 
-    private SpringFrames() {
-    }
+    private SpringFrames() {}
 
     public static int toSettle(float stiffness, float dampingRatio, float minimumVisibleChange, float distancePx) {
         SpringForce spring = new SpringForce(0f).setStiffness(stiffness).setDampingRatio(dampingRatio);
-        spring.setValueThreshold(minimumVisibleChange * 0.75f);   // DynamicAnimation.THRESHOLD_MULTIPLIER
+        spring.setValueThreshold(minimumVisibleChange * 0.75f); // DynamicAnimation.THRESHOLD_MULTIPLIER
         double value = -distancePx, velocity = 0;
         for (int frame = 1; frame <= 120; frame++) {
-            DynamicAnimation.MassState s = spring.updateValues(value, velocity, frame % 3 == 0 ? 16 : 17);   // 60 Hz
+            DynamicAnimation.MassState s = spring.updateValues(value, velocity, frame % 3 == 0 ? 16 : 17); // 60 Hz
             value = s.mValue;
             velocity = s.mVelocity;
             if (spring.isAtEquilibrium((float) value, (float) velocity)) return frame;

@@ -10,9 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
-
 import androidx.recyclerview.widget.RecyclerView;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,6 +30,7 @@ final class Look {
     static final String DAY = "day", NIGHT = "night", AUTO = "auto";
     /** night_palette: Ember (candlelight: amber edges, brown-black glass, cream text). "moonlight" is kept for later. */
     static final String EMBER = "ember", MOONLIGHT = "moonlight";
+
     static final long CROSSFADE_MS = 1800;
     /** A crossfade's colour steps: smooth to the eye, and a bounded number of text colour changes. */
     static final int STEPS = 48;
@@ -49,6 +48,7 @@ final class Look {
         liquid = on;
         update();
     }
+
     int glassTop, glassBottom, glassRim, sheen, focusRim, focusFill, focusText, focusTextMid, smoke, line;
     /** Multipliers for shadow, glow and accent alpha (1 by day), and the extra dims (0 by day). */
     float shadow = 1f, glow = 1f, accent = 1f, wallpaperDim, pictureDim, galleryShade, tileDim, tileRestDim;
@@ -65,7 +65,7 @@ final class Look {
     }
 
     Look(boolean night, String palette) {
-        this.palette = EMBER;   // MOONLIGHT: a second set of night colours in update(), when it is wanted
+        this.palette = EMBER; // MOONLIGHT: a second set of night colours in update(), when it is wanted
         this.night = night ? 1f : 0f;
         target = night;
         update();
@@ -173,8 +173,10 @@ final class Look {
     }
 
     static int mix(int a, int b, float t) {
-        return (lerp(a >>> 24, b >>> 24, t) << 24) | (lerp((a >> 16) & 255, (b >> 16) & 255, t) << 16)
-                | (lerp((a >> 8) & 255, (b >> 8) & 255, t) << 8) | lerp(a & 255, b & 255, t);
+        return (lerp(a >>> 24, b >>> 24, t) << 24)
+                | (lerp((a >> 16) & 255, (b >> 16) & 255, t) << 16)
+                | (lerp((a >> 8) & 255, (b >> 8) & 255, t) << 8)
+                | lerp(a & 255, b & 255, t);
     }
 
     static int alpha(int c, float k) {
@@ -220,7 +222,8 @@ final class Look {
 
         private void keepDay() {
             textDay = new int[texts.size()];
-            for (int i = 0; i < textDay.length; i++) textDay[i] = texts.get(i).getTextColors().getDefaultColor();
+            for (int i = 0; i < textDay.length; i++)
+                textDay[i] = texts.get(i).getTextColors().getDefaultColor();
             big = new boolean[texts.size()];
             quiet = new float[texts.size()];
             for (int i = 0; i < big.length; i++) {
@@ -230,7 +233,8 @@ final class Look {
                 quiet[i] = q instanceof Float ? (Float) q : big[i] ? 0.40f : 0.24f;
             }
             fillDay = new int[fills.size()];
-            for (int i = 0; i < fillDay.length; i++) fillDay[i] = ((ColorDrawable) fills.get(i).getBackground()).getColor();
+            for (int i = 0; i < fillDay.length; i++)
+                fillDay[i] = ((ColorDrawable) fills.get(i).getBackground()).getColor();
         }
 
         void apply() {
@@ -280,12 +284,12 @@ final class Look {
         if (panel.getTag(R.id.look_glass) instanceof GradientDrawable) {
             g = (GradientDrawable) panel.getTag(R.id.look_glass);
         } else {
-            g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{glassTop, glassBottom});
+            g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {glassTop, glassBottom});
             g.setCornerRadius(20 * density);
             panel.setTag(R.id.look_glass, g);
             panel.setBackground(g);
         }
-        g.setColors(new int[]{glassTop, glassBottom});
+        g.setColors(new int[] {glassTop, glassBottom});
         g.setStroke(Math.max(1, Math.round(density)), glassRim);
     }
 
@@ -305,7 +309,7 @@ final class Look {
         focused.setCornerRadius(13 * density);
         if (night > 0f) focused.setStroke(Math.max(1, Math.round(density)), alpha(focusRim, night));
         StateListDrawable bg = new StateListDrawable();
-        bg.addState(new int[]{android.R.attr.state_focused}, focusedGlass != null ? focusedGlass : focused);
+        bg.addState(new int[] {android.R.attr.state_focused}, focusedGlass != null ? focusedGlass : focused);
         bg.addState(new int[0], new ColorDrawable(0));
         row.setBackground(bg);
         ColorStateList main = pair(focusText, text(0xFFFFFFFF, 0.3f)), mid = pair(focusTextMid, text(0x73FFFFFF));
@@ -319,6 +323,6 @@ final class Look {
 
     /** Focused: {@code focused}; otherwise {@code rest}. */
     static ColorStateList pair(int focused, int rest) {
-        return new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{focused, rest});
+        return new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {focused, rest});
     }
 }

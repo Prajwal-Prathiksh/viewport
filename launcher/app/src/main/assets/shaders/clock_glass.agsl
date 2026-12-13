@@ -1,28 +1,28 @@
 // gallery_glass_clock (Android 13+): the gallery clock's digits as frosted glass. The caller draws the digits' merged
 // path with this shader, so the path's own anti-aliasing gives the outline. The picture's 32x18 thumbnail supplies
 // the colour each stroke reflects, without reading back the screen.
-uniform shader height;                  // the digits blurred once per minute: 1 deep inside a stroke, 0 outside
-uniform shader picture;                 // GlassBackdrop's thumbnail, in its own 32x18 pixel space
-uniform float4 region;                  // where the clock sits in the thumbnail: left, top, width, height
-uniform float4 box;                     // the digits' box in path coordinates: left, top, width, height
-uniform float2 lightDir;                // towards the picture's key light, screen axes, unit length
-uniform float lightAmt;                 // 0..1: how far it leads over the default light from the top left
-uniform float bevel;                    // the blur radius that made `height`, px
-uniform float night;                    // 0 by day .. 1 at full night: the ink dims with the palette
-layout(color) uniform half4 top;        // the frost at the digits' tops
-layout(color) uniform half4 foot;       // and at their feet
-layout(color) uniform half4 highlight;  // the picture's light colour, for the lip and the opposite rim
+uniform shader height;                 // the digits blurred once per minute: 1 deep inside a stroke, 0 outside
+uniform shader picture;                // GlassBackdrop's thumbnail, in its own 32x18 pixel space
+uniform float4 region;                 // where the clock sits in the thumbnail: left, top, width, height
+uniform float4 box;                    // the digits' box in path coordinates: left, top, width, height
+uniform float2 lightDir;               // towards the picture's key light, screen axes, unit length
+uniform float lightAmt;                // 0..1: how far it leads over the default light from the top left
+uniform float bevel;                   // the blur radius that made `height`, px
+uniform float night;                   // 0 by day .. 1 at full night: the ink dims with the palette
+layout(color) uniform half4 top;       // the frost at the digits' tops
+layout(color) uniform half4 foot;      // and at their feet
+layout(color) uniform half4 highlight; // the picture's light colour, for the lip and the opposite rim
 
 half4 main(float2 xy) {
     float h = height.eval(xy).a;
     float2 dx = float2(1.0, 0.0);
     float2 dy = float2(0.0, 1.0);
-    float2 slope = float2(height.eval(xy - dx).a - height.eval(xy + dx).a,
-                          height.eval(xy - dy).a - height.eval(xy + dy).a);
+    float2 slope =
+        float2(height.eval(xy - dx).a - height.eval(xy + dx).a, height.eval(xy - dy).a - height.eval(xy + dy).a);
     float3 n = normalize(float3(slope * bevel, 1.0));
     float2 uv = clamp((xy - box.xy) / max(box.zw, float2(1.0)), 0.0, 1.0);
     float2 light = mix(float2(-0.42, -0.91), lightDir, lightAmt);
-    light = length(light) < 0.2 ? float2(0.0, -1.0) : normalize(light);   // opposed lights cancel: never normalise ~0
+    light = length(light) < 0.2 ? float2(0.0, -1.0) : normalize(light); // opposed lights cancel: never normalise ~0
     float facing = dot(n.xy, light);
     float lip = 1.0 - smoothstep(0.50, 0.74, h);
     float returnLight = 1.0 - smoothstep(0.0, 0.105, abs(h - 0.81));

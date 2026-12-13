@@ -12,7 +12,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.widget.FrameLayout;
-
 import java.util.concurrent.Executor;
 
 /**
@@ -38,7 +37,8 @@ final class WeatherLevel {
     private final Runnable refresh = this::query;
     private final Runnable timeout = this::finish;
     private final ContentObserver observer = new ContentObserver(main) {
-        @Override public void onChange(boolean selfChange) {
+        @Override
+        public void onChange(boolean selfChange) {
             if (observing) query();
         }
     };
@@ -53,8 +53,15 @@ final class WeatherLevel {
     private int generation;
     private float progress;
 
-    WeatherLevel(FrameLayout root, View gallery, HomePrefs prefs, Look look, GalleryConfig config,
-                 Executor worker, Runnable pause, Runnable resume) {
+    WeatherLevel(
+            FrameLayout root,
+            View gallery,
+            HomePrefs prefs,
+            Look look,
+            GalleryConfig config,
+            Executor worker,
+            Runnable pause,
+            Runnable resume) {
         this.root = root;
         this.gallery = gallery;
         this.prefs = prefs;
@@ -64,7 +71,9 @@ final class WeatherLevel {
         this.resume = resume;
         cycle = new WeatherCycle(config.weatherEvery, config.weatherPictures, config.gallerySeconds);
         ActivityManager manager = root.getContext().getSystemService(ActivityManager.class);
-        supported = config.weather && prefs != null && manager != null
+        supported = config.weather
+                && prefs != null
+                && manager != null
                 && manager.getDeviceConfigurationInfo().reqGlEsVersion >= 0x30000;
         motion = config.spatialMotion();
     }
@@ -92,8 +101,8 @@ final class WeatherLevel {
     private Forecast read(Uri address) {
         try (Cursor c = root.getContext().getContentResolver().query(address, null, null, null, null)) {
             if (c == null || !c.moveToFirst()) return null;
-            return new Forecast(c.getString(c.getColumnIndexOrThrow("json")),
-                    c.getLong(c.getColumnIndexOrThrow("updated_at")));
+            return new Forecast(
+                    c.getString(c.getColumnIndexOrThrow("json")), c.getLong(c.getColumnIndexOrThrow("updated_at")));
         } catch (Exception ignored) {
             return null; // An older helper may expose only the Home reading.
         }
@@ -104,7 +113,10 @@ final class WeatherLevel {
         if (!active || returning) return;
         main.removeCallbacks(refresh);
         int request = ++generation;
-        Uri address = Weather.uri(prefs.lat(), prefs.lon()).buildUpon().path("/forecast").build();
+        Uri address = Weather.uri(prefs.lat(), prefs.lon())
+                .buildUpon()
+                .path("/forecast")
+                .build();
         worker.execute(() -> {
             Forecast forecast = read(address);
             main.post(() -> {
@@ -131,13 +143,17 @@ final class WeatherLevel {
         Context context = root.getContext();
         FrameLayout visit = new FrameLayout(context);
         layer = visit;
-        sky = new WeatherSurface(context, forecast.scene, () -> {
-            if (layer != visit || returning) return;
-            main.removeCallbacks(timeout);
-            move(true);
-        }, () -> {
-            if (layer == visit) finish();
-        });
+        sky = new WeatherSurface(
+                context,
+                forecast.scene,
+                () -> {
+                    if (layer != visit || returning) return;
+                    main.removeCallbacks(timeout);
+                    move(true);
+                },
+                () -> {
+                    if (layer == visit) finish();
+                });
         visit.addView(sky);
         panel = new WeatherPanel(context, format, prefs.units(), forecast);
         visit.addView(panel);
@@ -190,7 +206,8 @@ final class WeatherLevel {
         glide.setInterpolator(Fx.EASE);
         glide.addUpdateListener(a -> position((float) a.getAnimatedValue()));
         glide.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator animation) {
+            @Override
+            public void onAnimationEnd(Animator animation) {
                 glide = null;
                 if (!up) {
                     finish();

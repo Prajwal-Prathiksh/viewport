@@ -51,12 +51,12 @@ fi
 # folder a theme lives in starts with a dash, and this script sends nothing for a command line it cannot read:
 # answer 2 with the usage, before TV_HOST is required and before anything is sent.
 case "$THEME_ARG" in
-  -*) if [ "$THEME_ARG" != "--reset" ]; then
-        echo "theme.sh takes a theme folder or --reset, so $THEME_ARG is not a command line it can read." \
-          "Nothing was sent to the TV." >&2
-        echo "usage: theme.sh <theme folder> | --reset" >&2
-        exit 2
-      fi ;;
+-*) if [ "$THEME_ARG" != "--reset" ]; then
+  echo "theme.sh takes a theme folder or --reset, so $THEME_ARG is not a command line it can read." \
+    "Nothing was sent to the TV." >&2
+  echo "usage: theme.sh <theme folder> | --reset" >&2
+  exit 2
+fi ;;
 esac
 # Resolve the theme folder against the caller's directory before moving into tools/.
 # Git Bash's pwd says /c/Users/..., which the Windows Python cannot open; pwd -W gives C:/Users/... (as in disable.sh).
@@ -64,9 +64,9 @@ esac
 # could not open it and called the file "not valid JSON". A folder that does not exist keeps the path as typed,
 # so the "no config.json" message names what the caller gave.
 case "$THEME_ARG" in
-  --reset|"") ;;
-  /*|[A-Za-z]:[\\/]*) THEME_ARG="$(cd "$THEME_ARG" 2>/dev/null && { pwd -W 2>/dev/null || pwd; } || printf '%s' "$THEME_ARG")" ;;
-  *) THEME_ARG="$(pwd -W 2>/dev/null || pwd)/$THEME_ARG" ;;
+--reset | "") ;;
+/* | [A-Za-z]:[\\/]*) THEME_ARG="$(cd "$THEME_ARG" 2>/dev/null && { pwd -W 2>/dev/null || pwd; } || printf '%s' "$THEME_ARG")" ;;
+*) THEME_ARG="$(pwd -W 2>/dev/null || pwd)/$THEME_ARG" ;;
 esac
 cd "$(dirname "$0")"
 # The address is the reader's to give, and a missing one is not a theme that could not be pushed: bash's own
@@ -83,8 +83,10 @@ PY=venv/bin/python
 [ -x "$PY" ] || PY=venv/Scripts/python.exe
 # The venv is on this computer, so a checkout without one is another run that stopped before the theme was up:
 # it answered 1, the status for a push that ran and failed, while theme_restart.py's own missing-venv answer is 2.
-[ -x "$PY" ] || { echo "run: python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt." \
-  "Nothing was sent to the TV." >&2; exit 2; }
+[ -x "$PY" ] || {
+  echo "run: python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt." \
+    "Nothing was sent to the TV." >&2; exit 2
+}
 export MSYS_NO_PATHCONV=1
 PKG=com.viewport.tv
 DIR=/sdcard/Android/data/$PKG/files
@@ -93,7 +95,6 @@ DIR=/sdcard/Android/data/$PKG/files
 REVISION="$("$PY" -I -c 'import uuid; print(uuid.uuid4().hex)')"
 tv() { "$PY" -I tv.py "$@"; }
 # One shared recovery path verifies the helpers after Home restarts.
-
 
 # Some firmware (TCL G07, Android 11) locks the shell out of Android/data. Files are staged in
 # /data/local/tmp and copied in, or written through the launcher's ThemeProvider when that is refused.
@@ -152,7 +153,7 @@ stopped() {
     "again once the TV answers." >&2
   exit 1
 }
-put_on() {   # put $1, after the optional command $2 in the same shell call
+put_on() { # put $1, after the optional command $2 in the same shell call
   local out
   out="$(tv "${2:+$2; }$(put "$1")")" || stopped "$1"
   if printf '%s\n' "$out" | tr -d '\r' | grep -qxF "$NOT_WRITTEN $1"; then
@@ -172,7 +173,9 @@ THEME="${THEME_ARG:?usage: theme.sh <theme folder> | --reset}"
 # run that stops before anything is sent, which the header gives 2, not 1 - the status of a push that ran and
 # failed. The three answered 1 while their own last sentence said "Nothing was sent to the TV.", so an owner
 # (or an assistant following PROMPT.md) read a command line it could fix as the TV refusing the theme.
-[ -f "$THEME/config.json" ] || { echo "no config.json in $THEME. Nothing was sent to the TV." >&2; exit 2; }
+[ -f "$THEME/config.json" ] || {
+  echo "no config.json in $THEME. Nothing was sent to the TV." >&2; exit 2
+}
 # What the launcher makes of the file: Config.read() answers "no overlay" for anything that is not a JSON
 # object, so an array, a number or a string is a theme the TV drops - and it replaces the theme the set had,
 # which puts the built-in config.xml back. Reading the shape here, before anything is pushed, keeps a run
@@ -190,19 +193,23 @@ else:
 ' "$1" 2>/dev/null
 }
 case "$(theme_json_kind "$THEME/config.json")" in
-  object) ;;
-  "not an object") echo "$THEME/config.json is not a JSON object of theme keys, so the launcher would ignore" \
+object) ;;
+"not an object")
+  echo "$THEME/config.json is not a JSON object of theme keys, so the launcher would ignore" \
     "it and the TV would go back to its built-in config (themes/README.md). Nothing was sent to the TV." >&2
-    exit 2 ;;
-  *) echo "$THEME/config.json is not valid JSON, so there is no theme to push (themes/README.md says what the" \
-    "file holds). Nothing was sent to the TV." >&2; exit 2 ;;
+  exit 2
+  ;;
+*)
+  echo "$THEME/config.json is not valid JSON, so there is no theme to push (themes/README.md says what the" \
+    "file holds). Nothing was sent to the TV." >&2; exit 2
+  ;;
 esac
 # The launcher's other limit on the same file: Config.read() answers "no overlay" for a config.json over 64 KB
 # (`file.length() > 64 * 1024`), so a larger one replaces the theme the set had with the built-in config, the
 # same way an array does - and the push would still end "is on the TV". tools/manage.py set and
 # tools/race_calendar.py refuse to write one that would cross it; this is the one of the three that pushes a
 # file somebody wrote by hand. `wc -c` with LC_ALL=C is the byte count that check takes.
-CONFIG_BYTES=$(wc -c < "$THEME/config.json" | tr -d '[:space:]')
+CONFIG_BYTES=$(wc -c <"$THEME/config.json" | tr -d '[:space:]')
 if [ "$CONFIG_BYTES" -gt 65536 ]; then
   echo "$THEME/config.json is $CONFIG_BYTES bytes, and the launcher ignores a config.json larger than 64 KB" \
     "(65536 bytes) as a whole, so it would put the TV back on its built-in config instead of this theme" \
@@ -217,14 +224,15 @@ if [ -d "$THEME/wallpapers" ]; then
   for IMAGE in "$THEME"/wallpapers/*; do
     [ -f "$IMAGE" ] || continue
     case "$IMAGE" in
-      *.[jJ][pP][gG]|*.[jJ][pP][eE][gG]|*.[pP][nN][gG]|*.[wW][eE][bB][pP])
-        NAME=$(basename "$IMAGE")
-        if [[ ! "$NAME" =~ ^[A-Za-z0-9_.-]+$ || "$NAME" == *..* ]]; then
-          echo "unsupported wallpaper filename: $NAME (b64push.py takes letters, digits, '.', '_' and '-', with no" \
-            "'..' in the name). Nothing was sent to the TV." >&2
-          exit 2
-        fi
-        NAMES="$NAMES $NAME" ;;
+    *.[jJ][pP][gG] | *.[jJ][pP][eE][gG] | *.[pP][nN][gG] | *.[wW][eE][bB][pP])
+      NAME=$(basename "$IMAGE")
+      if [[ ! "$NAME" =~ ^[A-Za-z0-9_.-]+$ || "$NAME" == *..* ]]; then
+        echo "unsupported wallpaper filename: $NAME (b64push.py takes letters, digits, '.', '_' and '-', with no" \
+          "'..' in the name). Nothing was sent to the TV." >&2
+        exit 2
+      fi
+      NAMES="$NAMES $NAME"
+      ;;
     esac
   done
 fi

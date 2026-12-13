@@ -12,6 +12,7 @@ heading.
 - A Blu-ray tile after Apple TV that switches straight to the player on HDMI 1, with its own 4K Ultra HD
   artwork; the dock has six columns, so its tiles are a little smaller.
 - The remote's Disney+ button switches straight to the Blu-ray player on HDMI 1.
+- `make format` and `make lint` format and check the Java, shaders, shell scripts and Python, and CI checks the same.
 
 ### Changed
 - The README shows the ambient Home, remote controls and a walkthrough recorded on the TV. AGENTS.md groups the TV and development rules by task.

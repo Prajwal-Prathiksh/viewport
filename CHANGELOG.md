@@ -6,6 +6,8 @@ heading.
 
 ## Unreleased
 
+## 2.0 (2026-12-13)
+
 ### Added
 - The screensaver climbs to a live weather sky every few pictures; Up and Down move between Home, the gallery and the weather.
 - The weather helper also serves the hourly and 7-day forecast, at `/forecast`.

@@ -48,9 +48,9 @@
     <string name="scene_gallery">Gallery</string>
     <string name="scene_gallery_line">The picture on Home, changing on its own</string>
     <string name="scene_atlas">Atlas</string>
-    <string name="scene_atlas_line">A night globe that flies between the places in your photographs</string>
+    <string name="scene_atlas_line">The places you\'ve travelled, revisited on a night globe</string>
     <string name="scene_drift">Drift</string>
-    <string name="scene_drift_line">A ship among Saturn\'s moons, lit by the music</string>
+    <string name="scene_drift_line">A starship among a ringed planet\'s imagined moons, lit by your music</string>
     <string name="home_settings">Settings</string>
     <string name="home_tv_settings">TV settings</string>
 </resources>

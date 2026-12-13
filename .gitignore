@@ -6,6 +6,7 @@ scratch/
 !launcher/app/src/main/res/**/*.png
 !apps/weather/app/src/main/res/**/*.png
 !launcher/art/viewport-icon.png
+!launcher/app/src/main/assets/logos/*.png
 !docs/banner.png
 
 # Python

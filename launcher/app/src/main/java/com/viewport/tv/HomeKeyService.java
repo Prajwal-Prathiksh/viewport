@@ -56,7 +56,6 @@ public class HomeKeyService extends AccessibilityService {
     /** Remote buttons that should open Settings (config.xml, settings_key_scancodes and settings_key_keycodes). */
     private int[] settingsScancodes = new int[0];
     private int[] settingsKeycodes = new int[0];
-    private boolean settingsPanel;
     private boolean settingsClearTask;
     /** consume_volume_keys: Volume Up/Down go to VolumeKeys instead of on to the firmware. */
     private boolean consumeVolumeKeys;
@@ -198,7 +197,6 @@ public class HomeKeyService extends AccessibilityService {
         repairRecord = config.restoreKeyServices;
         if (repairRecord) ServiceRepair.connected(this, getClass());
         settingsKeycodes = config.settingsKeycodes;
-        settingsPanel = config.settingsKeyPanel;
         settingsClearTask = config.settingsKeyClearTask;
         consumeVolumeKeys = config.consumeVolumeKeys;
         appKeys = RemoteKeys.parseAppKeys(config.appKeys);
@@ -230,13 +228,9 @@ public class HomeKeyService extends AccessibilityService {
                     config.stockHomeRedirect);
             if (!bootHome.isEmpty()) stockHome.add(bootHome);
         }
-        // power_on_home, off by default. Not with boot_to_live_tv, or with Live TV picked as the Open on start app:
-        // those open Live TV on purpose at boot.
-        String openOnStart = config.openOnStartChoice
-                ? getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getString(OpenOnStart.KEY, "") : "";
-        powerOnLiveTv = config.powerOnHome && !config.bootToLiveTv && !config.liveTvPackage.equals(openOnStart)
-                ? config.liveTvPackage : "";
-        powerOnAlways = config.powerOnHomeAlways && !config.bootToLiveTv && openOnStart.isEmpty();
+        // power_on_home, off by default. Not with boot_to_live_tv, which opens Live TV on purpose at boot.
+        powerOnLiveTv = config.powerOnHome && !config.bootToLiveTv ? config.liveTvPackage : "";
+        powerOnAlways = config.powerOnHomeAlways && !config.bootToLiveTv;
         if (!powerOnLiveTv.isEmpty() || powerOnAlways) {
             armPowerOnHome();
         } else if (screenOnReceiver != null) {
@@ -315,11 +309,10 @@ public class HomeKeyService extends AccessibilityService {
             RemoteKeys.handle(this, event, null, hold);
             boolean held = hold != null && event.getEventTime() - event.getDownTime() >= RemoteKeys.HOLD_MS;
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && !held) {
-                Intent open = settingsPanel ? new Intent(this, QuickSettingsActivity.class)
-                        : SystemSettings.intent(this, Settings.ACTION_SETTINGS);
+                Intent open = SystemSettings.intent(this, Settings.ACTION_SETTINGS);
                 // settings_key_clear_task: on MediaTek boards KEYCODE_SETTINGS is also a global key that opens Display &
                 // Sound in the Settings task before this helper sees it; cleared, Back from Settings goes Home, not there.
-                if (settingsClearTask && !settingsPanel) open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                if (settingsClearTask) open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 try {
                     startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (ActivityNotFoundException | SecurityException unavailable) {
@@ -467,17 +460,6 @@ public class HomeKeyService extends AccessibilityService {
         service.powerOnUntil = 0;
         // Home has the keys, so the redirect worked; what the key opens may send its window event late (an HDMI input).
         service.handler.removeCallbacks(service.recheckRedirect);
-    }
-
-    /** The settings menu offers Restart only while this helper is bound: it opens the system power menu. */
-    static boolean canOpenPowerMenu() {
-        return running != null;
-    }
-
-    /** The system power menu (Restart, and Power off where the firmware has it); the TV asks before it acts. */
-    static void openPowerMenu() {
-        HomeKeyService service = running;
-        if (service != null) service.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG);
     }
 
     static boolean powerOnRedirect(String liveTv, CharSequence pkg, long now, long armedUntil) {

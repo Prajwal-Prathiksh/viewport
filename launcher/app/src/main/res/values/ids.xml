@@ -12,4 +12,5 @@
     <item name="ls_clock_row" type="id" />
     <item name="ls_units_row" type="id" />
     <item name="ls_city_row" type="id" />
+    <item name="ls_tv_settings_row" type="id" />
 </resources>

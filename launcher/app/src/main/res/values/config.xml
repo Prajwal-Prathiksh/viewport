@@ -23,16 +23,7 @@
         <item>com.google.android.youtube.tv</item>
         <item>in.startv.hotstar</item>
     </string-array>
-    <!-- With fewer dock_apps than columns (or a dock app that is not installed), the free dock slots take
-         the first grid apps, so the dock never shows a gap. false leaves them empty (#162); a theme can
-         set "fill_dock": false. -->
-    <bool name="fill_dock">true</bool>
 
-    <!-- Apps never shown as tiles (e.g. the Live TV app, which the Inputs menu already covers). -->
-    <string-array name="hidden_apps">
-        <item>com.mediatek.wwtv.tvcenter</item>
-        <item>com.mitv.gallery</item>
-    </string-array>
 
     <!-- The TV's Live TV / tuner app, offered at the end of the Inputs menu. Leave empty to omit. -->
     <string name="live_tv_package" translatable="false">com.mediatek.wwtv.tvcenter</string>
@@ -44,22 +35,7 @@
          empty tuner at every boot ("please scan channels") while the set is used on an HDMI input. -->
     <bool name="boot_to_live_tv">false</bool>
 
-    <!-- An "Open on start" row in Launcher settings: pick any app on the TV, and the first time Home comes up
-         after the TV starts it opens that app instead. Once per boot, like boot_to_live_tv (which wins when
-         both are set); Home after that stays Home, and an app that is gone or disabled leaves Home on screen.
-         Off by default; a theme can set "open_on_start_choice": true. -->
-    <bool name="open_on_start_choice">false</bool>
-    <!-- With open_on_start_choice: the picked app also opens each time the screen comes back on, for sets whose
-         remote powers them into a light sleep with no boot. It opens over whatever was in front, an HDMI input
-         included. Off by default; a theme can set "open_on_start_on_wake": true. -->
-    <bool name="open_on_start_on_wake">false</bool>
 
-    <!-- Seconds the first Home after the TV starts waits for a working internet connection before it opens the
-         boot_to_live_tv or Open on start app. A streaming app opened before the network is back shows an error,
-         and after a power cut Wi-Fi can take minutes, as the router starts again too. Home stays on screen
-         meanwhile, and leaving Home cancels the opening. 0, the default: open at once. Up to 600; a theme can
-         set "open_on_start_network_wait": 180. -->
-    <integer name="open_on_start_network_wait">0</integer>
 
     <!-- Some TVs give their Live TV app no leanback entry point at all, so `live_tv_package` above
          resolves to nothing (TCL Android TV 9 on China-market sets is one). This action is then sent
@@ -80,7 +56,7 @@
     <!-- Tiles that open a screen of the app instead of its start screen: "package=action", sent to that package.
          A tile whose action no longer resolves opens the app normally. MagentaTV's program guide:
          com.telekom.onetv.tv.pl=com.telekom.onetv.tv.pl.action.PROGRAM_GUIDE. "package=input:<input id>" makes
-         the tile (and a top_bar_apps button) switch to that TV input instead (ids from dumpsys tv_input), e.g. a Live TV tile straight to
+         the dock tile switch to that TV input instead (ids from dumpsys tv_input), e.g. a Live TV tile straight to
          HDMI 1: com.mediatek.wwtv.tvcenter=input:com.mediatek.tvinput/.hdmi.HDMIInputService/HW5. "package=view:uri"
          opens that URI in the package instead (ACTION_VIEW): Bbox TV's live channels are
          fr.bouyguestelecom.tv.bbui=view:bbox://live. -->
@@ -196,15 +172,7 @@
          after a HOME_KEY_SERVICE=1 rebuild. Leave empty to omit. -->
     <integer-array name="settings_key_keycodes">
     </integer-array>
-    <!-- What those Settings buttons open: false, the TV's Settings; true, a small glass panel at the top right
-         with TV settings, Display, Network, Apps (re-enable an app) and Launcher settings, over whatever is on screen.
-         Both keys can also be set from a theme's config.json ("settings_key_keycodes": [83]). -->
-    <bool name="settings_key_panel">false</bool>
-    <!-- true: the on-screen Settings button on Home opens the same quick settings panel too, instead of the TV's
-         Settings (hold OK on it still opens the launcher menu). Off by default; independent of settings_key_panel,
-         which covers the remote's keys only. Also "settings_button_panel" in a theme's config.json. -->
-    <bool name="settings_button_panel">false</bool>
-    <!-- true: those Settings buttons clear the TV Settings task before opening Settings (with settings_key_panel off).
+    <!-- true: those Settings buttons clear the TV Settings task before opening Settings.
          On some MediaTek boards KEYCODE_SETTINGS is also a global key: com.mediatek.tv.service opens Display & Sound in
          the same task before the helper sees the press, so Settings stacked on it and Back landed there (Skyworth
          2K NSTV, Google TV 14). Also "settings_key_clear_task" in a theme's config.json. -->
@@ -243,9 +211,8 @@
          for HDMI 3 on a TCL Smart TV Pro; the ids are in `tools/tv.py 'dumpsys tv_input'` (hdmi_port=N under
          TvInputHardwareInfo). An action word in place of a package runs that action instead: back, home, recents,
          mute (toggles the sound, with the TV's volume bar), sleep (standby, Android 9 and later), screensaver (the
-         one chosen in the TV's settings, or the launcher's clock), settings, wifi, library (Home with the App
-         library open; with app_library off it only brings Home forward, so a remote's Apps button, which sends
-         284 KEYCODE_ALL_APPS, can open it: 284:library) or ignore (swallows the button: it
+         one chosen in the TV's settings), settings, wifi, library (Home with the App library open, so a remote's
+         Apps button, which sends 284 KEYCODE_ALL_APPS, can open it: 284:library) or ignore (swallows the button: it
          does nothing, for a shortcut pressed by accident; find its scancode with `tools/tv.py 'getevent -t'`);
          e.g. KEYCODE_PROG_YELLOW:mute, scan:586:ignore and hold:KEYCODE_PROG_YELLOW:sleep. "package/.Activity" opens that activity instead of the app's launcher
          entry, e.g. hold:191:io.github.maxhayim.brightness/.QuickActivity for an add-on's quick bar. Prefix an
@@ -288,110 +255,17 @@
          still step). A theme's config.json can set it too. Off by default. -->
     <bool name="home_long_press_home">false</bool>
 
-    <!-- Show the Solar Hijri (Shamsi) date used in Iran and Afghanistan, e.g. "27 Mehr 1405", above the
-         Gregorian date. -->
-    <bool name="shamsi_date">false</bool>
-    <!-- Lunisolar (Vietnamese / Chinese / Korean) date under the date; config.json lunar_date, lunar_utc_offset (7, 8 or 9, default by locale). -->
-    <bool name="lunar_date">false</bool>
-    <!-- The date (with the Shamsi and lunar lines) on its own line under the clock instead of beside it, for a top bar
-         whose pills leave the date too little room. Can also be set with "date_below_clock" in a theme. -->
-    <bool name="date_below_clock">false</bool>
     <!-- The language the launcher shows itself in, as a language tag ("vi", "pt-BR", "ar-EG-u-nu-latn"
          for Arabic with Western digits), instead of the TV's. For firmware
          that has no menu entry for the owner's language although the launcher is translated into it (a China-market
          Xiaomi offers Chinese and English only). Empty, the default, follows the TV. A theme can set it ("locale"). -->
     <string name="locale" translatable="false"></string>
 
-    <!-- A name after the greeting: "Mr. Trịnh" shows GOOD MORNING, MR. TRỊNH. Empty: the greeting alone. -->
-    <string name="greeting_name" translatable="false"></string>
-    <!-- The greeting above the clock ("Good evening"). false hides it. Can also be set with "show_greeting" in a theme. -->
-    <bool name="show_greeting">true</bool>
-    <!-- The date and the line between the clock and the date in the clock's full white instead of dimmed. Can also be
-         set with "header_white" in a theme. -->
-    <bool name="header_white">false</bool>
-    <!-- Optional VPN app the network pill opens (hold the pill for Wi-Fi settings), e.g. the package of the
-         VPN you use. Empty: the pill opens Wi-Fi settings. The green VPN badge shows for any VPN either way;
-         with an app set here, a red "VPN off" badge also shows while no VPN is up. -->
-    <string name="vpn_app" translatable="false"></string>
-    <!-- The VPN as its own pill after the network pill, instead of a badge inside it: solid green with a lock while a
-         VPN is up, solid red "VPN off" while none is and vpn_app is installed. Pressing it opens vpn_app (without it,
-         the App library, or VPN settings when app_library is off), and the network pill then always opens Wi-Fi
-         settings. Hidden while no VPN is up and vpn_app is empty or not installed, and with top_menu. It keeps its
-         label with icon_only_buttons, since the red state has no icon. A VPN app's kill switch keeps a VPN up while
-         the app says disconnected (it holds the tunnel to block traffic), so the pill stays green then. Can also be
-         set with "vpn_pill" in a theme. -->
-    <bool name="vpn_pill">false</bool>
-    <!-- The dock as its own row: a lighter band, no names under the tiles, parked low on the screen with the top
-         shelf above it. false makes the dock apps simply the first tiles of one plain grid (still in dock_apps
-         order, no empty slots), with names under every tile and the glow behind every focused tile. -->
-    <bool name="dock_row">true</bool>
-    <!-- Inputs, Wi-Fi and Settings folded into one round gear at the top right, like Google TV: OK drops a menu
-         with the three, hold OK keeps the launcher menu. Off by default; a theme can set "top_menu": true. -->
-    <bool name="top_menu">false</bool>
-    <!-- A direct Launcher settings action instead of TV Settings in the header (or top_menu).
-         Off by default; a theme can set "launcher_settings_button": true. -->
-    <bool name="launcher_settings_button">false</bool>
-    <!-- The dock band as light frosted glass, like the Inputs, Wi-Fi and Settings pills, so a sky or wallpaper shows
-         through it. false (the default) keeps the solid near-black band, or the cinematic shelf's dark glass. Can
-         also be set with "dock_glass": true in a theme's config.json. -->
-    <bool name="dock_glass">false</bool>
-    <!-- Draw the dock band and its edge. false leaves the tiles floating on the wallpaper (config.xml dock_band). -->
-    <bool name="dock_band">true</bool>
-    <!-- Every app in one row: the dock apps first, the rest after them, and the row scrolls sideways when focus
-         reaches its edge. No grid below; rows_below_dock is ignored. Needs dock_row. Can also be set with
-         "single_row" in a theme. -->
-    <bool name="single_row">false</bool>
-    <!-- With single_row, the band runs behind every app in the row, apps installed later included, instead of
-         the dock apps only. Can also be set with "dock_band_all" in a theme. -->
-    <bool name="dock_band_all">false</bool>
-    <!-- The dock band's padding equals the gap between its tiles on all four sides (as far as the grid's edges leave room),
-         so its corners are concentric with the tiles' and the spacing reads even. false (the default) keeps the fixed
-         14dp above and below, up to 22dp at the sides and 26dp corners. Can also be set with "dock_even_padding": true in a theme's config.json. -->
-    <bool name="dock_even_padding">false</bool>
-    <!-- A reorder button (two arrows) in the top bar. Off by default: reordering is also in the Settings
-         button's long-press menu, so it needs no extra button on screen. -->
-    <bool name="reorder_button">false</bool>
-    <!-- Wi-Fi and Settings as round icon-only buttons (the network name moves to the talkback description);
-         Inputs keeps its label. -->
-    <bool name="icon_only_buttons">false</bool>
-    <!-- The Inputs pill as a round icon button too (the label moves to the talkback description). -->
-    <bool name="icon_only_inputs">false</bool>
-    <!-- With vpn_pill, the VPN pill as a round icon button too: an open lock on the plain glass button while no VPN is
-         up, the closed lock in a green outline while one is (solid green only while focused, like the pill). "VPN" /
-         "VPN off" become its talkback description. A theme can set "icon_only_vpn": true. -->
-    <bool name="icon_only_vpn">false</bool>
-    <!-- The launcher's clocks (Home, the clock screensaver and the Clock screen) in 12- or 24-hour time whatever the TV
-         is set to: "12", "24", or "system", the default, which follows the TV. Launcher settings' Clock row overrides
-         it, and a theme can set "clock_format": "24". -->
+    <!-- Home's and the weather's clock in 12- or 24-hour time whatever the TV is set to: "12", "24", or "system", the
+         default, which follows the TV. The Settings panel's Clock row overrides it with launcher_settings_dock, and a
+         theme can set "clock_format": "24". -->
     <string name="clock_format" translatable="false">system</string>
-    <!-- true colours the Wi-Fi pill's icon green while the TV is online and leaves it white while it is not (dark on
-         the focused pill either way), so the connection shows at a glance, also as an icon-only button. Can also be
-         set with "wifi_status_color": true in a theme's config.json. -->
-    <bool name="wifi_status_color">false</bool>
-    <!-- With wifi_status_color: the icon orange while the TV is connected but Android has not reached the internet
-         through it (a hotel or holiday-park Wi-Fi waiting for its login page) and red while it is offline, instead
-         of white for both. Can also be set with "wifi_status_warnings": true in a theme's config.json. -->
-    <bool name="wifi_status_warnings">false</bool>
-    <!-- The app library as a round button in the top bar, beside Settings (app_library must be on too). -->
-    <bool name="library_button">false</bool>
-    <!-- The App library pill after the last Home row. false hides it while library_button is on, so the top-bar
-         button stays the way in, and Down from the last row stays put as with app_library off. Can also be set
-         with "show_library_pill": false in a theme's config.json. -->
-    <bool name="show_library_pill">true</bool>
-    <!-- With icon_only_buttons: keep the network name on the Wi-Fi pill up to this width in dp, cut with an ellipsis.
-         0 leaves the Wi-Fi pill as an icon. -->
-    <integer name="wifi_label_width">0</integer>
 
-    <!-- The Wi-Fi/Ethernet pill in the top bar. false hides it (on Android 14 with Location off it can
-         only say "Wi-Fi", not the network name). Can also be set with "show_network_pill" in a theme. -->
-    <bool name="show_network_pill">true</bool>
-    <!-- Apps shown as round buttons with their own logo in the top bar, left of the network pill, in this order.
-         They leave the grid. Missing apps are skipped. Can also be set with "top_bar_apps" in a theme. -->
-    <string-array name="top_bar_apps" translatable="false">
-    </string-array>
-    <!-- The Inputs pill in the top bar, shown when the TV has inputs to list. false hides it for good; what the
-         remote's Input button does is unchanged. Can also be set with "show_inputs_pill" in a theme. -->
-    <bool name="show_inputs_pill">true</bool>
     <!-- The Inputs list shows only HDMI ports and CEC devices that report connected. Empty ports, devices asleep in
          standby (some TVs, TCL among them, report an empty HDMI port as connected-standby, the same state a
          sleeping device has) and the AV jacks fold behind a "More inputs" row that expands the rest. An HDMI row
@@ -403,81 +277,22 @@
          HDMI 1 as connected and a device on HDMI 2 nowhere, while its CEC device list stays right. A device without
          CEC then shows no state at all. Off by default. Can also be set with "inputs_cec_state_only" in a theme. -->
     <bool name="inputs_cec_state_only">false</bool>
-    <!-- Names under every tile, not only the focused one: unfocused names stay dimmed, the focused one is full white.
-         With dock_row the band grows down to hold the dock's names too. -->
-    <bool name="always_show_names">false</bool>
-    <!-- Wallpapers decode as RGB_565 (2 bytes a pixel, 4 MB at 1080p), which bands dark gradients such as a night
-         sky, most of all under wallpaper_dim. true decodes them in 32-bit colour: 8 MB, for TVs with 2 GB or more. -->
-    <bool name="wallpaper_true_color">false</bool>
-    <!-- Rotating wallpapers: show each picture's name under the top-right buttons, from a captions.txt next to the
-         pictures in wallpapers/ ("01-dusk.jpg<TAB>Dusk over the peaks", one per line). A picture without a line
-         shows no name. Can also be set with "wallpaper_captions": true in a theme's config.json. -->
-    <bool name="wallpaper_captions">false</bool>
-    <!-- Rotating wallpapers grouped by the time of day, as JSON: {"morning": [file names], "evening": [...],
-         "night": [...]}. While set, the rotation picks only from the group that fits now: morning from sunrise to
-         noon, evening until half an hour after sunset, night the rest, with the sun at latitude and longitude (07:00
-         and 18:30 without them). It moves to the new group as soon as the time of day changes. A missing or empty
-         group falls back to the whole collection; empty rotates through every picture. A theme can set
-         "wallpaper_moods" as an object. -->
-    <string name="wallpaper_moods" translatable="false"></string>
-    <!-- Hold OK on a tile opens a small menu: Move (picks the tile up for reordering), Remove from Home (only with
-         app_library) and App info. On by default since 3.3; false keeps the old behaviour: holding OK opens the app's
-         App info page. A theme's config.json can set "tile_menu" either way. -->
-    <bool name="tile_menu">true</bool>
 
-    <!-- Grid rows left visible under the dock on the home screen. 0 = dock sits at the very bottom. Tiles shrink if
-         the dock, its title and this many rows would not otherwise fit the screen height. -->
-    <integer name="rows_below_dock">0</integer>
 
-    <!-- The focused dock app's name in large type above the dock. false keeps only the glow, which leaves room
-         for bigger tiles when rows_below_dock is 2 or 3. -->
-    <bool name="dock_title">true</bool>
 
-    <!-- Tiles per row in the grid; the dock always has this many slots. Tiles are 180dp wide at 4 columns and
-         shrink to fit from 5 up (about 144dp at 5, 117dp at 6 on a 1080p TV). -->
-    <integer name="columns">4</integer>
 
     <!-- Basic motion is on; advanced effects are opt-in in the launcher's own Settings screen. -->
     <bool name="animations">true</bool>
-    <bool name="advanced_effects">false</bool>
 
-    <!-- Optional Default-home tile; keep this key for existing themes and tile-ordering work.
-         Off by default because the chooser is also available from launcher settings. -->
-    <bool name="show_home_settings_shortcut">false</bool>
 
-    <!-- Installed launchable apps, including ordinary Android apps. Also settable in config.json. -->
-    <bool name="app_library">false</bool>
-    <!-- Every app tile is its icon on a card tinted from that icon, name only under the focused tile,
-         instead of each app's own banner. Off by default; a theme can set "uniform_tiles": true. -->
-    <bool name="uniform_tiles">false</bool>
-    <!-- Optional direct Home picker in the app library: OK toggles the checkmark, checked apps first.
-         Off by default; a theme can set "app_library_selection": true (also needs app_library). -->
-    <bool name="app_library_selection">false</bool>
-    <!-- OK opens every app in the library, not only the apps on Home: for a library that holds the apps a theme
-         keeps off Home with hidden_apps. Hold OK still offers Add to Home. app_library_selection wins when both are
-         on. Off by default; a theme can set "library_ok_opens": true (also needs app_library). -->
-    <bool name="library_ok_opens">false</bool>
 
-    <!-- Apps pre-seeded into the App library's "added" set at startup (config.xml library_apps, or a theme's
-         config.json). They show on Home as if the owner had added them in the App library UI, and stay
-         removable there (a removed one stays hidden). For sets where almost no app declares a leanback entry
-         (many China-market TVs, e.g. Coocaa 8R145), a fresh Home with app_library on would otherwise be
-         nearly empty. Empty (off) by default, so existing setups change nothing. -->
-    <string-array name="library_apps" translatable="false">
-    </string-array>
 
-    <!-- Packages the App library catalogue never offers, even with app_library on (config.xml
-         library_excluded_apps, or a theme's config.json). Different from hidden_apps, which only keeps a
-         package off Home while still listing it here: some boards hide a package because opening it is
-         unsafe (a factory-test menu that can misconfigure the TV), and the catalogue otherwise ignores
-         hidden_apps and offers it as "Add to Home" anyway. Empty (off) by default, so existing setups
-         change nothing. -->
+    <!-- Packages the App library never lists (config.xml library_excluded_apps, or a theme's config.json):
+         some boards ship a package that is unsafe to open, such as a factory-test menu that can misconfigure the
+         TV. Empty by default. -->
     <string-array name="library_excluded_apps" translatable="false">
     </string-array>
 
-    <!-- Module cards: an app that declares a card (docs/specs/card.md) can stand in for its tile with its own
-         label, caption and glow colour, once you answer Show on the prompt. false: never look for cards or ask. -->
-    <bool name="module_cards">true</bool>
 
     <!-- Reduced motion: for TVs whose GPU cannot keep up (MediaTek MT5895 on Android 10 is the known case).
          true keeps the GPU drawing path but calms the movement and draws far fewer frames: the highlight
@@ -486,107 +301,13 @@
          here or with "reduced_motion": true in a theme's config.json; false keeps the normal motion. -->
     <bool name="reduced_motion">false</bool>
 
-    <!-- The glass highlight springs past the tile it moves to and the focused tile zooms past its size
-         before settling. false: both go straight there, with no bounce, while scrolling stays smooth
-         (reduced_motion also removes the overshoot, but scrolls in one jump). Can also be set with
-         "focus_overshoot" in a theme's config.json. -->
-    <bool name="focus_overshoot">true</bool>
 
-    <!-- One line under the clock: CPU, free memory and free storage. Off by default; a theme can set
-         "show_stats": true. Nothing is read, and the clock does not move, while this is false. -->
-    <bool name="show_stats">false</bool>
 
-    <!-- Each team's next game in the F1 panel's place under the clock, rotating with the theme's F1 weekend: the package
-         of an add-on that publishes them (the Game Day add-on: io.github.justinnewman.gameday; contract in docs/modules.md).
-         Empty = off: nothing is read or watched. The launcher only reads what the add-on publishes and never goes
-         online. A theme can set "game_day". -->
-    <string name="game_day" translatable="false"></string>
 
-    <!-- Time-of-day backdrop behind everything: a dark gradient that follows the clock, with a warm
-         horizon glow around sunrise and sunset. 0 keeps the plain background (the default); 1 to 100
-         sets its opacity. Around 60 reads clearly without hiding a wallpaper. Can also be set with
-         "sky_intensity": 60 in a theme's config.json. -->
-    <integer name="sky_intensity">0</integer>
-    <!-- Where the TV is, in decimal degrees, so the sky's sunrise and sunset glows follow the real sun
-         (computed on the TV, no network). Empty: a fixed temperate day, sunset glow around 19:00.
-         Vilnius: 54.69 and 25.28. -->
-    <string name="latitude" translatable="false"></string>
-    <string name="longitude" translatable="false"></string>
 
-    <!-- Cinematic top shelf: the focused dock app's artwork, softened, fills the top of the screen in its
-         colour; the shelf gets a larger name, a "Last opened" line (from the apps Home opened) and dock position
-         dots, the focus glow takes the app's colour and the dock band turns translucent. false keeps the plain
-         shelf. Can also be set with "cinematic_home": true in a theme's config.json. -->
-    <bool name="cinematic_home">false</bool>
-    <!-- With cinematic_home, false leaves out the dock position dots under the app's name, for a quieter shelf. Can
-         also be set with "cinematic_dots": false in a theme's config.json. -->
-    <bool name="cinematic_dots">true</bool>
-    <!-- With cinematic_home, true keeps the focus highlight white on the dock instead of the focused app's colour,
-         for wallpapers and banners that clash with it; app_glow still colours every tile. Can also be set with
-         "cinematic_white_focus": true in a theme's config.json. -->
-    <bool name="cinematic_white_focus">false</bool>
-    <!-- With cinematic_home, how much of a wallpaper the shelf covers: cinematic_scrim is the strength of the dark
-         scrim that keeps the name readable (0 to 100 percent, 100 as before) and cinematic_art the opacity of the
-         app's softened artwork (0 to 100, 50 as before; 0 leaves the wallpaper uncovered). Lower values let a
-         theme's wallpaper show through. A theme can set "cinematic_scrim" and "cinematic_art". -->
-    <integer name="cinematic_scrim">100</integer>
-    <integer name="cinematic_art">50</integer>
 
-    <!-- The glow behind the dock in the focused app's colour (red for YouTube, blue for Prime Video). false keeps
-         only background_color or the wallpaper behind everything. Can also be set with "ambient_glow": false in a
-         theme's config.json. -->
-    <bool name="ambient_glow">true</bool>
-    <!-- true: when the focus moves to an app of another colour, the ambient glow takes the new colour in one frame
-         instead of dimming and fading back in. Each frame of that fade repaints the whole screen, about 40 per key
-         press, which a slow GPU such as the Mali-G52 cannot keep up with. Can also be set with "glow_snap" in a
-         theme's config.json. -->
-    <bool name="glow_snap">false</bool>
-    <!-- The focus highlight glows in the focused app's colour on every tile, as the cinematic shelf does for the
-         dock, without cinematic_home. Can also be set with "app_glow": true in a theme's config.json. -->
-    <bool name="app_glow">false</bool>
-    <!-- The rows fade out as they scroll up under the clock, instead of being cut off at a hard line (TopFade).
-         The grid then draws into a hardware layer, about 6 MB of graphics memory at 1080p, so it is off by default.
-         Can also be set with "fade_rows": true in a theme's config.json. -->
-    <bool name="fade_rows">false</bool>
-    <!-- Minutes Home may sit untouched before it shows the clock screensaver (ClockActivity); 0 turns it off.
-         Unlike the system screensaver this never starts over live TV or an app, which matters on TVs whose
-         Live TV window does not keep the screen on (CVTE): there the system screensaver would start in the
-         middle of a programme. Can also be set with "home_idle_clock_minutes": 10 in a theme's config.json. -->
-    <integer name="home_idle_clock_minutes">0</integer>
-    <!-- Back on the Home screen opens the clock screensaver (ClockActivity, the same screen as
-         home_idle_clock_minutes). Back keeps working as usual inside apps and Settings; only Home's own Back
-         press changes. Off by default (Back does nothing on Home); a theme can set "back_opens_clock": true. -->
-    <bool name="back_opens_clock">false</bool>
-    <!-- The clock screensaver (Home idle clock and the system screensaver) over Home's wallpaper instead of black with
-         a coloured glow. The clock still moves every minute. Can also be set with "clock_wallpaper" in a theme. -->
-    <bool name="clock_wallpaper">false</bool>
-    <!-- How dark that wallpaper is behind the clock, 0 to 90 %. Can also be set with "clock_wallpaper_dim". -->
-    <integer name="clock_wallpaper_dim">50</integer>
-    <!-- The clock screensaver's slow coloured glow behind the clock. false leaves the clock and date alone on plain black
-         (OLED panels); they still move every minute. Ignored while clock_wallpaper shows a picture. Can also be set
-         with "clock_glow" in a theme. -->
-    <bool name="clock_glow">true</bool>
-    <!-- Shape of the glow behind the focused app, in its colour: radial (a soft glow, the default) or horizon (the
-         colour washes down from the top edge and fades to black, brightest along the top). The cinematic shelf
-         keeps its own glow. Can also be set with "glow_style": "horizon" in a theme's config.json. -->
-    <string name="glow_style" translatable="false">radial</string>
-    <!-- The focus highlight's look: glass (the default: a translucent slab with a bright top sheen, a crisp rim and a
-         faint outer glow), rim (the crisp rim alone, no sheen, fill or glow, for a quiet focus over a wallpaper) or
-         halo (the rim with a lighter outer glow). Can also be set with "glass_style": "rim" in a theme's config.json. -->
-    <string name="glass_style" translatable="false">glass</string>
 
     <!-- ==== Gallery features (Viewport). All off by default; a theme turns them on. ==== -->
-    <!-- Blur radius for Home's wallpaper, in px at 1080p (0 = sharp, as before). wallpaper_dim then darkens it as a
-         live effect instead of being painted in, so the gallery can brighten it again. Android 12+ blurs with
-         RenderEffect; older versions show a pre-blurred, downscaled copy. A theme can set "wallpaper_blur": 40. -->
-    <integer name="wallpaper_blur">0</integer>
-    <!-- Inputs, the app library and Settings as small round glass buttons at the right end of the dock, instead
-         of the top bar's buttons (which disappear), so Up from the dock is free. A theme: "dock_buttons": true. -->
-    <bool name="dock_buttons">false</bool>
-    <!-- Up from the dock (or the Info key on Home) opens a full-screen art gallery: the wallpaper sharpens, a caption
-         fades in, then the theme's gallery/ images follow at random. Up continues to the weather; Down, Back and the other
-         keys go back to Home. A theme: "gallery_mode". -->
-    <bool name="gallery_mode">false</bool>
     <!-- Seconds each gallery image stays (30 to 600). A theme: "gallery_seconds". -->
     <integer name="gallery_seconds">50</integer>
     <!-- Up in the gallery opens the forecast from the weather helper, and the slideshow visits it every few
@@ -594,44 +315,15 @@
     <bool name="gallery_weather">true</bool>
     <!-- Automatic picture changes between visits (2 to 50). A theme: "gallery_weather_every". -->
     <integer name="gallery_weather_every">5</integer>
-    <!-- Automatic visit length in gallery_seconds intervals (1 to 10). A theme: "gallery_weather_pictures". -->
-    <integer name="gallery_weather_pictures">2</integer>
-    <!-- With gallery_mode and home_idle_clock_minutes, idle on Home opens the gallery instead of the clock. -->
-    <bool name="gallery_idle">false</bool>
+    <!-- Automatic visit length in gallery_seconds intervals (1 to 10); 1 keeps the slideshow flowing, the weather
+         staying no longer than a picture. A theme: "gallery_weather_pictures". -->
+    <integer name="gallery_weather_pictures">1</integer>
     <!-- Crossfades only in the gallery: no lens, parallax or Ken Burns drift (for a TV that stutters). -->
     <bool name="gallery_calm_motion">false</bool>
-    <!-- Now and then a soft, warm band of light crosses the gallery's picture, slowly, like sunlight moving over a
-         window (LightPass). Off with gallery_calm_motion or with animations off. A theme: "gallery_light_pass". -->
-    <bool name="gallery_light_pass">false</bool>
-    <!-- How gallery pictures that are not screen-shaped are shown: "fit" (whole picture over a blurred copy of itself)
-         or "cover" (always fills the screen, cropped a little above centre; the Ken Burns drift pans through the
-         cropped room and never shows an edge). A theme: "gallery_fit". -->
-    <string name="gallery_fit" translatable="false">fit</string>
-    <!-- A soft shade behind the gallery's clock, caption and Now playing card, as deep as the picture is bright
-         (gallery.json's "lum" and "hi"; half for pictures without them), so the white text reads on any picture.
-         A theme: "gallery_legibility": true. -->
-    <bool name="gallery_legibility">false</bool>
     <!-- Clear, Apple-style glass on the dock band and the Now playing card: a smoky tint, a thin rim, glints at the
          top-left and bottom-right corners and an inner bevel, from a few cached gradients (no blur). Warm and quieter
          by night. A theme: "liquid_glass": true. -->
     <bool name="liquid_glass">false</bool>
-    <!-- With gallery_mode, the gallery's clock is large glass digits (a frosted fill and an outline lit from above,
-         as iOS's lock screen) instead of the small thin clock. A theme: "gallery_glass_clock": true. -->
-    <bool name="gallery_glass_clock">false</bool>
-    <!-- With wallpaper_blur, blur (and dim) each picture once when it is decoded, also on Android 12 and later, which
-         could blur it live: the live blur re-blurs the whole screen on the GPU on every frame anything moves (on a TCL
-         QM6K, a 26 ms median frame against 16 ms). The baked picture is a small texture the GPU stretches smoothly.
-         A theme: "wallpaper_blur_baked": true. -->
-    <bool name="wallpaper_blur_baked">false</bool>
-    <!-- With liquid_glass, the glass follows the picture behind it: once per picture, a tiny thumbnail tells each glass
-         surface how bright and what colour its part of the picture is, and over about two seconds it deepens its
-         shadow edge over bright pictures, softens its light over dark ones and takes a faint wash of the colour.
-         Nothing runs per frame. A theme: "liquid_glass_adaptive": true. -->
-    <bool name="liquid_glass_adaptive">false</bool>
-    <!-- With liquid_glass, the dock's top light gathers where focus is and drifts with it along the dock, and the round
-         buttons' light leans towards it: a translate of cached gradients, eased, only while focus moves.
-         A theme: "liquid_glass_shine": true. -->
-    <bool name="liquid_glass_shine">false</bool>
     <!-- Extra text for Inputs rows, as JSON: {"HDMI 4": {"tag": "eARC", "device": "HW-B650F soundbar"}}. The tag
          follows the port name, the device is a second line. A theme: "input_labels": {...}. -->
     <string name="input_labels" translatable="false"></string>
@@ -641,21 +333,8 @@
          cmd notification allow_listener com.viewport.tv/com.viewport.tv.MediaListenerService
          Without it nothing shows. A theme: "now_playing": true. -->
     <bool name="now_playing">false</bool>
-    <!-- The same, as a small card in the gallery's lower right. A theme: "now_playing_gallery". -->
-    <bool name="now_playing_gallery">false</bool>
-    <!-- Seconds the card stays after playback pauses or stops. A theme: "now_playing_linger_seconds". -->
-    <integer name="now_playing_linger_seconds">10</integer>
     <!-- Coming back to Home within this many minutes of a pause shows the card again for the linger time. -->
     <integer name="now_playing_recent_minutes">10</integer>
-    <!-- With gallery_idle and a now_playing card: minutes idle on Home before the gallery while music plays
-         (0 = the usual home_idle_clock_minutes). A theme: "gallery_idle_minutes_playing". -->
-    <integer name="gallery_idle_minutes_playing">2</integer>
-    <!-- The Home card's look: "glass" (a frosted card on the top bar's band) or "bare" (art, text and progress only,
-         like the gallery's card). A theme: "now_playing_style". -->
-    <string name="now_playing_style" translatable="false">glass</string>
-    <!-- The Home card laid out like the gallery's card: the progress rule with its dot across the top, then the art and
-         two lines, so opening the gallery only moves and scales it. A theme: "now_playing_rule_top": true. -->
-    <bool name="now_playing_rule_top">false</bool>
     <!-- A weather line under the date, on the clock's baseline: a glass condition icon, temperature, condition, high
          and low. The launcher has no network: readings come from the com.viewport.weather.provider ContentProvider of
          a separate weather app (columns temp_c, code (WMO), high_c, low_c, is_day, updated_at); none, or older than
@@ -669,9 +348,9 @@
     <string name="weather_sample_code" translatable="false"></string>
     <!-- "C" or "F". A theme: "weather_units". -->
     <string name="weather_units" translatable="false">C</string>
-    <!-- With dock_buttons: a third round button, Launcher settings, opening a glass panel on Home: the clock's 12 or 24
-         hours, °C or °F, the city (an offline search of GeoNames cities, or a latitude and longitude) and the gallery's
-         tone. Picks are kept in the launcher and win over the theme. A theme: "launcher_settings_dock": true, with
+    <!-- The dock's Settings button opens a glass panel on Home: Appearance, the clock's 12 or 24 hours, °C or °F,
+         and the city (an offline search of GeoNames cities, or a latitude and longitude). true: its picks are kept in
+         the launcher and win over the theme. A theme: "launcher_settings_dock": true, with
          "clock_24h" and "weather_city": {"name": "Lisbon", "lat": 38.72, "lon": -9.14} as its defaults. -->
     <bool name="launcher_settings_dock">false</bool>
     <!-- The whole launcher's look: "day", "night" (warm, low-glare: dimmer, smoky glass, warm white text, amber rims;
@@ -694,6 +373,4 @@
     <integer name="gallery_light_min_lum">45</integer>
 
     <!-- Tiles drawn from the app's icon and name instead of its banner (for banners that crop badly). -->
-    <string-array name="icon_tiles" translatable="false">
-    </string-array>
 </resources>

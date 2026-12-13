@@ -26,7 +26,7 @@ import static android.opengl.GLES30.*;
  * Everything in the Now playing scene, on one GL timeline in 1920x1080 design pixels: the atmosphere at quarter
  * resolution, then one of three spectrum designs (Orbit, a tilted ring of filaments; Tide, a sheet of silk beside the
  * cover; Prism, glass fins on either side), the sleeve, the lettering and the progress rail at display resolution.
- * Left and Right cross-fade between the designs; a track change morphs the cover, the lettering and the palette.
+ * Down cross-fades to the next design; a track change morphs the cover, the lettering and the palette.
  *
  * The window is translucent: the atmosphere's alpha carries the scene's fade over Home, and the cover flies from the
  * Home card's art ({@link #flyFrom}) and back into it ({@link #close}). Runs on the GLSurfaceView's render thread; the
@@ -56,6 +56,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     private volatile float[] from;
     private volatile String toast;
     private volatile long toastAt;
+    private volatile boolean held;
 
     private float gain;
     private final float[][] rows = new float[ROWS][BANDS];
@@ -70,6 +71,15 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     private NowPlayingTrack current, previous;
     private long start, last, change, switched = -5000, audioAt;
     private float time, energy, alive, mode, fade, light;
+    /**
+     * Milliseconds of play since the current track came up, the clock long lines scroll by (see {@link Marquee}):
+     * it stands still while paused, so a paused line holds where it is. After a pass, title then artist, the lines
+     * rest {@link #MARQUEE_AGAIN_MS} and scroll again.
+     */
+    private float marquee;
+    private static final float MARQUEE_PX_PER_S = 60;
+    private static final long MARQUEE_AGAIN_MS = 12000;
+    private final float[] titleScroll = new float[4], artistScroll = new float[4];
     private String toastShown;
     private boolean firstShown, enteredPosted, closedPosted;
 
@@ -91,8 +101,20 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
 
     /** Main thread: a short message in the top-right corner, such as the design's name or the sync delay. */
     void toast(String text) {
-        toastAt = SystemClock.elapsedRealtime();
+        long now = SystemClock.elapsedRealtime();
+        // A message replacing one still on screen keeps it lit instead of fading in again.
+        boolean shown = toast != null && now - toastAt < 1400;
+        toastAt = shown ? now - 200 : now;
         toast = text;
+        held = false;
+    }
+
+    /** Main thread: a message that stays until {@link #toast} replaces it, for a control that is open. */
+    void hold(String text) {
+        long now = SystemClock.elapsedRealtime();
+        if (!held && !(toast != null && now - toastAt < 1400)) toastAt = now;
+        toast = text;
+        held = true;
     }
 
     boolean playing() {
@@ -196,11 +218,27 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         upload(art[index], card.art);
         upload(words[index], card.words);
         change = now;
+        marquee = 0;
         if (previous == null) {
             previous = card;
             change -= 2000;
             if (start == 0) start = now;
         }
+    }
+
+    /** Sets the lettering's scroll uniforms for {@code row}; the outgoing track's lines rest at their start. */
+    private void scrollText(int row) {
+        float titleOver = current.over[2 * row], artistOver = current.over[2 * row + 1];
+        long titleSpan = Marquee.span(titleOver, MARQUEE_PX_PER_S);
+        long pass = titleSpan + Marquee.span(artistOver, MARQUEE_PX_PER_S);
+        long t = (long) marquee - Marquee.REST_MS;
+        if (pass > 0 && t >= pass) t = (t - pass) % (pass + MARQUEE_AGAIN_MS) - MARQUEE_AGAIN_MS;
+        Marquee.at(t, titleOver, MARQUEE_PX_PER_S, titleScroll);
+        Marquee.at(t - titleSpan, artistOver, MARQUEE_PX_PER_S, artistScroll);
+        glUniform2f(type.u("uBox"), NowPlayingTrack.BOX_LEFT[row], NowPlayingTrack.BOX_RIGHT[row]);
+        glUniform4f(type.u("uOver"), titleOver, artistOver, previous.over[2 * row], previous.over[2 * row + 1]);
+        glUniform4fv(type.u("uTitle"), 1, titleScroll, 0);
+        glUniform4fv(type.u("uArtist"), 1, artistScroll, 0);
     }
 
     private static float smooth(float x) {
@@ -245,6 +283,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         alive += ((live ? 1 : 0) - alive) * dt * 3;
         time += dt * (.15f + .85f * gain + .29f * energy);
         fade = smooth((now - change) / 1080f);
+        if (live) marquee += dt * 1000;
         float flip = 4 * fade * (1 - fade);
         float entry = smooth((now - start) / (float) ENTER_MS) * (1 - exit);
         int design = variant;
@@ -328,6 +367,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         quad(face, x - r - 86, y - r - 86, 2 * r + 172, 2 * r + 172);
         use(type, light * visibility * entry);
         glUniform1f(type.u("mode"), layout == 1 ? 1 : 0);
+        scrollText(layout == 1 ? 1 : 0);
         pair(type, words);
         quad(type, layout != 1 ? 320 : 866, (layout != 1 ? 696 : 211) + 26 * (1 - entry), 1280, 200);
         drawToast(now, entry);
@@ -346,7 +386,7 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     /** Rasterises the message once per change; it fades in over 200 ms and out after 1.4 s. */
     private void drawToast(long now, float entry) {
         String text = toast;
-        long age = now - toastAt;
+        long age = held ? Math.min(now - toastAt, 1000) : now - toastAt;
         if (text == null || age >= TOAST_MS) return;
         if (!text.equals(toastShown)) {
             Bitmap b = Bitmap.createBitmap(520, 64, Bitmap.Config.ARGB_8888);

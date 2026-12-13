@@ -125,11 +125,6 @@ final class NowPlaying {
     void addListener(Listener l) {
         if (!listeners.contains(l)) listeners.add(l);
     }
-
-    void removeListener(Listener l) {
-        listeners.remove(l);
-    }
-
     private void notifyListeners() {
         for (Listener l : new ArrayList<>(listeners)) l.onMediaChanged();
     }
@@ -360,36 +355,5 @@ final class NowPlaying {
 
     void previous() {
         if (current != null) current.getTransportControls().skipToPrevious();
-    }
-
-    /** Opens the app that is playing: its own now-playing screen when the session names one, else its main screen. */
-    boolean openApp(Context ctx) {
-        if (current == null) return false;
-        PendingIntent pi = current.getSessionActivity();
-        if (pi != null) {
-            try {
-                if (Build.VERSION.SDK_INT >= 34) {
-                    ActivityOptions o = ActivityOptions.makeBasic();
-                    o.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-                    pi.send(ctx, 0, null, null, null, null, o.toBundle());
-                } else {
-                    pi.send();
-                }
-                return true;
-            } catch (PendingIntent.CanceledException | RuntimeException e) {
-                Log.w(TAG, "session activity refused, opening the app instead", e);
-            }
-        }
-        String pkg = current.getPackageName();
-        Intent i = ctx.getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
-        if (i == null) i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
-        if (i == null) return false;
-        try {
-            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            return true;
-        } catch (RuntimeException e) {
-            Log.w(TAG, "could not open " + pkg, e);
-            return false;
-        }
     }
 }

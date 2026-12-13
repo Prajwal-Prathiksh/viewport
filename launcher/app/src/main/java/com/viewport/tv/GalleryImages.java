@@ -245,11 +245,6 @@ final class GalleryImages {
             this.all = new ArrayList<>(all);
             this.random = random;
         }
-
-        T peekLast() {
-            return last;
-        }
-
         /** The next picture, never {@code exclude} unless it is the only one. Null when there are none. */
         T next(T exclude) {
             if (all.isEmpty()) return null;

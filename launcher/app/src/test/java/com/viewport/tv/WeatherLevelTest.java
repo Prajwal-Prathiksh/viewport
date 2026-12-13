@@ -42,7 +42,7 @@ public class WeatherLevelTest {
     }
 
     @Test public void themeLimitsIncludeBothEndpointsAndRejectInvalidValues() throws Exception {
-        GalleryConfig cfg = GalleryConfig.parse(null, 0, false, true, 50, true, false, "", "cover");
+        GalleryConfig cfg = GalleryConfig.parse(null, 50, false, "");
         JSONObject theme = new JSONObject().put("gallery_weather", false);
         int[][] cases = {{2, 1, 2, 1}, {50, 10, 50, 10}, {1, 0, 5, 2}, {51, 11, 5, 2}};
         for (int[] c : cases) {

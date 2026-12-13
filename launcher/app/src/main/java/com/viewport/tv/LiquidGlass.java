@@ -76,11 +76,6 @@ final class LiquidGlass {
         alphas();
     }
 
-    /** The width of one ring of the inner band, in dp (1.7 by default; thinner for a small circle). */
-    void setBand(float dp) {
-        glow.setStrokeWidth(dp * density);
-    }
-
     void setLift(boolean on) {
         withLift = on;
     }
@@ -159,18 +154,6 @@ final class LiquidGlass {
     private final Paint refract = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final int[] hostXY = new int[2], rootXY = new int[2];
 
-    /**
-     * The picture every refracting glass reads (WallpaperPlayer.backdropShader), Home's root, and Night's tint over
-     * the picture. Main thread; the callers redraw the glass afterwards. {@code back} null turns refraction off, and
-     * the glass draws as before.
-     */
-    static void setScene(android.content.Context ctx, Shader back, View root, int tint) {
-        if (agslSource == null && back != null) agslSource = Shaders.read(ctx.getAssets(), "liquid_glass.agsl");
-        sceneBack = back;
-        sceneRoot = root;
-        sceneTint = tint;
-    }
-
     /** The Now playing card's album art through the refracting body (in the host's canvas), and how much; null: none. */
     private Shader wash;
     private float washAmt;
@@ -178,57 +161,11 @@ final class LiquidGlass {
     private float glint = -9f;
     private static Shader noWash;
 
-    /** The album's blurred art for the refracting body; the caller maps it onto the glass's rect and redraws. */
-    void setWash(Shader art, float amount) {
-        wash = art;
-        washAmt = art == null ? 0f : amount;
-    }
-
-    /**
-     * Sweeps a band of light across the refracting glass once (focus gained), redrawing {@code v} each frame for
-     * about 0.7 s; main thread. Without refraction nothing is drawn, and the animation only costs the redraws.
-     */
-    void sweep(View v) {
-        if (glintAnim != null) glintAnim.cancel();
-        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(-0.3f, 1.3f);
-        a.setDuration(720);
-        a.setInterpolator(new android.view.animation.DecelerateInterpolator(1.2f));
-        a.addUpdateListener(x -> {
-            glint = (float) x.getAnimatedValue();
-            v.invalidate();
-        });
-        a.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(android.animation.Animator x) {
-                glint = -9f;
-                v.invalidate();
-            }
-        });
-        glintAnim = a;
-        a.start();
-    }
-
     private android.animation.ValueAnimator glintAnim;
 
     /** The picture's key light (GlassBackdrop): direction towards it, its colour, how strongly it leads. */
     private static float lightX, lightY = -1f, lightAmount;
     private static int lightColour = 0xFFFFFFFF;
-
-    /**
-     * Turns every refracting glass's light towards the picture's own (its direction, colour and strength); null
-     * returns it to the default light from above. Main thread; the callers redraw the glass afterwards.
-     */
-    static void setLight(GlassBackdrop b) {
-        lightX = b == null ? 0f : b.lightX;
-        lightY = b == null ? -1f : b.lightY;
-        lightAmount = b == null ? 0f : b.lightAmount;
-        lightColour = b == null ? 0xFFFFFFFF : b.lightColour;
-    }
-
-    /** liquid_glass_refraction: this glass bends the picture behind it, drawn in {@code v}'s canvas. */
-    void setHost(View v) {
-        host = v;
-    }
 
     /** True when the next draw refracts (Android 13+, a picture behind, a host on screen). */
     boolean refracting() {

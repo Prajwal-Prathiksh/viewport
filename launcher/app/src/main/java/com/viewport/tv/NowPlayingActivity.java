@@ -14,6 +14,7 @@ import android.media.audiofx.Visualizer;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
+import android.os.SystemClock;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,8 +36,8 @@ import java.util.concurrent.Executors;
  * the card. Everything on screen is drawn by {@link NowPlayingRenderer}, in one of three designs: Orbit, Tide and
  * Prism.
  *
- * Remote: Left and Right switch the design (kept in preferences), OK plays or pauses, Up and Down move the spectrum
- * later or earlier against the sound (kept in preferences), Channel Up and Down skip tracks.
+ * Remote: Up or Back returns to Home, Down cycles the design (kept in preferences), Left and Right seek, OK plays or
+ * pauses, holding OK opens the visual-sync control (kept in preferences), Channel Up and Down skip tracks.
  *
  * Privacy: the spectrum comes from a Visualizer on the output mix, which Android files under RECORD_AUDIO.
  * build-and-install grants the permission with its app-op set to {@code ignore}, but Android resets the uid's mode to
@@ -136,6 +137,10 @@ public class NowPlayingActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         attachSession(getIntent().getStringExtra(EXTRA_PACKAGE));
         startVisualizer();
+        // Until it has been found once, the sync control introduces itself.
+        if (!prefs().getBoolean("sync_found", false)) main.postDelayed(() -> {
+            if (!closing && !syncOpen) gl.toast("HOLD OK FOR VISUAL SYNC");
+        }, 1800);
     }
 
     @Override
@@ -181,9 +186,11 @@ public class NowPlayingActivity extends Activity {
         if (host != null) host.artCovered(c);
     }
 
+    /** Back puts the sync control away first, then returns to Home. */
     @Override
     public void onBackPressed() {
-        close();
+        if (syncOpen) closeSync();
+        else close();
     }
 
     /** Flies the cover back into the Home card; the window goes once it has landed. */
@@ -202,46 +209,196 @@ public class NowPlayingActivity extends Activity {
         });
     }
 
-    /** Held keys act once: a design switch or a transport command per press, so nothing piles up behind a hold. */
+    /** OK held this long opens the visual-sync control instead of playing or pausing on release. */
+    private static final long HOLD_OK_MS = 650;
+    /** The sync control closes by itself after this long without a key. */
+    private static final long SYNC_IDLE_MS = 5000;
+    private long okDownAt = -1;
+    private boolean okHeld, syncOpen;
+    /** Where a run of seeks is heading: later presses add to it, so a slow session update can't pull it back. */
+    private long seekTarget = -1, seekHeldSince;
+    private final Runnable syncTimeout = this::closeSync;
+    private final Runnable seekSettled = () -> seekTarget = -1;
+
+    /**
+     * Up and Back return to Home, the mirror of Down from Home. Down cycles the designs, once per press. Left and
+     * Right seek in the track, faster the longer they are held. OK plays or pauses on release; held, or Info and
+     * Menu, it opens the visual-sync control, where Left and Right move the spectrum's delay against the sound.
+     */
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
         if (closing) return true;
-        if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            if (e.getRepeatCount() == 0) {
-                int n = NowPlayingRenderer.DESIGNS.length;
-                int design = Math.floorMod(gl.variant + (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1), n);
-                gl.variant = design;
-                gl.toast("0" + (design + 1) + "   " + NowPlayingRenderer.DESIGNS[design]);
-                prefs().edit().putInt(DESIGN, design).apply();
+        boolean first = e.getRepeatCount() == 0;
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (ok) {
+            if (first) {
+                okDownAt = e.getDownTime();
+                okHeld = false;
+            } else if (!okHeld && okDownAt >= 0 && e.getEventTime() - okDownAt >= HOLD_OK_MS) {
+                okHeld = true;
+                if (syncOpen) closeSync();
+                else openSync();
             }
             return true;
         }
-        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
-            gl.delayMs = Math.max(0, Math.min(600, gl.delayMs + (code == KeyEvent.KEYCODE_DPAD_UP ? 20 : -20)));
-            gl.toast("SYNC   " + gl.delayMs + " MS");
-            prefs().edit().putInt(SYNC_MS, gl.delayMs).apply();
-            return true;
+        if (syncOpen) return syncKey(code, first) || super.onKeyDown(code, e);
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+                if (first) close();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (first) nextDesign();
+                return true;
+            case KeyEvent.KEYCODE_INFO:
+            case KeyEvent.KEYCODE_MENU:
+                if (first) openSync();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                seekKey(code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ? 1 : -1, e);
+                return true;
+            default:
+                break;
         }
         if (controller == null) return super.onKeyDown(code, e);
         switch (code) {
-            case KeyEvent.KEYCODE_DPAD_CENTER:
-            case KeyEvent.KEYCODE_ENTER:
-            case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                if (e.getRepeatCount() == 0) {
-                    if (gl.playing()) controller.getTransportControls().pause();
-                    else controller.getTransportControls().play();
-                }
-                return true;
             case KeyEvent.KEYCODE_CHANNEL_UP:
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+                if (first) controller.getTransportControls().skipToNext();
+                return true;
             case KeyEvent.KEYCODE_CHANNEL_DOWN:
-                if (e.getRepeatCount() == 0) {
-                    if (code == KeyEvent.KEYCODE_CHANNEL_UP) controller.getTransportControls().skipToNext();
-                    else controller.getTransportControls().skipToPrevious();
-                }
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+                if (first) controller.getTransportControls().skipToPrevious();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                if (first) playPause();
                 return true;
             default:
                 return super.onKeyDown(code, e);
         }
+    }
+
+    @Override
+    public boolean onKeyUp(int code, KeyEvent e) {
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (!ok) return super.onKeyUp(code, e);
+        boolean tap = okDownAt >= 0 && !okHeld && !e.isCanceled();
+        okDownAt = -1;
+        if (closing || !tap) return true;
+        if (syncOpen) closeSync();
+        else playPause();
+        return true;
+    }
+
+    private void playPause() {
+        if (controller == null) return;
+        if (gl.playing()) controller.getTransportControls().pause();
+        else controller.getTransportControls().play();
+    }
+
+    private void nextDesign() {
+        int n = NowPlayingRenderer.DESIGNS.length;
+        int design = Math.floorMod(gl.variant + 1, n);
+        gl.variant = design;
+        gl.toast(NowPlayingRenderer.DESIGNS[design].toUpperCase(java.util.Locale.ROOT) + "   " + (design + 1) + " / " + n);
+        prefs().edit().putInt(DESIGN, design).apply();
+    }
+
+    // ---- seeking ----
+
+    /**
+     * ±10 s a press. A held key repeats after 450 ms, every 250 ms, and moves 30 s at a time after 1.8 s. The
+     * target never leaves the track; a stream that can't seek says so once per press.
+     */
+    private long lastSeekAt;
+
+    private void seekKey(int dir, KeyEvent e) {
+        long now = SystemClock.uptimeMillis();
+        if (e.getRepeatCount() == 0) seekHeldSince = now;
+        else {
+            long held = now - seekHeldSince;
+            if (held < 450 || now - lastSeekAt < 250) return;
+        }
+        lastSeekAt = now;
+        PlaybackState st = controller == null ? null : controller.getPlaybackState();
+        MediaMetadata meta = controller == null ? null : controller.getMetadata();
+        long duration = meta == null ? 0 : meta.getLong(MediaMetadata.METADATA_KEY_DURATION);
+        if (st == null || (st.getActions() & PlaybackState.ACTION_SEEK_TO) == 0 || duration <= 0) {
+            if (e.getRepeatCount() == 0) gl.toast("SEEKING UNAVAILABLE");
+            return;
+        }
+        long from = seekTarget >= 0 ? seekTarget : position(st);
+        long step = now - seekHeldSince >= 1800 ? 30_000 : 10_000;
+        seekTarget = Math.max(0, Math.min(duration - 1000, from + dir * step));
+        controller.getTransportControls().seekTo(seekTarget);
+        gl.toast(clock(seekTarget) + "  /  " + clock(duration));
+        main.removeCallbacks(seekSettled);
+        main.postDelayed(seekSettled, 1200);
+    }
+
+    /** The session's position now: its last report moved on by the playback speed while playing. */
+    private static long position(PlaybackState st) {
+        long pos = st.getPosition();
+        if (st.getState() == PlaybackState.STATE_PLAYING) {
+            pos += (long) ((SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime()) * st.getPlaybackSpeed());
+        }
+        return Math.max(0, pos);
+    }
+
+    private static String clock(long ms) {
+        long s = ms / 1000;
+        return s / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60);
+    }
+
+    // ---- visual sync ----
+
+    private void openSync() {
+        syncOpen = true;
+        showSync();
+        prefs().edit().putBoolean("sync_found", true).apply();
+    }
+
+    private void showSync() {
+        gl.hold("\u2039   VISUAL SYNC   " + gl.delayMs + " MS   \u203A");
+        main.removeCallbacks(syncTimeout);
+        main.postDelayed(syncTimeout, SYNC_IDLE_MS);
+    }
+
+    /** Left and Right move the delay 20 ms (0 to 600); Down, Back, Info and Menu put the control away. */
+    private boolean syncKey(int code, boolean first) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                gl.delayMs = Math.max(0, Math.min(600, gl.delayMs + (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 20 : -20)));
+                showSync();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_INFO:
+            case KeyEvent.KEYCODE_MENU:
+                if (first) closeSync();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                if (first) {
+                    closeSync();
+                    close();
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Saves the delay; the message fades by itself. */
+    private void closeSync() {
+        if (!syncOpen) return;
+        syncOpen = false;
+        main.removeCallbacks(syncTimeout);
+        prefs().edit().putInt(SYNC_MS, gl.delayMs).apply();
+        gl.toast("VISUAL SYNC   " + gl.delayMs + " MS");
     }
 
     // ---- the session ----
@@ -316,7 +473,12 @@ public class NowPlayingActivity extends Activity {
         }
     }
 
-    /** The intent that opens the scene from the Home card whose art is {@code art}: the cover flies out of it. */
+    /** The intent that opens the scene with the cover flying out of {@code from}: {cx, cy, size, corner} in screen pixels. */
+    static Intent intent(Context ctx, String pkg, float[] from) {
+        return new Intent(ctx, NowPlayingActivity.class).putExtra(EXTRA_PACKAGE, pkg).putExtra(EXTRA_FROM, from);
+    }
+
+    /** The intent that opens the scene from a view showing the art: the cover flies out of it. */
     static Intent intent(Context ctx, String pkg, View art) {
         int[] at = new int[2];
         art.getLocationOnScreen(at);

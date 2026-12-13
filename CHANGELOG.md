@@ -14,12 +14,33 @@ heading.
 - The remote's Disney+ button switches straight to the Blu-ray player on HDMI 1.
 
 ### Changed
-- The Now playing scene has three new spectrum designs, Orbit, Tide and Prism, switched with Left and Right; the
+- The README shows the ambient Home, remote controls and a walkthrough recorded on the TV. AGENTS.md groups the TV and development rules by task.
+- Home is one gallery picture with a glass clock tinted by it. OK raises a glass dock of app logos with Inputs, Settings
+  and More apps; Info opens the gallery as a carousel; Up rises to the weather and Down opens Now playing. Home draws
+  nothing while it is still.
+- In Now playing, Up returns to Home, Left and Right seek in the track, and holding OK opens the visual-sync control.
+- The slimmer dock uses the same smoked glass as the music pill. Logos are sized by their visible ink.
+- Focus glides across fixed dock icons. The name and last-opened time fade in on the left when focus settles.
+- Skipping a track with Channel Up or Down on Home raises the music pill alone for a few seconds, as a picture
+  change raises its caption.
+- Holding OK on Home pins the date, weather, music pill and caption until it is held again; the choice is saved.
+- The weather pill is as wide as the music pill, with its icon and chevron in line with the pill's art and chevron.
+- A long title or artist in the music pill fades at its edge instead of being cut, and scrolls once per showing,
+  title first, then artist. The pill's art has rounder corners.
+- The Now playing scene scrolls a title or artist too long for its design's text box, with soft edges, while the
+  track plays.
+- The Now playing scene has three new spectrum designs, Orbit, Tide and Prism, switched with Down; the
   cover takes its colours across the whole scene, and the scene runs at a steady 60 fps.
 - The Now playing scene takes its accent the way Android takes one from the wallpaper (Material You's colour
   scorer): the colour that covers the cover wins over a small bright logo, and a muted cover gives a soft accent.
 - The screensaver opens behind a reflected edge sweeping over Home, pictures change with a depth dissolve, and the
   glass clock reflects the picture's colour and light.
+- The weather visits the slideshow for as long as one picture, not two.
+
+### Removed
+- The old Home and everything only it used: the top bar and app grid, cards, race and game-day lines, festival
+  skins, lunar and Shamsi dates, greetings, stats, the VPN and network pills, the clock screensaver, the Launcher
+  settings screen and quick settings panel, Open on start, and the theme keys, settings and translations they read.
 
 ## 1.5 (2026-12-06)
 

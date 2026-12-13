@@ -32,9 +32,6 @@ final class LibraryApps {
     static Set<String> load(Context context) {
         return read(store(context, false));
     }
-
-    static Set<String> loadRemoved(Context context) { return read(store(context, true)); }
-
     private static Set<String> read(AtomicFile file) {
         try { return readStrict(file); }
         catch (IOException | RuntimeException e) {
@@ -100,11 +97,6 @@ final class LibraryApps {
 
     static boolean visible(boolean tvApp, boolean themeHidden, boolean explicitlyAdded, boolean removedFromHome) {
         return !removedFromHome && (explicitlyAdded || (tvApp && !themeHidden));
-    }
-
-    /** The pill after the last Home row: show_library_pill false hides it only while the top-bar button is a way in. */
-    static boolean showPill(boolean library, boolean button, boolean pill) {
-        return library && (pill || !button);
     }
 
     /** A package on library_excluded_apps (config.xml): never offered in the catalogue, unlike hidden_apps,

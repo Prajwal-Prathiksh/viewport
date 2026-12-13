@@ -20,15 +20,4 @@ final class WallpaperSize {
         while (width / (sample * 2) >= screenW && height / (sample * 2) >= screenH) sample *= 2;
         return sample;
     }
-
-    /**
-     * {inDensity, inTargetDensity} that scale a (sampled) picture down to what CENTER_CROP shows: the
-     * side that limits the cover lands on the screen size. Null when it is already that small.
-     */
-    static int[] coverScale(int width, int height, int screenW, int screenH) {
-        if ((long) screenW * height >= (long) screenH * width) {   // width limits the cover
-            return width > screenW ? new int[]{width, screenW} : null;
-        }
-        return height > screenH ? new int[]{height, screenH} : null;
-    }
 }

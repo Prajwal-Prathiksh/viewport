@@ -33,12 +33,12 @@
          Visualizer on session 0, the output mix. It changes no audio setting. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
-    <!-- Android 11+ package visibility: lets the launcher list the TV apps it shows as tiles, and the
-         apps that declare a module card (docs/specs/card.md). -->
+    <!-- Android 11+ package visibility: lets the launcher list the TV apps it shows in the dock and the App
+         library. -->
     <queries>
-        <!-- Fire TV: the Appstore advertises only a LAUNCHER activity, so it is added to the grid separately. -->
+        <!-- Fire TV: the Appstore advertises only a LAUNCHER activity, so it is added to the App library separately. -->
         <package android:name="com.amazon.venezia" />
-        <!-- The standard settings handlers, so package visibility doesn't hide them and send the pills to a vendor fallback by mistake. -->
+        <!-- The standard settings handlers, so package visibility doesn't hide them and send the Settings rows to a vendor fallback by mistake. -->
         <intent>
             <action android:name="android.settings.SETTINGS" />
         </intent>
@@ -51,7 +51,7 @@
         <intent>
             <action android:name="android.settings.MANAGE_APPLICATIONS_SETTINGS" />
         </intent>
-        <!-- The tile menu and the app library offer App info only where this resolves (SystemSettings.appInfo). -->
+        <!-- The App library offers App info only where this resolves (SystemSettings.appInfo). -->
         <intent>
             <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
             <data android:scheme="package" />
@@ -63,10 +63,6 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="com.viewport.tv.category.DOCK_CARD" />
         </intent>
         <!-- stock_home_redirect: HomeKeyService looks up the stock launcher's HOME activity. -->
         <intent>
@@ -122,11 +118,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".LauncherSettingsActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:screenOrientation="landscape" />
         <!-- The system input switcher (com.android.tv.action.VIEW_INPUTS), which is what the remote's Input
              button becomes through the TV's Live TV app or InputKeyService. Disabled here and switched on by
              MainActivity only while handle_view_inputs is true (config.xml or a theme), for sets whose stock
@@ -144,17 +135,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <!-- Remote Settings button panel (settings_key_panel); own task so the app behind stays put.
-             No screenOrientation: a translucent activity may not request one on Android 8.0 (API 26),
-             which throws IllegalStateException in onCreate (#1122); a TV is landscape anyway. -->
-        <activity
-            android:name=".QuickSettingsActivity"
-            android:exported="false"
-            android:taskAffinity=""
-            android:launchMode="singleTop"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
         <!-- now_playing_scene: OK on Home's Now playing card. Translucent, so Home shows behind the flight in and
              out; same task as Home, so the Home button clears it. -->
         <activity
@@ -200,14 +180,6 @@
             </intent-filter>
         </activity>
 
-        <!-- The same clock, started by Home itself after home_idle_clock_minutes without input. -->
-        <activity
-            android:name=".ClockActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
-
         <!-- stock_home_redirect at boot: HomeKeyService opens this invisible activity once, so the screen behind
              it sends a window event when it closes (HomeKeyService.probeAtBoot). -->
         <activity
@@ -217,19 +189,6 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <!-- Screensaver: pick it in Settings, or `settings put secure screensaver_components
-             com.viewport.tv/.ClockDream` over adb. -->
-        <service
-            android:name=".ClockDream"
-            android:label="@string/dream_name"
-            android:exported="true"
-            android:permission="android.permission.BIND_DREAM_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.dreams.DreamService" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </service>
 
         <!-- tools/theme.sh writes the theme through this where the shell can't reach Android/data;
              see ThemeProvider. WRITE_SECURE_SETTINGS: the adb shell has it, ordinary apps don't. -->

@@ -216,7 +216,12 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
             finish();
             return;
         }
+        // The tour picks up where it was left: the place by name, so an edited places.json still finds it.
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String lastPlace = prefs.getString(PREF_PLACE, null);
+        int lastReel = prefs.getInt(PREF_REEL, -1);
         Place start = places[0];
+        for (Place q : places) if (q.title.equals(lastPlace)) start = q;
         java.util.Arrays.sort(places, (a, b) -> Float.compare(a.lon, b.lon));
         index = java.util.Arrays.asList(places).indexOf(start);
         fromLat = lat = start.lat;
@@ -224,7 +229,10 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
         for (int i = 0; i < places.length; i++) for (int j = 0; j < 4; j++) exits[i][j] = neighbor(i, j);
         java.util.Arrays.fill(cache, Integer.MIN_VALUE);
         sequence();
-        reel = 2 * index;
+        // The saved pass also keeps which of the place's photos were showing, if it still belongs to that place.
+        reel = lastReel >= 0 && lastReel < itinerary.length && itinerary[lastReel] == index
+                ? lastReel - lastReel % 2
+                : 2 * index;
         origin = reel;
         initialLat = lat;
         initialLon = lon - .21f;
@@ -241,6 +249,13 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
 
     protected void onPause() {
         Scenes.resumed(false);
+        if (places != null) {
+            getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .edit()
+                    .putString(PREF_PLACE, places[index].title)
+                    .putInt(PREF_REEL, reel)
+                    .apply();
+        }
         if (view != null) Scenes.snapshot(this, Scenes.ATLAS, view);
         if (view != null) {
             music.stop();
@@ -374,6 +389,9 @@ public class AtlasActivity extends Activity implements GLSurfaceView.Renderer {
         if (ok[0] == 0) throw new Error(glGetProgramInfoLog(id));
         return id;
     }
+
+    /** Where the tour was left; internal storage, as place names are private. */
+    private static final String PREFS = "atlas", PREF_PLACE = "place", PREF_REEL = "reel";
 
     /** The globe's textures, in texture-unit order. */
     private static final String[] TEXTURES = {"daymap", "nightmap", "clouds", "sky"};

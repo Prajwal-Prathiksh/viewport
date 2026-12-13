@@ -86,6 +86,7 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
         view.setEGLContextClientVersion(3);
         view.getHolder().setFixedSize(1280, 720);
         Matrix.setIdentityM(heading, 0);
+        restore();
         radar = new DriftRadar(this);
         radio = new DriftRadio(this);
         view.setRenderer(this);
@@ -122,7 +123,7 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
         score.setLetterSpacing(.10f);
         score.setShadowLayer(5, 0, 2, 0xff000000);
         score.setPadding(64, 44, 64, 0);
-        score.setText("NEAR MISSES   000");
+        score.setText(String.format(java.util.Locale.ROOT, "NEAR MISSES   %03d", points));
         addContentView(
                 score,
                 new android.widget.FrameLayout.LayoutParams(
@@ -134,6 +135,7 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
         Scenes.snapshot(this, Scenes.DRIFT, view);
         radio.stop();
         view.onPause();
+        save(); // after view.onPause, which waits for the GL thread to stop, so the state is one frame's
         keys = 0;
         super.onPause();
     }
@@ -418,6 +420,49 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
             heading[i + j] = heading[a + u] * heading[b + v] - heading[a + v] * heading[b + u];
         }
     }
+    /** Where the flight was left: internal storage, read in onCreate so Drift picks up where it was. */
+    private static final String PREFS = "drift";
+
+    /**
+     * Keeps the ship's position, heading and drive, the system's clock (so the moons are where they were) and the
+     * near misses. A crash or an orbit is not kept: a crashed flight starts afresh, and an orbiting ship resumes
+     * in free flight at the slowest drive. Main thread, with the GL thread paused.
+     */
+    private void save() {
+        if (crash >= 0) return;
+        StringBuilder h = new StringBuilder();
+        for (float f : heading) h.append(f).append(',');
+        getSharedPreferences(PREFS, MODE_PRIVATE)
+                .edit()
+                .putLong("x", Double.doubleToRawLongBits(sx))
+                .putLong("y", Double.doubleToRawLongBits(sy))
+                .putLong("z", Double.doubleToRawLongBits(sz))
+                .putLong("seconds", Double.doubleToRawLongBits(seconds))
+                .putString("heading", h.toString())
+                .putInt("gear", orbit != 0 || gear == 0 ? 1 : gear)
+                .putInt("points", points)
+                .apply();
+    }
+
+    /** Restores the flight save() kept; false when there is none, and the ship starts afresh. */
+    private boolean restore() {
+        android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String[] h = p.getString("heading", "").split(",");
+        if (h.length != 16) return false;
+        try {
+            for (int i = 0; i < 16; i++) heading[i] = Float.parseFloat(h[i]);
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        sx = Double.longBitsToDouble(p.getLong("x", 0));
+        sy = Double.longBitsToDouble(p.getLong("y", 0));
+        sz = Double.longBitsToDouble(p.getLong("z", 0));
+        seconds = Double.longBitsToDouble(p.getLong("seconds", 0));
+        gear = p.getInt("gear", 1);
+        points = p.getInt("points", 0);
+        return true;
+    }
+
     /** Start clear of the rings, facing into the system from a new longitude. */
     void respawn() {
         float angle = random.nextFloat() * 360;

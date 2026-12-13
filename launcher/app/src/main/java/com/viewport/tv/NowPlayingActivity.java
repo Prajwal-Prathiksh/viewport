@@ -197,6 +197,11 @@ public class NowPlayingActivity extends Activity {
         return getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    /** The visual sync the owner set here (60 ms unless changed), which Drift's lights follow too. */
+    static int syncMs(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(SYNC_MS, 60);
+    }
+
     private void setCovered(boolean c) {
         if (c == covered) return;
         covered = c;

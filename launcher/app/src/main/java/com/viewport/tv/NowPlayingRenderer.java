@@ -32,7 +32,7 @@ import javax.microedition.khronos.opengles.GL10;
  */
 final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     static final String[] DESIGNS = {"ORBIT", "TIDE", "PRISM"};
-    private static final int BANDS = 64, ROWS = 48;
+    private static final int BANDS = Spectrum.BANDS;
     private static final long ENTER_MS = 1000, EXIT_MS = 700, TOAST_MS = 2100;
     private static final float CORNER = 22;
 
@@ -58,17 +58,14 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
     private volatile boolean held;
 
     private float gain;
-    private final float[][] rows = new float[ROWS][BANDS];
-    private final long[] rowAt = new long[ROWS];
-    private int head;
-    private final float[] bands = new float[BANDS], raw = new float[BANDS], peak = new float[BANDS];
+    private final Spectrum spectrum = new Spectrum();
     private final float[] filtered = new float[BANDS];
     private final float[] colors = new float[6];
     private final int[] art = new int[2], words = new int[2];
     private int outgoing, style, width, height, layer, atmosphere, label, index;
     private Prog prism, air, blit, flow, face, type, rail, badge;
     private NowPlayingTrack current, previous;
-    private long start, last, change, switched = -5000, audioAt;
+    private long start, last, change, switched = -5000;
     private float time, energy, alive, mode, fade, light;
     /**
      * Milliseconds of play since the current track came up, the clock long lines scroll by (see {@link Marquee}):
@@ -122,60 +119,20 @@ final class NowPlayingRenderer implements GLSurfaceView.Renderer {
         return s != null && s.getState() == PlaybackState.STATE_PLAYING;
     }
 
-    /**
-     * Visualizer thread: keeps one row of logarithmic band peaks, stamped, in a short ring that {@link #envelope}
-     * reads {@link #delayMs} behind. No waveform or capture buffer leaves the callback.
-     */
-    synchronized void fft(byte[] data) {
-        int end = Math.min(380, data.length / 2);
-        float[] row = rows[head];
-        for (int i = 0; i < BANDS; i++) {
-            int lo = (int) Math.pow(end, i / (double) BANDS);
-            int hi = Math.min(end, Math.max(lo + 1, (int) Math.pow(end, (i + 1) / (double) BANDS)));
-            int power = 0;
-            for (int k = lo * 2; k < hi * 2; k += 2)
-                power = Math.max(power, data[k] * data[k] + data[k + 1] * data[k + 1]);
-            row[i] = (float) Math.log1p(power);
-        }
-        rowAt[head] = SystemClock.elapsedRealtime();
-        head = (head + 1) % ROWS;
+    /** Visualizer thread: one capture into the shared spectrum. */
+    void fft(byte[] data) {
+        spectrum.fft(data);
     }
 
-    /**
-     * The newest row at least {@link #delayMs} old, spatially filtered so isolated bins don't flicker, with a quick
-     * attack and a longer release; silence (no row in 350 ms) settles everything to rest.
-     */
-    private synchronized void envelope(long now, float dt, boolean live) {
-        long due = now - delayMs;
-        for (int n = 1; n <= ROWS; n++) {
-            int i = Math.floorMod(head - n, ROWS);
-            if (rowAt[i] != 0 && rowAt[i] <= due) {
-                System.arraycopy(rows[i], 0, raw, 0, BANDS);
-                audioAt = rowAt[i] + delayMs;
-                break;
-            }
-        }
+    /** Advances the bars, held {@link #delayMs} behind the capture, and the overall energy, scaled by the volume. */
+    private void envelope(long now, float dt, boolean live) {
+        spectrum.step(now, delayMs, dt, live, filtered);
         float sum = 0;
-        float attack = 1 - (float) Math.exp(-dt * 16), decay = 1 - (float) Math.exp(-dt * 4.8);
         for (int i = 0; i < BANDS; i++) {
-            float x = (raw[Math.max(0, i - 2)]
-                            + raw[Math.max(0, i - 1)]
-                            + 2 * raw[i]
-                            + raw[Math.min(BANDS - 1, i + 1)]
-                            + raw[Math.min(BANDS - 1, i + 2)])
-                    / 6;
-            peak[i] = Math.max(x, peak[i] * (1 - .26f * dt));
-            float goal = live && now - audioAt < 350 ? Math.max(0, (x - .5f) / Math.max(2.5f, peak[i] - .5f)) : 0;
-            goal *= goal;
-            bands[i] += (goal - bands[i]) * (goal > bands[i] ? attack : decay);
-            sum += bands[i];
+            filtered[i] *= gain;
+            sum += filtered[i];
         }
-        for (int i = 0; i < BANDS; i++) {
-            float total = 0;
-            for (int j = -4; j <= 4; j++) total += bands[Math.max(0, Math.min(BANDS - 1, i + j))] * (5 - Math.abs(j));
-            filtered[i] = total * gain / 25;
-        }
-        energy += (sum * gain / BANDS - energy) * Math.min(1, dt * 7);
+        energy += (sum / BANDS - energy) * Math.min(1, dt * 7);
     }
 
     /** All GL resources are recreated together after a context loss; the entry does not replay. */

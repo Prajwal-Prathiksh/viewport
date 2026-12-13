@@ -15,8 +15,9 @@ final class DriftRadio extends View implements Visualizer.OnDataCaptureListener 
     final TextPaint pen = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     final Path clip = new Path();
-    final float[] baseline = {4, 3, 2}, levels = new float[3];
-    volatile float bass, mid, high, hue;
+    /** The music's spectrum, read by DriftActivity's GL thread for the hull's lights. */
+    final Spectrum spectrum = new Spectrum();
+
     static final int[] DEFAULT = {0xff4cdcff, 0xff9d99ff, 0xffdefbff};
     volatile int[] palette = DEFAULT;
     /** The cover the palette was taken from; Material's quantizer is too slow for the main thread. */
@@ -25,7 +26,6 @@ final class DriftRadio extends View implements Visualizer.OnDataCaptureListener 
     final java.util.concurrent.ExecutorService colours = java.util.concurrent.Executors.newSingleThreadExecutor();
     long started;
     NowPlaying.Track current;
-    volatile long sample;
     Visualizer vis;
     boolean active;
     final Runnable tick = new Runnable() {
@@ -63,8 +63,6 @@ final class DriftRadio extends View implements Visualizer.OnDataCaptureListener 
             vis.release();
             vis = null;
         }
-        bass = mid = high = 0;
-        sample = 0;
     }
     /** Close the output tap when playback pauses or Drift loses the foreground. */
     void refresh() {
@@ -107,23 +105,9 @@ final class DriftRadio extends View implements Visualizer.OnDataCaptureListener 
     }
 
     public void onWaveFormDataCapture(Visualizer v, byte[] w, int rate) {}
-    /** Emphasize transients over sustained volume, with a fast attack and softer decay. */
+    /** Visualizer thread: each capture goes into the shared spectrum, shaped as Now playing's bars are. */
     public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
-        if (v != vis) return;
-        for (int i = 0; i < 3; i++) {
-            int lo = i == 0 ? 1 : i == 1 ? 5 : 34, hi = Math.min(fft.length / 2, i == 0 ? 5 : i == 1 ? 34 : 160);
-            float sum = 0;
-            for (int j = lo; j < hi; j++) sum += fft[j * 2] * fft[j * 2] + fft[2 * j + 1] * fft[2 * j + 1];
-            float energy = (float) Math.sqrt(sum / Math.max(1, hi - lo));
-            baseline[i] += .038f * (energy - baseline[i]);
-            float pulse = Math.max(0, Math.min(1, (energy / (baseline[i] + .65f) - .57f) * 1.1f));
-            levels[i] = Math.max(pulse, levels[i] * .76f);
-        }
-        if (levels[0] > .78f && bass < .65f) hue = (hue + .147f) % 1;
-        bass = levels[0];
-        mid = levels[1];
-        high = levels[2];
-        sample = SystemClock.elapsedRealtime();
+        if (v == vis) spectrum.fft(fft);
     }
 
     boolean key(KeyEvent e) {

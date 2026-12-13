@@ -86,6 +86,7 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
         view.setEGLContextClientVersion(3);
         view.getHolder().setFixedSize(1280, 720);
         Matrix.setIdentityM(heading, 0);
+        syncMs = NowPlayingActivity.syncMs(this);
         restore();
         radar = new DriftRadar(this);
         radio = new DriftRadio(this);
@@ -597,18 +598,34 @@ public class DriftActivity extends Activity implements GLSurfaceView.Renderer {
         align = false;
         announce(0);
     }
+    /** The equalizer's bars, and the bass at the last frame (a kick is a rise through .7). GL thread. */
+    final float[] bars = new float[Spectrum.BANDS];
+
+    float kick;
+    /** Now playing's visual sync, read once per visit. */
+    int syncMs = 60;
+
+    /** The tallest bar in [from, to), capped at 1 for the shaders. */
+    private float loudest(int from, int to) {
+        float m = 0;
+        for (int i = from; i < to; i++) m = Math.max(m, bars[i]);
+        return Math.min(1, m);
+    }
+
     /** Camera trails the helm. Both passes use the same orthonormal basis. */
     public void onDrawFrame(GL10 gl) {
         long now = System.nanoTime();
         float dt = Math.min(.075f, (now - last) * 1e-9f);
         last = now;
         t += dt;
-        boolean live = android.os.SystemClock.elapsedRealtime() - radio.sample < 350;
-        float response = Math.min(1, dt * 26);
-        bass += ((live ? radio.bass : 0) - bass) * response;
-        mids += ((live ? radio.mid : 0) - mids) * response;
-        treble += ((live ? radio.high : 0) - treble) * response;
-        hue = radio.hue;
+        // The trim follows the same bars as Now playing's equalizer: the loudest bar in each third of the spectrum.
+        // The spectrum already shapes rise and fall, so no further smoothing.
+        radio.spectrum.step(android.os.SystemClock.elapsedRealtime(), syncMs, dt, true, bars);
+        bass = loudest(0, Spectrum.BANDS / 3);
+        mids = loudest(Spectrum.BANDS / 3, 2 * Spectrum.BANDS / 3);
+        treble = loudest(2 * Spectrum.BANDS / 3, Spectrum.BANDS);
+        if (bass > .7f && kick <= .7f) hue = (hue + .147f) % 1; // a strong kick turns the trim's colour
+        kick = bass;
         int[] colors = radio.palette;
         for (int j = 0; j < 9; j++) {
             float channel = ((colors[j / 3] >> ((2 - j % 3) * 8)) & 255) / 255f;

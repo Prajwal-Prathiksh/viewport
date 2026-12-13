@@ -18,6 +18,8 @@ heading.
 - `make format` and `make lint` format and check the Java, shaders, shell scripts and Python, and CI checks the same.
 
 ### Changed
+- The equalizer in Orbit, Tide and Prism, and Drift's hull lights, follow the music's punch: quiet build-ups stay
+  low, loud parts overtake them and every kick lifts the bass.
 - The README shows the ambient Home, remote controls and a walkthrough recorded on the TV. AGENTS.md groups the TV and development rules by task.
 - Home is one gallery picture with a glass clock tinted by it. OK raises a glass dock of app logos with Inputs, Settings
   and More apps; Info opens the gallery as a carousel; Up rises to the weather and Down opens Now playing. Home draws

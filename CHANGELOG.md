@@ -6,6 +6,9 @@ heading.
 
 ## Unreleased
 
+### Changed
+- The README walkthrough and screenshots show the 2.0 screensavers, music visualizers and forecast.
+
 ## 2.0 (2026-12-13)
 
 ### Added

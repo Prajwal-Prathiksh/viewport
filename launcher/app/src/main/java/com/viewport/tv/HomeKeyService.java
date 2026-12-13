@@ -297,6 +297,8 @@ public class HomeKeyService extends AccessibilityService {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) MainActivity.exitGalleryFromHomeKey();
             return true;
         }
+        // 123 over Home or a screensaver: the overview, without TCL's number-pad toast.
+        if (Scenes.helperKey(this, event)) return true;
         // A scancode entry is more specific than any keycode, so it goes first.
         if (RemoteKeys.handle(
                 this,

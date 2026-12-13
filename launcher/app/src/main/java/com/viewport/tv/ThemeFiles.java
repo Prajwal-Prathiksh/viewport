@@ -10,6 +10,9 @@ final class ThemeFiles {
     static final String GALLERY = "gallery";
 
     static final String GALLERY_JSON = "gallery.json";
+    /** The places Atlas flies between, from the private theme; it holds coordinates, so it never ships in the APK. */
+    static final String PLACES_JSON = "places.json";
+
     private static final Pattern GALLERY_IMAGE =
             Pattern.compile("[A-Za-z0-9_.-]+\\.(jpg|jpeg|png|webp|avif)", Pattern.CASE_INSENSITIVE);
     /** The names tools/theme.sh accepts for a collection image, and the types WallpaperRotation reads. */
@@ -23,7 +26,10 @@ final class ThemeFiles {
         if (segments == null) return null;
         if (segments.size() == 1) {
             String name = segments.get(0);
-            return Config.FILE_NAME.equals(name) || "wallpaper.jpg".equals(name) || "theme_revision".equals(name)
+            return Config.FILE_NAME.equals(name)
+                            || "wallpaper.jpg".equals(name)
+                            || "theme_revision".equals(name)
+                            || PLACES_JSON.equals(name)
                     ? name
                     : null;
         }

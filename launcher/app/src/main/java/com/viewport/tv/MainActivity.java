@@ -235,6 +235,11 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void scene(int scene) {
+            Scenes.open(MainActivity.this, scene);
+        }
+
+        @Override
         public void shown(String name, boolean automatic) {
             // Remembered so a restarted Home opens on the same picture (read in onCreate).
             getSharedPreferences("wallpaper_rotation", MODE_PRIVATE)
@@ -258,6 +263,10 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (handleRequest(intent)) return;
+        if (intent != null && intent.getBooleanExtra(Scenes.EXTRA_OVERVIEW, false)) {
+            home.sceneKey(); // 123 through HomeKeyService, or from inside Atlas or Drift
+            return;
+        }
         if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
         // Home pressed while Home is in front: back to the ambient picture.
         if (openPopup != null) openPopup.dismiss();
@@ -280,6 +289,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        Scenes.resumed(true);
         front = this;
         inFront = true;
         home.setArtCovered(false); // the scene gone without landing its cover (the Home button, a crash)
@@ -294,6 +304,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        Scenes.resumed(false);
         if (front == this) front = null;
         inFront = false;
         // No UP reaches a paused Home, so a vendor-key hold it saw go down would still open its app later.

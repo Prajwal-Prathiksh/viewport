@@ -55,9 +55,11 @@ final class AmbientHome extends View {
         boolean music();
         /** A picture is now in place, by a key, the gallery or the timer. */
         void shown(String name, boolean automatic);
+        /** OK on Atlas or Drift in the screensaver overview, once its card has grown to fill the screen. */
+        void scene(int scene);
     }
 
-    static final int HOME = 0, DOCK = 1, GALLERY = 2;
+    static final int HOME = 0, DOCK = 1, GALLERY = 2, SCENES = 3;
     private static final int WHITE = 0xffffffff;
     /** The dock hides when no key has come for this long. */
     private static final long DOCK_IDLE_MS = 6500;
@@ -115,6 +117,16 @@ final class AmbientHome extends View {
 
     private int target = HOME;
     private float show, gallery, sourceGallery, direction;
+    /** The carousel on screen, or closing: the gallery's prints or the screensaver overview's cards. */
+    private int stage = GALLERY;
+    /** The overview's scenes ({@link Scenes}), the one in the centre, and their cards (null until first shown). */
+    private int[] scenes = {Scenes.GALLERY};
+
+    private int sceneAt;
+    private final Bitmap[] scenePreviews = new Bitmap[3];
+    /** The scene whose card is growing to fill the screen before it opens, or -1. */
+    private int launching = -1;
+
     private long motion,
             slide,
             pressed,
@@ -318,11 +330,19 @@ final class AmbientHome extends View {
         go(HOME);
         okDownAt = -1;
         if (!animate) {
+            launching = -1;
             show = 0;
             gallery = sourceGallery = 0;
             motion = 0;
             revealed = SystemClock.uptimeMillis() - CHROME_MS - CHROME_FADE_MS;
         }
+    }
+
+    /** Opens the screensaver overview, as the 123 key does on Home. */
+    /** The remote's 123 key: opens the screensaver overview, or closes it when it is up. */
+    void sceneKey() {
+        if (target == GALLERY) picture(galleryOpenedAt, false);
+        go(target == SCENES ? HOME : SCENES);
     }
 
     /** Closes the gallery with its own motion (the remote's Home key over it). */
@@ -351,7 +371,8 @@ final class AmbientHome extends View {
                 || code == KeyEvent.KEYCODE_DPAD_DOWN
                 || code == KeyEvent.KEYCODE_INFO
                 || code == KeyEvent.KEYCODE_MENU
-                || code == KeyEvent.KEYCODE_BACK;
+                || code == KeyEvent.KEYCODE_BACK
+                || code == Scenes.KEY_123;
         if (!mine) return false;
         if (ok && target == HOME) {
             // OK on Home acts when it comes up (the dock) or once it has been held (the pin), never on the press.
@@ -368,7 +389,7 @@ final class AmbientHome extends View {
         if (e.getRepeatCount() > 0) {
             long now = SystemClock.uptimeMillis();
             if (!arrow && code != KeyEvent.KEYCODE_DPAD_UP && code != KeyEvent.KEYCODE_DPAD_DOWN) return true;
-            if (target != GALLERY && !arrow) return true;
+            if (target != GALLERY && !arrow || code == Scenes.KEY_123) return true;
             if (heldPage != target || now - repeatTime < (target == DOCK ? 110 : 290)) return true;
         }
         route(code, ok, arrow);
@@ -415,6 +436,25 @@ final class AmbientHome extends View {
         if (code == KeyEvent.KEYCODE_BACK) {
             if (target == GALLERY) picture(galleryOpenedAt, false);
             go(HOME);
+            return;
+        }
+        if (code == Scenes.KEY_123) {
+            sceneKey();
+            return;
+        }
+        if (target == SCENES) {
+            if (arrow && sceneAt + dir >= 0 && sceneAt + dir < scenes.length) {
+                sceneAt += dir;
+                direction = dir;
+                browseAt = now;
+            }
+            if (ok) {
+                int chosen = scenes[sceneAt];
+                Scenes.remember(getContext(), chosen);
+                if (chosen != Scenes.GALLERY) launching = chosen;
+                go(HOME);
+            }
+            invalidate();
             return;
         }
         if (code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_MENU) {
@@ -487,6 +527,20 @@ final class AmbientHome extends View {
             galleryOpenedAt = wanted;
             direction = 0;
             browseAt = 0;
+            stage = GALLERY;
+        }
+        if (dest == SCENES && target != SCENES) {
+            scenes = Scenes.available(getContext());
+            int last = Scenes.last(getContext());
+            sceneAt = 0;
+            for (int i = 0; i < scenes.length; i++) if (scenes[i] == last) sceneAt = i;
+            for (int id : scenes) {
+                if (id != Scenes.GALLERY && scenePreviews[id] == null)
+                    scenePreviews[id] = Scenes.preview(getContext(), id);
+            }
+            direction = 0;
+            browseAt = 0;
+            stage = SCENES;
         }
         sourceGallery = gallery;
         motion = touched = now;
@@ -892,7 +946,7 @@ final class AmbientHome extends View {
 
     /** One print of the carousel. The centre one is the full picture; side prints turn away as they recede. */
     private void print(int id, float offset, float t, float opacity) {
-        float dist = Math.abs(offset), q = clamp(dist);
+        float dist = Math.abs(offset);
         Bitmap b;
         if (dist > .86f) b = roll.preview(id);
         else if (id == photo && current != null) b = current.art;
@@ -901,13 +955,19 @@ final class AmbientHome extends View {
             PictureRoll.Print loaded = roll.get(id);
             b = loaded != null ? loaded.art : roll.preview(id);
         }
+        card(b, id == photo ? current : id == oldPhoto ? previous : roll.get(id), offset, t, opacity);
+    }
+
+    /**
+     * Draws one card of a carousel at {@code offset} from the centre; {@code half}, when it holds {@code b}, lends its
+     * half-size copy to a card drawn at half size or less.
+     */
+    private void card(Bitmap b, PictureRoll.Print half, float offset, float t, float opacity) {
+        float dist = Math.abs(offset), q = clamp(dist);
         if (b == null || opacity <= 0 || dist >= 2.2f) return;
         float width = mix(1920, 940 - 485 * q - 84 * Math.max(0, dist - 1), t);
-        if (width <= 1000 && b.getWidth() == PictureRoll.W) {
-            // A print at half size or less samples the half-size copy: a quarter of the texels to filter.
-            PictureRoll.Print half = id == photo ? current : id == oldPhoto ? previous : roll.get(id);
-            if (half != null && half.art == b) b = half.medium;
-        }
+        // A print at half size or less samples the half-size copy: a quarter of the texels to filter.
+        if (width <= 1000 && half != null && half.art == b && b.getWidth() == PictureRoll.W) b = half.medium;
         float x = 960 + Math.signum(offset) * t * (q * 746 + Math.max(0, dist - 1) * 472);
         float y = mix(540, 444 + 24 * q, t);
         float h = width * .5625f;
@@ -996,6 +1056,45 @@ final class AmbientHome extends View {
         text(ctx.getString(R.string.home_set_picture), 926, 993, 26, 4, fg, false, 0);
         backGlyph(1314, 985, fg);
         text(ctx.getString(R.string.home_cancel), 1362, 993, 26, 4, fg, false, 0);
+    }
+
+    /**
+     * The screensaver overview: the same pull-back and depth as the gallery, over three cards. The gallery's card is
+     * the picture on screen; Atlas and Drift show stills, and OK grows the chosen card back to full screen.
+     */
+    private void lineup(float t, long now) {
+        float travel = clamp((now - browseAt) / 445f);
+        float progress = 1 - (1 - travel) * (1 - travel) * (1 - travel) * (1 - travel);
+        float dx = direction * (1 - progress);
+        blit(current.backdrop, 0, 0, 1920, 1080, 1);
+        float chrome = smooth((t - .55f) / .45f);
+        for (int j = 0; j < scenes.length; j++) {
+            if (j != sceneAt) sceneCard(j, j - sceneAt + dx, t, chrome);
+        }
+        sceneCard(sceneAt, dx, t, 1);
+        if (chrome <= 0) return;
+        Context ctx = getContext();
+        int scene = scenes[sceneAt];
+        text(ctx.getString(R.string.scenes_title), 99, 113, 54, 4, alpha(WHITE, chrome), false, -.037f);
+        text((sceneAt + 1) + " / " + scenes.length, 1719, 110, 32, 4, alpha(WHITE, .94f * chrome), true, .03f);
+        float clear = chrome * smooth((progress - .24f) / .76f);
+        String label = ctx.getString(Scenes.title(scene)), description = ctx.getString(Scenes.line(scene));
+        text(label, 960, 805 + 20 * (1 - progress), 58, 4, alpha(WHITE, clear), true, -.028f);
+        text(description, 960, 862, 30, 3, alpha(WHITE, clear * .89f), true, .002f);
+        int fg = alpha(WHITE, chrome * .91f);
+        rect(570, 947, 272, 75, 37, alpha(WHITE, .15f * chrome));
+        edge(570, 947, 272, 75, 37, alpha(WHITE, .33f * chrome), 1.5f);
+        edge(600, 967, 54, 35, 11, fg, 1.8f);
+        text("OK", 627, 993, 20, 5, fg, true, .04f);
+        text(ctx.getString(R.string.scenes_open), 671, 993, 26, 4, fg, false, 0);
+        backGlyph(1080, 985, fg);
+        text(ctx.getString(R.string.home_cancel), 1128, 993, 26, 4, fg, false, 0);
+    }
+
+    private void sceneCard(int index, float offset, float t, float opacity) {
+        int scene = scenes[index];
+        if (scene == Scenes.GALLERY) card(current.art, current, offset, t, opacity);
+        else card(scenePreviews[scene], null, offset, t, opacity);
     }
 
     // ---- the ambient page ------------------------------------------------------------------------
@@ -1128,9 +1227,22 @@ final class AmbientHome extends View {
         float u = clamp((now - motion) / 805f);
         float v = smooth(u);
         float f = smooth((now - slide) / (automatic ? 925f : 400f));
-        gallery = mix(sourceGallery, target == GALLERY ? 1 : 0, v);
-        if (gallery > 0 && current != null) film(gallery, now);
-        else if (current != null) {
+        gallery = mix(sourceGallery, target == GALLERY || target == SCENES ? 1 : 0, v);
+        Bitmap opening = launching >= 0 ? scenePreviews[launching] : null;
+        if (gallery > 0 && current != null) {
+            if (stage == SCENES) lineup(gallery, now);
+            else film(gallery, now);
+        } else if (opening != null) {
+            blit(opening, 0, 0, 1920, 1080, 1);
+            if (u >= 1) {
+                // The card fills the screen: the scene takes over from here, and Home resets when it is hidden.
+                int scene = launching;
+                launching = -2 - scene;
+                host.scene(scene);
+            }
+        } else if (launching <= -2 && scenePreviews[-2 - launching] != null) {
+            blit(scenePreviews[-2 - launching], 0, 0, 1920, 1080, 1);
+        } else if (current != null) {
             if (f < 1 && previous != null) blit(previous.art, 0, 0, 1920, 1080, 1);
             blit(current.art, 0, 0, 1920, 1080, f);
         }
@@ -1147,7 +1259,7 @@ final class AmbientHome extends View {
         boolean animating = u < 1 || now - browseAt < 480 || pinAge < PIN_FADE_MS;
         // The earliest moment something changes while nothing moves: a fade starting, the dock timing out.
         long next = Long.MAX_VALUE;
-        if (gallery <= .265f) {
+        if (gallery <= .265f && launching == -1) {
             if (a > 0) {
                 caption(a * Math.max(note, pin) * smooth(f));
                 if (chrome > 0) hints(a * chrome);

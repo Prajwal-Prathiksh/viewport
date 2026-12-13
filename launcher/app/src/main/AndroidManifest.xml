@@ -142,6 +142,20 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@style/Theme.Viewport.Scene" />
+        <!-- Screensavers chosen with the remote's 123 key (see Scenes): full-screen GL scenes in Home's task, so
+             the Home button clears them. -->
+        <activity
+            android:name=".AtlasActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+        <activity
+            android:name=".DriftActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
         <activity
             android:name=".HomeSettingsActivity"
             android:exported="false"

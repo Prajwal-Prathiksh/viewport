@@ -293,4 +293,4 @@ its brightness. The merged files live in `build/theme/gallery/` alongside `galle
 Viewport builds on [cleanyourtv](https://github.com/Gathin23/cleanyourtv) by Gathin23. Both use the [MIT licence](LICENSE).
 - **Fonts and icons:** licensed as stated in `launcher/FONT-LICENSE-OFL.txt` and
   `launcher/ICONS-LICENSE-FLUENT-EMOJI.txt`.
-- **Pictures:** the [public theme credits](theme/CREDITS.md) list the source and licence for each picture in the public theme.
+- **Pictures:** the [public theme credits](theme/CREDITS.md) list the source and licence for each picture in the public theme, and for the screensavers' Earth textures.

@@ -147,6 +147,13 @@ def main():
         json.dump(config, f, indent=2, ensure_ascii=False)
         f.write("\n")
 
+    # Atlas's places hold coordinates, so they only ever come from the private theme.
+    places, out_places = os.path.join(args.private, "places.json"), os.path.join(args.out, "places.json")
+    if len(themes) > 1 and os.path.isfile(places):
+        shutil.copyfile(places, out_places)
+    elif os.path.exists(out_places):
+        os.remove(out_places)
+
     cache_path = os.path.join(os.path.dirname(args.out), "theme-cache.json")
     cache, used = read_json(cache_path, {}), {}
     images, folders, written = {}, [], set()

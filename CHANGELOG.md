@@ -12,6 +12,8 @@ heading.
 - A Blu-ray tile after Apple TV that switches straight to the player on HDMI 1, with its own 4K Ultra HD
   artwork; the dock has six columns, so its tiles are a little smaller.
 - The remote's Disney+ button switches straight to the Blu-ray player on HDMI 1.
+- Two new screensavers, Atlas (a night globe touring the places in your photos) and Drift (a ship among Saturn's
+  moons, lit by the music). The remote's 123 button opens a carousel to choose between them and the gallery.
 - `make format` and `make lint` format and check the Java, shaders, shell scripts and Python, and CI checks the same.
 
 ### Changed

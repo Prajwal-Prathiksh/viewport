@@ -40,6 +40,7 @@ put() {
   echo "$2: written through the launcher ($want bytes)"
 }
 put "$THEME/config.json" config.json
+if [ -f "$THEME/places.json" ]; then put "$THEME/places.json" places.json; fi
 put build/theme_revision theme_revision
 
 (cd tools && TV_HOST="$HOST" venv/bin/python -I theme_restart.py)

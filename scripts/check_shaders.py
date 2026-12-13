@@ -33,7 +33,9 @@ def main() -> int:
     for path in files:
         result = subprocess.run(
             ["glslangValidator", "--stdin", "-S", STAGES[path.suffix]],
-            input=prepare(path), capture_output=True, text=True,
+            input=prepare(path),
+            capture_output=True,
+            text=True,
         )
         if result.returncode != 0:
             failed += 1

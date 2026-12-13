@@ -25,6 +25,7 @@ is restored from git. The run still said "Nothing was written."
 `save()` raises `OSError` with a sentence naming the reason, and the caller prints the destination it was
 given, so a reader sees their own path even when the file was reached through a symlink.
 """
+
 import os
 import shutil
 import stat
@@ -38,7 +39,7 @@ def save(image, path, **options):
     `options` are handed to the encoder as `image.save()` takes them (`optimize=True`, `quality=88`), and
     the staging file carries the destination's own name, so the format is chosen the same way.
     """
-    target = os.path.realpath(path)      # Follow a destination symlink, as img.save(path) did.
+    target = os.path.realpath(path)  # Follow a destination symlink, as img.save(path) did.
     try:
         previous = os.stat(target)
     except FileNotFoundError:
@@ -47,14 +48,17 @@ def save(image, path, **options):
         if not stat.S_ISREG(previous.st_mode):
             raise OSError(f"{path} is not a regular file, and a picture cannot replace it")
         if previous.st_nlink > 1:
-            raise OSError(f"{path} is one of {previous.st_nlink} hard links to the same file, and replacing "
-                          f"it would leave the others on the old picture")
+            raise OSError(
+                f"{path} is one of {previous.st_nlink} hard links to the same file, and replacing "
+                f"it would leave the others on the old picture"
+            )
         # Rename alone can replace a read-only file; check write access without truncating it.
         try:
             os.close(os.open(target, os.O_WRONLY))
         except OSError as e:
-            raise OSError(f"{path} cannot be written ({e.strerror or e}), so the picture already there "
-                          f"was left as it is") from e
+            raise OSError(
+                f"{path} cannot be written ({e.strerror or e}), so the picture already there was left as it is"
+            ) from e
     published = False
     try:
         with tempfile.TemporaryDirectory(prefix=".picture-", dir=os.path.dirname(target)) as staging:
@@ -70,5 +74,7 @@ def save(image, path, **options):
             raise
         # The picture is in place; only the staging folder is left. Saying "nothing was written" here
         # would send the reader looking for a file that is there.
-        print(f"warning: {path} was written, but its staging folder could not be removed "
-              f"({e.strerror or e}).", file=sys.stderr)
+        print(
+            f"warning: {path} was written, but its staging folder could not be removed ({e.strerror or e}).",
+            file=sys.stderr,
+        )

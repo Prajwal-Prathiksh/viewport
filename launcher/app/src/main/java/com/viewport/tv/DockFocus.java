@@ -5,7 +5,7 @@ package com.viewport.tv;
  * so reversing a held direction preserves velocity and never sends focus across the whole screen.
  */
 final class DockFocus {
-    private static final float RATE = 26f;  // 90% of a step in 150 ms
+    private static final float RATE = 26f; // 90% of a step in 150 ms
     private static final int FADE_OUT = 100, DWELL = 140, FADE_IN = 150;
     private final int count;
     private int goal;
@@ -20,13 +20,21 @@ final class DockFocus {
         position = goal = label = selected;
     }
 
-    int selected() { return Math.floorMod(goal, count); }
+    int selected() {
+        return Math.floorMod(goal, count);
+    }
 
-    float position() { return position; }
+    float position() {
+        return position;
+    }
 
-    int label() { return label; }
+    int label() {
+        return label;
+    }
 
-    float opacity() { return opacity; }
+    float opacity() {
+        return opacity;
+    }
 
     /** Selection is immediate for OK. Only the outline and the caption lag the key. */
     void move(int direction, long now) {

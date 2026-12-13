@@ -8,5 +8,4 @@ import android.service.notification.NotificationListenerService;
  * notification. Granted over ADB:
  * cmd notification allow_listener com.viewport.tv/com.viewport.tv.MediaListenerService
  */
-public class MediaListenerService extends NotificationListenerService {
-}
+public class MediaListenerService extends NotificationListenerService {}

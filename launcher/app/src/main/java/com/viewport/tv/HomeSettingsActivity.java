@@ -13,7 +13,7 @@ import android.widget.Toast;
 public class HomeSettingsActivity extends Activity {
     @Override
     protected void attachBaseContext(android.content.Context base) {
-        super.attachBaseContext(LauncherLocale.wrap(base));   // locale
+        super.attachBaseContext(LauncherLocale.wrap(base)); // locale
     }
 
     private boolean left;
@@ -21,7 +21,10 @@ public class HomeSettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state != null) { left = true; return; }
+        if (state != null) {
+            left = true;
+            return;
+        }
         try {
             startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
             Toast.makeText(this, R.string.home_settings_help, Toast.LENGTH_LONG).show();

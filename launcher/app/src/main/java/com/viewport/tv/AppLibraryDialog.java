@@ -26,14 +26,12 @@ import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
-
 import androidx.annotation.NonNull;
 import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -69,11 +67,13 @@ final class AppLibraryDialog {
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Icons loaded for this opening, dropped with it. */
     private final Map<String, Drawable> icons = new HashMap<>();
+
     private final Set<String> iconsLoading = new HashSet<>();
     private final Runnable dismissed;
     private boolean closed;
     /** Only the latest load fills the catalogue, and it shows the popup if an opening is waiting. */
     private final LibraryLoads loads = new LibraryLoads();
+
     private final Activity activity;
     private final Predicate<String> onHome;
     private final Runnable changed;
@@ -82,6 +82,7 @@ final class AppLibraryDialog {
     private final boolean selectionMode;
     /** library_ok_opens without app_library_selection: OK opens every app, Add to Home is in the hold menu. */
     private final boolean okOpens;
+
     private final boolean animations;
     private final boolean rtl;
     private TextView instructions;
@@ -147,7 +148,16 @@ final class AppLibraryDialog {
      *  setups are unaffected. See LibraryApps.excludedFromCatalog(). */
     private final Set<String> excludedApps;
 
-    AppLibraryDialog(Activity activity, boolean animations, boolean reducedMotion, boolean selectionMode, boolean okOpens, Predicate<String> onHome, Runnable changed, Runnable dismissed, Set<String> excludedApps) {
+    AppLibraryDialog(
+            Activity activity,
+            boolean animations,
+            boolean reducedMotion,
+            boolean selectionMode,
+            boolean okOpens,
+            Predicate<String> onHome,
+            Runnable changed,
+            Runnable dismissed,
+            Set<String> excludedApps) {
         this.activity = activity;
         this.animations = animations;
         this.rtl = activity.getResources().getBoolean(R.bool.rtl_app_grid);
@@ -186,7 +196,7 @@ final class AppLibraryDialog {
         if (popup.isShowing()) {
             popup.dismiss();
         } else if (!closed) {
-            closed = true;   // still loading: it never shows
+            closed = true; // still loading: it never shows
             dismissed.run();
         }
     }
@@ -205,7 +215,10 @@ final class AppLibraryDialog {
             activity.getWindowManager().updateViewLayout(container, params);
         }
         panel.setAlpha(0f);
-        panel.animate().alpha(1f).setDuration(reducedMotion ? Motion.REDUCED_MS : 180).start();
+        panel.animate()
+                .alpha(1f)
+                .setDuration(reducedMotion ? Motion.REDUCED_MS : 180)
+                .start();
     }
 
     /** Called by the activity's existing package receiver; an uninstall cannot leave a stale action. */
@@ -229,12 +242,15 @@ final class AppLibraryDialog {
             Map<String, ResolveInfo> unique = new LinkedHashMap<>();
             Set<String> tv = new HashSet<>();
             // Prefer the TV entry when an app declares both categories.
-            for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
-                for (ResolveInfo info : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category), 0)) {
+            for (String category : new String[] {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+                for (ResolveInfo info :
+                        pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category), 0)) {
                     if (info.activityInfo == null || !info.activityInfo.exported) continue;
                     String pkg = info.activityInfo.packageName;
                     if (Intent.CATEGORY_LEANBACK_LAUNCHER.equals(category)) tv.add(pkg);
-                    if (!pkg.equals(self) && !LibraryApps.excludedFromCatalog(excludedApps, pkg) && !unique.containsKey(pkg)) unique.put(pkg, info);
+                    if (!pkg.equals(self)
+                            && !LibraryApps.excludedFromCatalog(excludedApps, pkg)
+                            && !unique.containsKey(pkg)) unique.put(pkg, info);
                 }
             }
             Map<String, String> names = new HashMap<>();
@@ -283,10 +299,10 @@ final class AppLibraryDialog {
         Collator collator = Collator.getInstance();
         apps.sort((a, b) -> {
             String pa = a.activityInfo.packageName, pb = b.activityInfo.packageName;
-            if (selectionMode) return LibraryApps.compareCatalog(home.get(pa), label(a), pa,
-                    home.get(pb), label(b), pb, collator);
-            int priority = LibraryApps.comparePriority(home.get(pa), installTimes.get(pa),
-                    home.get(pb), installTimes.get(pb), catalogTime);
+            if (selectionMode)
+                return LibraryApps.compareCatalog(home.get(pa), label(a), pa, home.get(pb), label(b), pb, collator);
+            int priority = LibraryApps.comparePriority(
+                    home.get(pa), installTimes.get(pa), home.get(pb), installTimes.get(pb), catalogTime);
             if (priority != 0) return priority;
             int byLabel = collator.compare(label(a), label(b));
             return byLabel != 0 ? byLabel : pa.compareTo(pb);
@@ -305,8 +321,11 @@ final class AppLibraryDialog {
 
     private static String loadLabel(PackageManager pm, ResolveInfo app) {
         String pkg = app.activityInfo.packageName;
-        try { return AppLabels.clean(String.valueOf(app.loadLabel(pm)), pkg); }
-        catch (RuntimeException unavailable) { return pkg; }
+        try {
+            return AppLabels.clean(String.valueOf(app.loadLabel(pm)), pkg);
+        } catch (RuntimeException unavailable) {
+            return pkg;
+        }
     }
 
     /** The app's icon from this opening's cache, or loaded on LOADER and set once it arrives. */
@@ -319,8 +338,11 @@ final class AppLibraryDialog {
         PackageManager pm = activity.getPackageManager();
         LOADER.execute(() -> {
             Drawable loaded;
-            try { loaded = app.loadIcon(pm); }
-            catch (RuntimeException unavailable) { loaded = null; }
+            try {
+                loaded = app.loadIcon(pm);
+            } catch (RuntimeException unavailable) {
+                loaded = null;
+            }
             Drawable result = loaded;
             main.post(() -> {
                 iconsLoading.remove(pkg);
@@ -343,8 +365,9 @@ final class AppLibraryDialog {
 
     /** Reuse translated actions instead of shipping another hint in every locale. */
     private String hint(boolean home) {
-        if (selectionMode) return activity.getString(android.R.string.ok) + ": "
-                + activity.getString(home ? R.string.library_remove_shortcut : R.string.library_add_home);
+        if (selectionMode)
+            return activity.getString(android.R.string.ok) + ": "
+                    + activity.getString(home ? R.string.library_remove_shortcut : R.string.library_add_home);
         return activity.getString(home || okOpens ? R.string.library_hint_open : R.string.library_hint_add);
     }
 
@@ -361,8 +384,10 @@ final class AppLibraryDialog {
         title.setGravity(Gravity.CENTER_VERTICAL | (rtl ? Gravity.RIGHT : Gravity.LEFT));
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        TextView count = text(activity.getResources().getQuantityString(
-                R.plurals.library_app_count, totalApps, totalApps), 13, 0xA6FFFFFF);
+        TextView count = text(
+                activity.getResources().getQuantityString(R.plurals.library_app_count, totalApps, totalApps),
+                13,
+                0xA6FFFFFF);
         count.setSingleLine(true);
         header.addView(count, new LinearLayout.LayoutParams(-2, -2));
         // The launcher has no global supportsRtl: explicitly mirror this horizontal row.
@@ -393,7 +418,10 @@ final class AppLibraryDialog {
         list.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         catalog = list;
         list.setLayoutManager(new LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false) {
-            @Override protected boolean isLayoutRTL() { return rtl; }
+            @Override
+            protected boolean isLayoutRTL() {
+                return rtl;
+            }
         });
         list.setItemAnimator(null);
         list.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -409,13 +437,21 @@ final class AppLibraryDialog {
         shelf.addView(highlight, new FrameLayout.LayoutParams(dp(144), dp(180)));
         scrollOffset = 0;
         spring = new SpringAnimation(highlight, new FloatPropertyCompat<View>("libraryScrollX") {
-            @Override public float getValue(View view) { return view.getTranslationX() + scrollOffset; }
-            @Override public void setValue(View view, float value) { view.setTranslationX(value - scrollOffset); }
+            @Override
+            public float getValue(View view) {
+                return view.getTranslationX() + scrollOffset;
+            }
+
+            @Override
+            public void setValue(View view, float value) {
+                view.setTranslationX(value - scrollOffset);
+            }
         });
         if (reducedMotion) Motion.reduce(spring);
         else spring.setSpring(new SpringForce().setStiffness(260f).setDampingRatio(0.58f));
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+            @Override
+            public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
                 scrollOffset += dx;
                 highlight.setTranslationX(highlight.getTranslationX() - dx);
             }
@@ -423,7 +459,10 @@ final class AppLibraryDialog {
         panel.addView(shelf, new LinearLayout.LayoutParams(-1, 0, 1));
         int position = Math.min(selectedPosition, apps.size() - 1);
         for (int i = 0; i < apps.size(); i++) {
-            if (apps.get(i).activityInfo.packageName.equals(selectedPackage)) { position = i; break; }
+            if (apps.get(i).activityInfo.packageName.equals(selectedPackage)) {
+                position = i;
+                break;
+            }
         }
         ((LinearLayoutManager) list.getLayoutManager()).scrollToPositionWithOffset(position, selectedOffset);
         final int target = position;
@@ -451,7 +490,8 @@ final class AppLibraryDialog {
 
     private void changeHome(ResolveInfo app, boolean add) {
         if (!LibraryApps.save(activity, app.activityInfo.packageName, add)) {
-            Toast.makeText(activity, R.string.library_save_failed, Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, R.string.library_save_failed, Toast.LENGTH_LONG)
+                    .show();
             return;
         }
         if (selectionMode) {
@@ -467,15 +507,18 @@ final class AppLibraryDialog {
                 View card = holder.itemView;
                 RecyclerView.LayoutParams params = (RecyclerView.LayoutParams) card.getLayoutParams();
                 selectedOffset = rtl
-                        ? catalog.getWidth() - catalog.getPaddingRight()
-                            - catalog.getLayoutManager().getDecoratedRight(card) - params.rightMargin
+                        ? catalog.getWidth()
+                                - catalog.getPaddingRight()
+                                - catalog.getLayoutManager().getDecoratedRight(card)
+                                - params.rightMargin
                         : catalog.getLayoutManager().getDecoratedLeft(card)
-                            - params.leftMargin - catalog.getPaddingLeft();
+                                - params.leftMargin
+                                - catalog.getPaddingLeft();
             }
             // Advance through missing shortcuts instead of following the newly checked app
             // into the Home group. Preserve its screen slot when the catalogue is rebuilt.
-            int next = LibraryApps.nextFocus(selectedPosition, apps.size(),
-                    index -> !onHome.test(apps.get(index).activityInfo.packageName));
+            int next = LibraryApps.nextFocus(
+                    selectedPosition, apps.size(), index -> !onHome.test(apps.get(index).activityInfo.packageName));
             if (next >= 0) {
                 selectedPackage = apps.get(next).activityInfo.packageName;
                 selectedPosition = next;
@@ -496,10 +539,13 @@ final class AppLibraryDialog {
                 View card = holder.itemView;
                 RecyclerView.LayoutParams params = (RecyclerView.LayoutParams) card.getLayoutParams();
                 selectedOffset = rtl
-                        ? catalog.getWidth() - catalog.getPaddingRight()
-                            - catalog.getLayoutManager().getDecoratedRight(card) - params.rightMargin
+                        ? catalog.getWidth()
+                                - catalog.getPaddingRight()
+                                - catalog.getLayoutManager().getDecoratedRight(card)
+                                - params.rightMargin
                         : catalog.getLayoutManager().getDecoratedLeft(card)
-                            - params.leftMargin - catalog.getPaddingLeft();
+                                - params.leftMargin
+                                - catalog.getPaddingLeft();
             }
         }
         selectedPackage = next >= 0 ? apps.get(next).activityInfo.packageName : app.activityInfo.packageName;
@@ -507,14 +553,16 @@ final class AppLibraryDialog {
 
     private void open(ResolveInfo app) {
         close();
-        Intent intent = new Intent(Intent.ACTION_MAIN).setComponent(
-                new ComponentName(app.activityInfo.packageName, app.activityInfo.name));
+        Intent intent = new Intent(Intent.ACTION_MAIN)
+                .setComponent(new ComponentName(app.activityInfo.packageName, app.activityInfo.name));
         // TV apps keep the leanback launch intent, so an app already running resumes instead of restarting.
         if (tvPackages.contains(app.activityInfo.packageName)) intent.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        try { activity.startActivity(intent); }
-        catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(activity, activity.getString(R.string.cant_open, label(app)), Toast.LENGTH_SHORT).show();
+        try {
+            activity.startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(activity, activity.getString(R.string.cant_open, label(app)), Toast.LENGTH_SHORT)
+                    .show();
         }
     }
 
@@ -537,41 +585,61 @@ final class AppLibraryDialog {
         });
         addAction(rows, R.string.library_open, () -> open(app));
         boolean home = onHome.test(pkg);
-        addAction(rows, home ? R.string.library_remove_shortcut : R.string.library_add_home,
+        addAction(
+                rows,
+                home ? R.string.library_remove_shortcut : R.string.library_add_home,
                 () -> changeHome(app, !home));
         Intent info = SystemSettings.appInfo(activity, pkg);
-        if (info != null) addAction(rows, R.string.library_app_info, () -> {
-            close();
-            try {
-                activity.startActivity(info);
-            } catch (ActivityNotFoundException | SecurityException e) {
-                Toast.makeText(activity, activity.getString(R.string.cant_open, label(app)), Toast.LENGTH_SHORT).show();
-            }
-        });
+        if (info != null)
+            addAction(rows, R.string.library_app_info, () -> {
+                close();
+                try {
+                    activity.startActivity(info);
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    Toast.makeText(activity, activity.getString(R.string.cant_open, label(app)), Toast.LENGTH_SHORT)
+                            .show();
+                }
+            });
         int menuWidth = dp(220);
         for (int i = 0; i < rows.getChildCount(); i++) {
             TextView title = rows.getChildAt(i).findViewById(R.id.title);
-            menuWidth = Math.max(menuWidth, (int) Math.ceil(title.getPaint().measureText(title.getText().toString())) + dp(58));
+            menuWidth = Math.max(
+                    menuWidth,
+                    (int) Math.ceil(title.getPaint().measureText(title.getText().toString())) + dp(58));
             title.setEllipsize(TextUtils.TruncateAt.END);
         }
         menuWidth = Math.min(menuWidth, panel.getWidth() - dp(24));
         menu.setWidth(menuWidth);
-        menuPanel.measure(View.MeasureSpec.makeMeasureSpec(menuWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        menuPanel.measure(
+                View.MeasureSpec.makeMeasureSpec(menuWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
         int[] location = new int[2];
         anchor.getLocationOnScreen(location);
         int[] panelLocation = new int[2];
         panel.getLocationOnScreen(panelLocation);
-        Rect screen = new Rect(panelLocation[0], panelLocation[1],
-                panelLocation[0] + panel.getWidth(), panelLocation[1] + panel.getHeight());
-        int x = Math.max(screen.left + dp(12), Math.min(location[0] + anchor.getWidth() - dp(12), screen.right - menuWidth - dp(12)));
-        int y = Math.max(screen.top + dp(12), Math.min(location[1] + dp(8), screen.bottom - menuPanel.getMeasuredHeight() - dp(12)));
+        Rect screen = new Rect(
+                panelLocation[0],
+                panelLocation[1],
+                panelLocation[0] + panel.getWidth(),
+                panelLocation[1] + panel.getHeight());
+        int x = Math.max(
+                screen.left + dp(12),
+                Math.min(location[0] + anchor.getWidth() - dp(12), screen.right - menuWidth - dp(12)));
+        int y = Math.max(
+                screen.top + dp(12),
+                Math.min(location[1] + dp(8), screen.bottom - menuPanel.getMeasuredHeight() - dp(12)));
         menuPanel.setAlpha(0f);
         menuPanel.setPivotY(0f);
         menuPanel.setScaleY(0.92f);
         menuPanel.setTranslationY(-dp(8));
         menu.showAtLocation(activity.getWindow().getDecorView(), Gravity.TOP | Gravity.START, x, y);
-        menuPanel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(reducedMotion ? Motion.REDUCED_MS : 220)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+        menuPanel
+                .animate()
+                .alpha(1f)
+                .scaleY(1f)
+                .translationY(0f)
+                .setDuration(reducedMotion ? Motion.REDUCED_MS : 220)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
+                .start();
         rows.getChildAt(0).requestFocus();
     }
 
@@ -586,9 +654,11 @@ final class AppLibraryDialog {
         rows.addView(row);
         row.setOnKeyListener((v, key, event) -> {
             int index = rows.indexOfChild(v);
-            return event.getAction() == KeyEvent.ACTION_DOWN && (key == KeyEvent.KEYCODE_DPAD_LEFT
-                    || key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_UP && index == 0
-                    || key == KeyEvent.KEYCODE_DPAD_DOWN && index == rows.getChildCount() - 1);
+            return event.getAction() == KeyEvent.ACTION_DOWN
+                    && (key == KeyEvent.KEYCODE_DPAD_LEFT
+                            || key == KeyEvent.KEYCODE_DPAD_RIGHT
+                            || key == KeyEvent.KEYCODE_DPAD_UP && index == 0
+                            || key == KeyEvent.KEYCODE_DPAD_DOWN && index == rows.getChildCount() - 1);
         });
     }
 
@@ -605,10 +675,14 @@ final class AppLibraryDialog {
         return view;
     }
 
-    private int dp(int value) { return Math.round(value * density); }
+    private int dp(int value) {
+        return Math.round(value * density);
+    }
 
     private final class Catalog extends RecyclerView.Adapter<Row> {
-        @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+        @NonNull
+        @Override
+        public Row onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             FrameLayout row = new FrameLayout(activity);
             RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(dp(132), dp(170));
             params.setMargins(dp(6), dp(2), dp(6), dp(2));
@@ -643,7 +717,9 @@ final class AppLibraryDialog {
             row.addView(check, badge);
             return new Row(row);
         }
-        @Override public void onBindViewHolder(@NonNull Row holder, int position) {
+
+        @Override
+        public void onBindViewHolder(@NonNull Row holder, int position) {
             ResolveInfo app = apps.get(position);
             String pkg = app.activityInfo.packageName;
             bindIcon(holder.itemView.findViewById(R.id.icon), app);
@@ -653,7 +729,8 @@ final class AppLibraryDialog {
             TextView status = holder.itemView.findViewById(R.id.status);
             boolean home = onHome.test(pkg);
             boolean recent = !selectionMode && LibraryApps.recent(installTimes.getOrDefault(pkg, 0L), catalogTime);
-            status.setText(home ? R.string.library_on_home : recent ? R.string.library_recent : R.string.library_add_home);
+            status.setText(
+                    home ? R.string.library_on_home : recent ? R.string.library_recent : R.string.library_add_home);
             status.setVisibility(home || !okOpens ? View.VISIBLE : View.INVISIBLE);
             holder.itemView.setBackground(surface(home ? 0x1475BBA4 : 0x0CFFFFFF, 18));
             View check = holder.itemView.findViewById(R.id.dot);
@@ -667,28 +744,45 @@ final class AppLibraryDialog {
                 if (LibraryApps.okOpens(selectionMode, okOpens, onHomeNow)) open(app);
                 else changeHome(app, !onHomeNow);
             });
-            holder.itemView.setOnLongClickListener(selectionMode ? null : v -> { showActions(app, v); return true; });
+            holder.itemView.setOnLongClickListener(
+                    selectionMode
+                            ? null
+                            : v -> {
+                                showActions(app, v);
+                                return true;
+                            });
             holder.itemView.setOnFocusChangeListener((v, focused) -> {
                 if (focused) {
                     selectedPackage = pkg;
                     instructions.setText(hint(onHome.test(pkg)));
-                    v.post(() -> { if (v.hasFocus() && catalog != null) highlight(v, true); });
+                    v.post(() -> {
+                        if (v.hasFocus() && catalog != null) highlight(v, true);
+                    });
                     int index = holder.getBindingAdapterPosition();
                     if (index != RecyclerView.NO_POSITION) selectedPosition = index;
                 }
             });
             holder.itemView.setOnKeyListener((v, key, event) -> {
                 int index = holder.getBindingAdapterPosition();
-                return event.getAction() == KeyEvent.ACTION_DOWN && (key == KeyEvent.KEYCODE_DPAD_UP
-                        || key == KeyEvent.KEYCODE_DPAD_DOWN
-                        || (rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT) && index == 0
-                        || (rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT) && index == apps.size() - 1);
+                return event.getAction() == KeyEvent.ACTION_DOWN
+                        && (key == KeyEvent.KEYCODE_DPAD_UP
+                                || key == KeyEvent.KEYCODE_DPAD_DOWN
+                                || (rtl ? key == KeyEvent.KEYCODE_DPAD_RIGHT : key == KeyEvent.KEYCODE_DPAD_LEFT)
+                                        && index == 0
+                                || (rtl ? key == KeyEvent.KEYCODE_DPAD_LEFT : key == KeyEvent.KEYCODE_DPAD_RIGHT)
+                                        && index == apps.size() - 1);
             });
         }
-        @Override public int getItemCount() { return apps.size(); }
+
+        @Override
+        public int getItemCount() {
+            return apps.size();
+        }
     }
 
     private static final class Row extends RecyclerView.ViewHolder {
-        Row(View view) { super(view); }
+        Row(View view) {
+            super(view);
+        }
     }
 }

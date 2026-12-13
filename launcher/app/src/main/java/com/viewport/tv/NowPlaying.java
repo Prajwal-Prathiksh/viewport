@@ -1,11 +1,8 @@
 package com.viewport.tv;
 
-import android.app.ActivityOptions;
-import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadata;
@@ -19,7 +16,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Log;
-
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -95,13 +91,19 @@ final class NowPlaying {
             started = true;
             setControllers(msm.getActiveSessions(listener));
             // Back on Home with something paused not long ago: show it again for a moment, OK resumes it.
-            if (track != null && !playing() && state != null
+            if (track != null
+                    && !playing()
+                    && state != null
                     && SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime() < recentMs) {
                 pausedAt = SystemClock.elapsedRealtime();
                 notifyListeners();
             }
         } catch (SecurityException e) {
-            if (!warned) Log.w(TAG, "no notification listener access: cmd notification allow_listener " + listener.flattenToString());
+            if (!warned)
+                Log.w(
+                        TAG,
+                        "no notification listener access: cmd notification allow_listener "
+                                + listener.flattenToString());
             warned = true;
         }
     }
@@ -125,6 +127,7 @@ final class NowPlaying {
     void addListener(Listener l) {
         if (!listeners.contains(l)) listeners.add(l);
     }
+
     private void notifyListeners() {
         for (Listener l : new ArrayList<>(listeners)) l.onMediaChanged();
     }
@@ -139,9 +142,20 @@ final class NowPlaying {
             for (MediaController c : list) {
                 if (app.getPackageName().equals(c.getPackageName())) continue;
                 MediaController.Callback cb = new MediaController.Callback() {
-                    @Override public void onPlaybackStateChanged(PlaybackState s) { choose(); }
-                    @Override public void onMetadataChanged(MediaMetadata m) { choose(); }
-                    @Override public void onSessionDestroyed() { choose(); }
+                    @Override
+                    public void onPlaybackStateChanged(PlaybackState s) {
+                        choose();
+                    }
+
+                    @Override
+                    public void onMetadataChanged(MediaMetadata m) {
+                        choose();
+                    }
+
+                    @Override
+                    public void onSessionDestroyed() {
+                        choose();
+                    }
                 };
                 c.registerCallback(cb, handler);
                 controllers.add(c);
@@ -201,7 +215,7 @@ final class NowPlaying {
             track = t;
             loadArt(t, best.getMetadata());
         } else if (track.art == null) {
-            loadArt(track, best.getMetadata());   // the art often arrives in a second metadata update
+            loadArt(track, best.getMetadata()); // the art often arrives in a second metadata update
         }
         notifyListeners();
     }
@@ -209,7 +223,9 @@ final class NowPlaying {
     private static String title(MediaMetadata m) {
         String t = m.getString(MediaMetadata.METADATA_KEY_TITLE);
         if (TextUtils.isEmpty(t)) t = m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
-        if (TextUtils.isEmpty(t) && m.getDescription() != null && m.getDescription().getTitle() != null) {
+        if (TextUtils.isEmpty(t)
+                && m.getDescription() != null
+                && m.getDescription().getTitle() != null) {
             t = m.getDescription().getTitle().toString();
         }
         return t;
@@ -224,22 +240,29 @@ final class NowPlaying {
         if (artist == null) artist = "";
         String album = m.getString(MediaMetadata.METADATA_KEY_ALBUM);
         String key = c.getPackageName() + '\n' + title + '\n' + artist + '\n' + album;
-        return new Track(key, c.getPackageName(), title, artist, Math.max(0, m.getLong(MediaMetadata.METADATA_KEY_DURATION)));
+        return new Track(
+                key, c.getPackageName(), title, artist, Math.max(0, m.getLong(MediaMetadata.METADATA_KEY_DURATION)));
     }
 
     // ---- art ----
 
     private void loadArt(Track t, MediaMetadata m) {
         Bitmap bmp = null;
-        for (String k : new String[]{MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART,
-                MediaMetadata.METADATA_KEY_DISPLAY_ICON}) {
+        for (String k : new String[] {
+            MediaMetadata.METADATA_KEY_ALBUM_ART,
+            MediaMetadata.METADATA_KEY_ART,
+            MediaMetadata.METADATA_KEY_DISPLAY_ICON
+        }) {
             bmp = m.getBitmap(k);
             if (bmp != null) break;
         }
         Uri uri = null;
         if (bmp == null) {
-            for (String k : new String[]{MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI,
-                    MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI}) {
+            for (String k : new String[] {
+                MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+                MediaMetadata.METADATA_KEY_ART_URI,
+                MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI
+            }) {
                 String s = m.getString(k);
                 if (TextUtils.isEmpty(s)) continue;
                 Uri u = Uri.parse(s);
@@ -297,7 +320,8 @@ final class NowPlaying {
             soft = src.copy(Bitmap.Config.ARGB_8888, false);
         }
         int side = Math.min(soft.getWidth(), soft.getHeight());
-        Bitmap square = side == soft.getWidth() && side == soft.getHeight() ? soft
+        Bitmap square = side == soft.getWidth() && side == soft.getHeight()
+                ? soft
                 : Bitmap.createBitmap(soft, (soft.getWidth() - side) / 2, (soft.getHeight() - side) / 2, side, side);
         Bitmap out = Bitmap.createScaledBitmap(square, ART_PX, ART_PX, true);
         if (out.getConfig() != Bitmap.Config.ARGB_8888) out = out.copy(Bitmap.Config.ARGB_8888, false);
@@ -324,7 +348,8 @@ final class NowPlaying {
         if (state == null) return 0;
         long pos = state.getPosition();
         if (state.getState() == PlaybackState.STATE_PLAYING) {
-            pos += (long) ((SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime()) * state.getPlaybackSpeed());
+            pos += (long)
+                    ((SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime()) * state.getPlaybackSpeed());
         }
         long d = track == null ? 0 : track.durationMs;
         return Math.max(0, d > 0 ? Math.min(d, pos) : pos);

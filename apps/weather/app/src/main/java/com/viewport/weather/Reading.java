@@ -5,9 +5,11 @@ final class Reading {
     final float tempC, highC, lowC;
     /** WMO weather code. */
     final int code;
+
     final boolean day;
     /** When it was fetched, epoch ms. */
     final long updatedAt;
+
     final double lat, lon;
 
     Reading(float tempC, int code, float highC, float lowC, boolean day, long updatedAt, double lat, double lon) {

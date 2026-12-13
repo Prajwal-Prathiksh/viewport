@@ -24,12 +24,21 @@ enum WeatherScene {
     final int code, top, bottom;
     /** particles: 0 none, 1 drizzle, 2 rain, 3 snow; count: the instances drawn per frame. */
     final int particles, count;
+
     final boolean night;
     /** contrast: how strongly the tint shapes the cloud relief; speed: the cloud drift, relative to a clear sky. */
     final float contrast, speed;
 
-    WeatherScene(String title, int code, boolean night, int top, int bottom, float contrast, float speed,
-            int particles, int count) {
+    WeatherScene(
+            String title,
+            int code,
+            boolean night,
+            int top,
+            int bottom,
+            float contrast,
+            float speed,
+            int particles,
+            int count) {
         this.title = title;
         this.code = code;
         this.night = night;

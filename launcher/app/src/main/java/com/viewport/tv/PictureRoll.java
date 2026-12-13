@@ -13,7 +13,6 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
-
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,9 +38,11 @@ final class PictureRoll {
     static final Rect DOCK = new Rect(88, 738, 88 + 1744, 738 + 116),
             WEATHER = new Rect(1416, 78, 1416 + 404, 78 + 82),
             MUSIC = new Rect(1416, 912, 1416 + 404, 912 + 96);
+
     static final int DOCK_R = 36, WEATHER_R = 37, MUSIC_R = 36;
     /** Full prints kept on each side of the cursor: the next picture and a held key's landing are ready. */
     private static final int KEEP = 2;
+
     private static final int[] PUMP = {0, 1, -1, 2, -2};
     private static final int PREVIEWS = 48;
 
@@ -51,8 +52,16 @@ final class PictureRoll {
         final Bitmap art, medium, preview, dock, weather, music, backdrop;
         final float hue;
 
-        Print(String name, Bitmap art, Bitmap medium, Bitmap preview, Bitmap dock, Bitmap weather, Bitmap music, Bitmap backdrop,
-              float hue) {
+        Print(
+                String name,
+                Bitmap art,
+                Bitmap medium,
+                Bitmap preview,
+                Bitmap dock,
+                Bitmap weather,
+                Bitmap music,
+                Bitmap backdrop,
+                float hue) {
             this.name = name;
             this.art = art;
             this.medium = medium;
@@ -69,16 +78,19 @@ final class PictureRoll {
     private final ExecutorService decoder = Executors.newSingleThreadExecutor(r -> {
         // Background priority: a decode takes about 300 ms of one core and must not take frames from the
         // UI and render threads during a crossfade.
-        return new Thread(() -> {
-            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
-            r.run();
-        }, "home-pictures");
+        return new Thread(
+                () -> {
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                    r.run();
+                },
+                "home-pictures");
     });
     private final List<File> order = new ArrayList<>();
     private final Map<String, GalleryImages.Caption> captions;
     private final Map<Integer, Print> ready = new HashMap<>();
     private final LinkedHashMap<Integer, Bitmap> previews = new LinkedHashMap<>(16, .75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Integer, Bitmap> eldest) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Integer, Bitmap> eldest) {
             return size() > PREVIEWS;
         }
     };
@@ -159,7 +171,7 @@ final class PictureRoll {
                         ready.put(id, print);
                         previews.put(id, print.preview);
                     } else {
-                        order.remove(id);   // unreadable: drop it; every cached index after it shifts
+                        order.remove(id); // unreadable: drop it; every cached index after it shifts
                         ready.clear();
                         previews.clear();
                     }
@@ -205,7 +217,8 @@ final class PictureRoll {
             float w = scale * b.getWidth(), h = scale * b.getHeight();
             float dx = (W - w) / 2, dy = (H - h) / 2;
             Bitmap frame = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
-            new Canvas(frame).drawBitmap(b, null, new RectF(dx, dy, dx + w, dy + h), new Paint(Paint.FILTER_BITMAP_FLAG));
+            new Canvas(frame)
+                    .drawBitmap(b, null, new RectF(dx, dy, dx + w, dy + h), new Paint(Paint.FILTER_BITMAP_FLAG));
             b.recycle();
             b = frame;
         }
@@ -221,9 +234,16 @@ final class PictureRoll {
         // for the gallery's prints, which are at most 940 px wide once it has opened.
         Bitmap medium = hardware(Bitmap.createScaledBitmap(b, W / 2, H / 2, true));
         Bitmap art = hardware(b);
-        Print print = new Print(file.getName(), art, medium, preview,
-                sheet(soft, DOCK, DOCK_R, 0x8e121a25), sheet(soft, WEATHER, WEATHER_R, 0x7312212b),
-                sheet(soft, MUSIC, MUSIC_R, 0x85121a25), backdrop(soft), pigment(preview));
+        Print print = new Print(
+                file.getName(),
+                art,
+                medium,
+                preview,
+                sheet(soft, DOCK, DOCK_R, 0x8e121a25),
+                sheet(soft, WEATHER, WEATHER_R, 0x7312212b),
+                sheet(soft, MUSIC, MUSIC_R, 0x85121a25),
+                backdrop(soft),
+                pigment(preview));
         soft.recycle();
         // Uploads to the GPU start now, on the render thread, so the dock's first frame over this picture
         // doesn't wait for them.

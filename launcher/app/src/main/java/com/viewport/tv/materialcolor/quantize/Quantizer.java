@@ -17,5 +17,5 @@
 package com.viewport.tv.materialcolor.quantize;
 
 interface Quantizer {
-  public QuantizerResult quantize(int[] pixels, int maxColors);
+    public QuantizerResult quantize(int[] pixels, int maxColors);
 }

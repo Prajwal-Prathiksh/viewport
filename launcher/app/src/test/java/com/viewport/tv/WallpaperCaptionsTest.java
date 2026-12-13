@@ -6,16 +6,14 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Map;
-
 import org.junit.Test;
 
 public class WallpaperCaptionsTest {
 
     @Test
     public void readsFilenameTabName() {
-        Map<String, String> names = WallpaperCaptions.parse(Arrays.asList(
-                "001.jpg\tRed Spider Nebula · Hubble",
-                "002.jpg\t  Falcon 9 at sunset  "));
+        Map<String, String> names = WallpaperCaptions.parse(
+                Arrays.asList("001.jpg\tRed Spider Nebula · Hubble", "002.jpg\t  Falcon 9 at sunset  "));
         assertEquals("Red Spider Nebula · Hubble", names.get("001.jpg"));
         assertEquals("Falcon 9 at sunset", names.get("002.jpg"));
     }

@@ -28,6 +28,7 @@ public class GlassView extends View {
     private int glowAlpha = 0x30;
     /** appearance: 0 by day; by night the glow is softer, the frost fainter and the rim amber. */
     private float night;
+
     private int rimDay = 0xCCFFFFFF;
     /** The rim's colour by night: Ember's amber, or a soft white with liquid_glass (setNeutralNight). */
     private int rimNight = 0x8CFFB878;
@@ -74,6 +75,7 @@ public class GlassView extends View {
         shapeR = r;
         invalidate();
     }
+
     float morph() {
         return morph;
     }
@@ -95,7 +97,7 @@ public class GlassView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float inset = 6f * density;   // room for the glow
+        float inset = 6f * density; // room for the glow
         rect.set(inset, inset, getWidth() - inset, getHeight() - inset);
         float radius = this.radius;
         if (morph > 0f && shapeW > 0f) {
@@ -116,7 +118,8 @@ public class GlassView extends View {
             float o = step * (i + 0.5f);
             float t = 1f - (float) i / rings;
             glow.setColor(Math.round(alpha * t) << 24 | glowRgb);
-            canvas.drawRoundRect(rect.left - o, rect.top - o, rect.right + o, rect.bottom + o, radius + o, radius + o, glow);
+            canvas.drawRoundRect(
+                    rect.left - o, rect.top - o, rect.right + o, rect.bottom + o, radius + o, radius + o, glow);
         }
 
         canvas.drawRoundRect(rect, radius, radius, fill);

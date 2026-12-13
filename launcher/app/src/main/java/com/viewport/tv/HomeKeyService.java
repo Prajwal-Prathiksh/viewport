@@ -9,20 +9,19 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.UserManager;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.Toast;
-
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
@@ -55,12 +54,14 @@ public class HomeKeyService extends AccessibilityService {
     private boolean repairRecord;
     /** Remote buttons that should open Settings (config.xml, settings_key_scancodes and settings_key_keycodes). */
     private int[] settingsScancodes = new int[0];
+
     private int[] settingsKeycodes = new int[0];
     private boolean settingsClearTask;
     /** consume_volume_keys: Volume Up/Down go to VolumeKeys instead of on to the firmware. */
     private boolean consumeVolumeKeys;
     /** app_keys, the same maps InputKeyService reads, for setups that run only this service. */
     private Map<Integer, String> appKeys = Collections.emptyMap();
+
     private Map<Integer, String> appScancodes = Collections.emptyMap();
     private Map<Integer, String> holdAppKeys = Collections.emptyMap();
     private Map<Integer, String> holdAppScancodes = Collections.emptyMap();
@@ -71,19 +72,19 @@ public class HomeKeyService extends AccessibilityService {
     private final Set<String> stockHome = new HashSet<>();
     /** Categories a vendor home may declare instead of CATEGORY_HOME; Coocaa OS uses the last two (#1351). */
     static final String[] STOCK_HOME_CATEGORIES = {
-            Intent.CATEGORY_HOME,
-            "android.intent.category.HOME.CC",
-            "android.intent.category.HOME.CC_MAIN",
+        Intent.CATEGORY_HOME, "android.intent.category.HOME.CC", "android.intent.category.HOME.CC_MAIN",
     };
     /** stock_home_redirect, the stock launcher's package. */
     private String stockHomePackage = "";
     /** power_on_home: the Live TV package to send back to Home, empty when off; armed until this uptime or a key. */
     private String powerOnLiveTv = "";
+
     private long powerOnUntil;
     /** home_long_press_home: this service takes every Home press, held ones included. */
     private boolean homeLongPressHome;
     /** app_keys "front:" entries; the package in front goes to RemoteKeys.frontPackage, for both helpers. */
     private Map<Integer, String> frontAppKeys = Collections.emptyMap();
+
     private Map<Integer, String> frontAppScancodes = Collections.emptyMap();
     /** power_on_home_always: Home at every power-on, not only over Live TV. */
     private boolean powerOnAlways;
@@ -212,8 +213,10 @@ public class HomeKeyService extends AccessibilityService {
             // Coocaa OS declares its home under HOME.CC / HOME.CC_MAIN and never under CATEGORY_HOME, so a
             // CATEGORY_HOME-only lookup comes back empty and the whole redirect silently does nothing (#1351).
             for (String category : STOCK_HOME_CATEGORIES) {
-                Intent home = new Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(config.stockHomeRedirect);
-                for (ResolveInfo ri : getPackageManager().queryIntentActivities(home, PackageManager.MATCH_DISABLED_COMPONENTS)) {
+                Intent home =
+                        new Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(config.stockHomeRedirect);
+                for (ResolveInfo ri :
+                        getPackageManager().queryIntentActivities(home, PackageManager.MATCH_DISABLED_COMPONENTS)) {
                     stockHome.add(ri.activityInfo.name);
                 }
             }
@@ -276,8 +279,10 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
         // power_on_home: the first key after power-on hands the TV to the user (power and wake keys don't count).
-        if (powerOnUntil != 0 && event.getAction() == KeyEvent.ACTION_DOWN
-                && event.getKeyCode() != KeyEvent.KEYCODE_POWER && event.getKeyCode() != KeyEvent.KEYCODE_WAKEUP) {
+        if (powerOnUntil != 0
+                && event.getAction() == KeyEvent.ACTION_DOWN
+                && event.getKeyCode() != KeyEvent.KEYCODE_POWER
+                && event.getKeyCode() != KeyEvent.KEYCODE_WAKEUP) {
             powerOnUntil = 0;
         }
         if (consumeVolumeKeys && VolumeKeys.handle(this, event)) return true;
@@ -292,8 +297,13 @@ public class HomeKeyService extends AccessibilityService {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) MainActivity.exitGalleryFromHomeKey();
             return true;
         }
+        // 123 over Home or a screensaver: the overview, without TCL's number-pad toast.
+        if (Scenes.helperKey(this, event)) return true;
         // A scancode entry is more specific than any keycode, so it goes first.
-        if (RemoteKeys.handle(this, event, inFront(appScancodes, frontAppScancodes, event.getScanCode()),
+        if (RemoteKeys.handle(
+                this,
+                event,
+                inFront(appScancodes, frontAppScancodes, event.getScanCode()),
                 holdAppScancodes.get(event.getScanCode()))) return true;
         // A keycode app_keys entry with a tap target wins over the Settings keycodes (InputKeyService opens it too, and
         // RemoteKeys answers a press once), but not over a button named in settings_key_scancodes. A hold-only entry
@@ -301,7 +311,8 @@ public class HomeKeyService extends AccessibilityService {
         boolean settingsKey = isSettingsKey(event);
         String tap = inFront(appKeys, frontAppKeys, event.getKeyCode());
         String hold = holdAppKeys.get(event.getKeyCode());
-        if ((!settingsKey || (tap != null && !isSettingsScancode(event))) && RemoteKeys.handle(this, event, tap, hold)) {
+        if ((!settingsKey || (tap != null && !isSettingsScancode(event)))
+                && RemoteKeys.handle(this, event, tap, hold)) {
             return true;
         }
         // The stock launcher handled the remote's Settings button; with it disabled the button does nothing.
@@ -310,13 +321,15 @@ public class HomeKeyService extends AccessibilityService {
             boolean held = hold != null && event.getEventTime() - event.getDownTime() >= RemoteKeys.HOLD_MS;
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && !held) {
                 Intent open = SystemSettings.intent(this, Settings.ACTION_SETTINGS);
-                // settings_key_clear_task: on MediaTek boards KEYCODE_SETTINGS is also a global key that opens Display &
-                // Sound in the Settings task before this helper sees it; cleared, Back from Settings goes Home, not there.
+                // settings_key_clear_task: on MediaTek boards KEYCODE_SETTINGS is also a global key that opens Display
+                // & Sound in the Settings task before this helper sees it; cleared, Back from Settings goes Home, not
+                // there.
                 if (settingsClearTask) open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 try {
                     startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (ActivityNotFoundException | SecurityException unavailable) {
-                    Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT)
+                            .show();
                 }
             }
             return true;
@@ -346,11 +359,14 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
-        // app_keys "front:" entries: only activities count, so a toast or the volume bar doesn't change the app in front.
+        // app_keys "front:" entries: only activities count, so a toast or the volume bar doesn't change the app in
+        // front.
         if ((!frontAppKeys.isEmpty() || !frontAppScancodes.isEmpty())
-                && event.getPackageName() != null && event.getClassName() != null) {
+                && event.getPackageName() != null
+                && event.getClassName() != null) {
             try {
-                ComponentName window = new ComponentName(event.getPackageName().toString(), event.getClassName().toString());
+                ComponentName window = new ComponentName(
+                        event.getPackageName().toString(), event.getClassName().toString());
                 getPackageManager().getActivityInfo(window, 0);
                 RemoteKeys.frontPackage = window.getPackageName();
             } catch (PackageManager.NameNotFoundException notAnActivity) {
@@ -384,12 +400,15 @@ public class HomeKeyService extends AccessibilityService {
     }
 
     private boolean isOwnHome(CharSequence pkg, CharSequence cls) {
-        return pkg != null && cls != null && getPackageName().contentEquals(pkg)
+        return pkg != null
+                && cls != null
+                && getPackageName().contentEquals(pkg)
                 && MainActivity.class.getName().contentEquals(cls);
     }
 
     /** stock_home_redirect: how long after a redirect the helper looks again, and how many times at most. */
     static final long REDIRECT_RECHECK_MS = 1200L;
+
     static final int REDIRECT_RECHECKS = 2;
     private int rechecksLeft;
     private boolean otherWindowSinceRedirect;
@@ -503,7 +522,8 @@ public class HomeKeyService extends AccessibilityService {
     private static String systemProperty(String key) {
         try {
             Object value = Class.forName("android.os.SystemProperties")
-                    .getMethod("get", String.class).invoke(null, key);
+                    .getMethod("get", String.class)
+                    .invoke(null, key);
             return value == null ? "" : value.toString();
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return "";
@@ -512,6 +532,7 @@ public class HomeKeyService extends AccessibilityService {
 
     /** Lets the system see the key, so a long press still does what the firmware gives it. */
     private static final long HOME_KEY_DELAY_MS = 250;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     /** stock_home_redirect on the Home key: when the stock home is already on screen (it came up at boot, before
@@ -520,7 +541,8 @@ public class HomeKeyService extends AccessibilityService {
      *  launcher shortly after the system has handled the key; a long press (Google TV's quick settings) is left
      *  alone. Held time, not repeats: key repeats are made after accessibility filtering, so none arrive here. */
     private void redirectHomeKey(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()
+        if (event.getAction() == KeyEvent.ACTION_UP
+                && !event.isCanceled()
                 && isShortPress(event.getDownTime(), event.getEventTime(), ViewConfiguration.getLongPressTimeout())) {
             handler.postDelayed(this::redirectFromStockHome, HOME_KEY_DELAY_MS);
         }
@@ -531,7 +553,8 @@ public class HomeKeyService extends AccessibilityService {
     }
 
     private void openHome() {
-        Intent open = stockHomeStays() ? new Intent(this, MainActivity.class)
+        Intent open = stockHomeStays()
+                ? new Intent(this, MainActivity.class)
                 : new Intent(Intent.ACTION_MAIN).setPackage(getPackageName());
         startActivity(open.addCategory(Intent.CATEGORY_HOME)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
@@ -547,12 +570,13 @@ public class HomeKeyService extends AccessibilityService {
      *  keeps the Home intent. */
     private boolean stockHomeStays() {
         if (stockHome.isEmpty() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false;
-        ResolveInfo home = getPackageManager().resolveActivity(
-                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        ResolveInfo home = getPackageManager()
+                .resolveActivity(
+                        new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                        PackageManager.MATCH_DEFAULT_ONLY);
         return home != null && stockHomePackage.equals(home.activityInfo.packageName);
     }
 
     @Override
-    public void onInterrupt() {
-    }
+    public void onInterrupt() {}
 }

@@ -30,6 +30,7 @@ written, or kept as it was, or --help printed this text; 1 anything else that st
 as a save that read the TV and then failed, or a list or stock launcher name --commands refuses.
 disable.sh stops on any non-zero: no record, nothing disabled.
 """
+
 import hashlib
 import ipaddress
 import json
@@ -55,16 +56,24 @@ CUSTOM_LAUNCHER = "com.viewport.tv"
 # The stock launchers launcher/build-and-install.sh knows (its KNOWN_STOCK_LAUNCHERS). save() records
 # the state of each one installed, listed or not, so restore turns one back on only when it was on
 # before cleanup (#1714). tests/test_restore_stock_launcher.py keeps the two lists in step.
-STOCK_LAUNCHERS = ("com.google.android.tvlauncher", "com.google.android.apps.tv.launcherx",
-                   "com.google.android.leanbacklauncher", "com.mitv.tvhome",
-                   "com.droidlogic.mboxlauncher")
+STOCK_LAUNCHERS = (
+    "com.google.android.tvlauncher",
+    "com.google.android.apps.tv.launcherx",
+    "com.google.android.leanbacklauncher",
+    "com.mitv.tvhome",
+    "com.droidlogic.mboxlauncher",
+)
 # What answers HOME without being a launcher, the cases disable.sh, disable.ps1 and check.py skip too:
 # the setup wizards and the settings apps (on Google TV, setupwraith's .RecoveryActivity takes Home and
 # system_server crash-loops on it), a vendor's FallbackHome, the placeholder a TCL or a Xiaomi shows
 # when no launcher is enabled, and a factory-test app. tests/test_recovery_home_not_a_launcher.py
 # keeps the copies in step.
-NOT_LAUNCHERS = {"com.google.android.tungsten.setupwraith", "com.android.tv.settings",
-                 "com.android.settings", "com.android.provision"}
+NOT_LAUNCHERS = {
+    "com.google.android.tungsten.setupwraith",
+    "com.android.tv.settings",
+    "com.android.settings",
+    "com.android.provision",
+}
 FALLBACK_HOME_RE = re.compile(r"/\S*FallbackHome$")
 FACTORY_HOME_RE = re.compile(r"factorytest|factory_test|factorymode", re.I)
 VERSION = 1
@@ -78,7 +87,9 @@ VERSION = 1
 # The TV middleware too: com.cltv.mal (a Haier H50H5F looped with it off, #1578), com.mediatek.tis, tv.service, tv.agent.
 # Protect the exact SDK sandbox package (#2557); the reported boot-failure cause is unconfirmed.
 # And com.android.location.fused: a TCL 43S5400A (V325) boot-looped into recovery with only it off (#2803).
-CORE_RE = re.compile(r"^(android|android\.ext\.(services|shared)|com\.(google\.)?android\.sdksandbox|com\.android\.location\.fused|com\.android\.systemui|com\.android\.shell|com\.android\.phone|com\.android\.settings|com\.android\.tv\.settings|com\.(google\.)?android\.(permissioncontroller|packageinstaller|ext\.services|ext\.shared|modulemetadata)|com\.google\.android\.overlay\.modules.*|com\.android\.providers\..*|com\.cltv\.mal|com\.mediatek\.(tis|tv\.service|tv\.agent))$")
+CORE_RE = re.compile(
+    r"^(android|android\.ext\.(services|shared)|com\.(google\.)?android\.sdksandbox|com\.android\.location\.fused|com\.android\.systemui|com\.android\.shell|com\.android\.phone|com\.android\.settings|com\.android\.tv\.settings|com\.(google\.)?android\.(permissioncontroller|packageinstaller|ext\.services|ext\.shared|modulemetadata)|com\.google\.android\.overlay\.modules.*|com\.android\.providers\..*|com\.cltv\.mal|com\.mediatek\.(tis|tv\.service|tv\.agent))$"
+)
 CORE_OK = re.compile(r"^com\.android\.providers\.(calendar|contacts|userdictionary|blockednumber)$")
 
 
@@ -102,8 +113,10 @@ def read_list(path):
     try:
         text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
     except OSError as e:
-        raise SystemExit(f"could not read {path} ({e.strerror or e}). Nothing was sent to the TV: "
-                         f"pass the debloat list, e.g. examples/<your tv>/debloat.txt")
+        raise SystemExit(
+            f"could not read {path} ({e.strerror or e}). Nothing was sent to the TV: "
+            f"pass the debloat list, e.g. examples/<your tv>/debloat.txt"
+        )
     names = []
     for number, line in enumerate(text.splitlines(), 1):
         line = line.split("#", 1)[0].strip()
@@ -123,7 +136,7 @@ def split_host_port(endpoint):
     if endpoint.startswith("["):
         end = endpoint.find("]")
         if end != -1:
-            rest = endpoint[end + 1:]
+            rest = endpoint[end + 1 :]
             return endpoint[1:end], (rest[1:] if rest.startswith(":") else None)
     elif endpoint.count(":") == 1:
         host, port = endpoint.split(":", 1)
@@ -171,7 +184,7 @@ def records_under_other_addresses(list_path, path):
     for other in sorted(folder.glob(f"recovery-*{suffix}")):
         if other.name == path.name:
             continue
-        found.append((other.name[len("recovery-"):-len(suffix)], other))
+        found.append((other.name[len("recovery-") : -len(suffix)], other))
     return found
 
 
@@ -194,8 +207,7 @@ def cleaned_by_another_record(list_path, path, disabled):
         recorded = record.get("packages") if isinstance(record, dict) else None
         if not isinstance(recorded, dict):
             continue
-        names = sorted(name for name, state in recorded.items()
-                       if state == "enabled" and name in disabled)
+        names = sorted(name for name, state in recorded.items() if state == "enabled" and name in disabled)
         if names:
             found.append((tag, other, names))
     return found
@@ -220,7 +232,7 @@ def same_list_records(name, list_path):
     Every one of them, not the first sorted match: two spellings of one list each wrote a record before
     this lookup existed, and find_record has to see both of them to refuse between them.
     """
-    prefix = name.name[:-len(f"-{list_digest(list_path)}.json")]
+    prefix = name.name[: -len(f"-{list_digest(list_path)}.json")]
     found = []
     for other in sorted(name.parent.glob(prefix + "-" + "[0-9a-f]" * 8 + ".json")):
         try:
@@ -258,21 +270,21 @@ def find_record(list_path, host):
         # Across every name this address can have: a record for this file under another spelling of
         # its path is filed under that spelling's digest, so it can sit beside either name. Collecting
         # the first sorted match chose one for the owner when two spellings had each written one.
-        found = list(dict.fromkeys(other for name in names
-                                   for other in same_list_records(name, list_path)))
+        found = list(dict.fromkeys(other for name in names for other in same_list_records(name, list_path)))
         if len(found) == 1:
-            sys.stderr.write(f"using {found[0]}, the record taken for this list under another spelling "
-                             "of its path.\n")
+            sys.stderr.write(f"using {found[0]}, the record taken for this list under another spelling of its path.\n")
             return found[0]
     if not found:
         return path
     if len(found) > 1:
-        raise SystemExit("this TV and list have two recovery records:\n"
-                         + "".join(f"  {name}\n" for name in found)
-                         + "They may be this TV before and after cleanup, may be two TVs that had this "
-                         "address in turn,\nor may be records taken for this list under two spellings of "
-                         "its path.\nMove the one that is not this TV's state from before cleanup aside "
-                         "deliberately, then run this again.\nNothing was changed on the TV.")
+        raise SystemExit(
+            "this TV and list have two recovery records:\n"
+            + "".join(f"  {name}\n" for name in found)
+            + "They may be this TV before and after cleanup, may be two TVs that had this "
+            "address in turn,\nor may be records taken for this list under two spellings of "
+            "its path.\nMove the one that is not this TV's state from before cleanup aside "
+            "deliberately, then run this again.\nNothing was changed on the TV."
+        )
     if found[0] != path:
         sys.stderr.write(f"using {found[0]}, the name an older version gave this TV's record.\n")
     return found[0]
@@ -298,8 +310,7 @@ def not_a_launcher(home):
     if not home:
         return False
     package = home.split("/", 1)[0]
-    return (package in NOT_LAUNCHERS or bool(FALLBACK_HOME_RE.search(home))
-            or bool(FACTORY_HOME_RE.search(package)))
+    return package in NOT_LAUNCHERS or bool(FALLBACK_HOME_RE.search(home)) or bool(FACTORY_HOME_RE.search(package))
 
 
 def load_record(path):
@@ -307,11 +318,12 @@ def load_record(path):
         with open(path) as f:
             record = json.load(f)
     except (OSError, ValueError) as e:
-        raise SystemExit(f"{path}: not a usable recovery record ({e}).\n"
-                         "It is left where it is: move it aside deliberately, a retry must not "
-                         "replace the state recorded before the first change.")
-    if (not isinstance(record, dict) or record.get("version") != VERSION
-            or not isinstance(record.get("packages"), dict)):
+        raise SystemExit(
+            f"{path}: not a usable recovery record ({e}).\n"
+            "It is left where it is: move it aside deliberately, a retry must not "
+            "replace the state recorded before the first change."
+        )
+    if not isinstance(record, dict) or record.get("version") != VERSION or not isinstance(record.get("packages"), dict):
         raise SystemExit(f"{path}: unknown recovery record format; move it aside deliberately.")
     # Records written before save() left the chooser out hold it as Home, and "android" among the
     # packages with it. Everything else in them is the TV before cleanup, and moving the file aside
@@ -324,30 +336,39 @@ def load_record(path):
     if isinstance(home, str) and HOME_RE.fullmatch(home) and is_chooser(home):
         record["packages"].pop(home.split("/", 1)[0], None)
         record["home"] = None
-        sys.stderr.write(f"{path}: the recorded Home is Android's chooser ({home}), not a launcher; "
-                         "reading it as no Home, so undo resolves the stock launcher.\n")
+        sys.stderr.write(
+            f"{path}: the recorded Home is Android's chooser ({home}), not a launcher; "
+            "reading it as no Home, so undo resolves the stock launcher.\n"
+        )
     # Older records can also hold a Home that is no launcher, which restore would pin Home to. Only the
     # Home is dropped: the package's entry is its state before cleanup, and the list may name it.
     elif isinstance(home, str) and HOME_RE.fullmatch(home) and not_a_launcher(home):
         record["home"] = None
-        sys.stderr.write(f"{path}: the recorded Home is {home}, which is not a launcher; reading it "
-                         "as no Home, so undo resolves the stock launcher.\n")
+        sys.stderr.write(
+            f"{path}: the recorded Home is {home}, which is not a launcher; reading it "
+            "as no Home, so undo resolves the stock launcher.\n"
+        )
     # The record is replayed on the TV's shell, so it gets the same checks as the list and the TV's
     # answers did when it was written: a hand-edited or damaged file stops here, before any command.
     for name, state in record["packages"].items():
         if not PACKAGE_RE.fullmatch(name):
-            raise SystemExit(f"{path}: not a usable recovery record (not a package name: {name!r}); "
-                             "move it aside deliberately.")
+            raise SystemExit(
+                f"{path}: not a usable recovery record (not a package name: {name!r}); move it aside deliberately."
+            )
         if state not in ("absent", "disabled", "enabled"):
-            raise SystemExit(f"{path}: not a usable recovery record (unknown state for {name}: "
-                             f"{state!r}); move it aside deliberately.")
+            raise SystemExit(
+                f"{path}: not a usable recovery record (unknown state for {name}: "
+                f"{state!r}); move it aside deliberately."
+            )
     home = record.get("home")
     if home is not None and not (isinstance(home, str) and HOME_RE.fullmatch(home)):
-        raise SystemExit(f"{path}: not a usable recovery record (not a Home component: {home!r}); "
-                         "move it aside deliberately.")
+        raise SystemExit(
+            f"{path}: not a usable recovery record (not a Home component: {home!r}); move it aside deliberately."
+        )
     if not isinstance(record.get("settings", {}), dict):
-        raise SystemExit(f"{path}: not a usable recovery record (settings is not a mapping); "
-                         "move it aside deliberately.")
+        raise SystemExit(
+            f"{path}: not a usable recovery record (settings is not a mapping); move it aside deliberately."
+        )
     return record
 
 
@@ -369,8 +390,7 @@ def shell(dev, command):
 
 
 def package_names(answer):
-    return {line.split(":", 1)[1].strip() for line in answer.splitlines()
-            if line.startswith("package:")}
+    return {line.split(":", 1)[1].strip() for line in answer.splitlines() if line.startswith("package:")}
 
 
 def query_packages(dev):
@@ -396,15 +416,18 @@ def query_packages(dev):
         scope = ""
         installed = package_names(shell(dev, "pm list packages"))
     if not installed:
-        raise SystemExit("the TV returned no packages, so nothing was recorded and nothing will be "
-                         "disabled. Check the connection (tools/tv.py --probe) and try again.")
+        raise SystemExit(
+            "the TV returned no packages, so nothing was recorded and nothing will be "
+            "disabled. Check the connection (tools/tv.py --probe) and try again."
+        )
     disabled = package_names(shell(dev, f"pm list packages -d{scope}"))
     return installed, disabled
 
 
 def query_home(dev):
-    answer = shell(dev, "cmd package resolve-activity --brief -a android.intent.action.MAIN -c "
-                        "android.intent.category.HOME")
+    answer = shell(
+        dev, "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+    )
     candidate = answer.splitlines()[-1].strip() if answer else ""
     # Only a component counts: "No activity found" when nothing handles HOME, or the shell's error on
     # firmware older than `cmd`, comes back as None. Android's chooser does pass, though: when Home has
@@ -425,8 +448,10 @@ def client():
     try:
         import tv
     except ImportError as e:
-        raise SystemExit(f"cannot load tools/tv.py ({e}).\nrun: python3 -m venv tools/venv && "
-                         "tools/venv/bin/pip install -r tools/requirements.txt")
+        raise SystemExit(
+            f"cannot load tools/tv.py ({e}).\nrun: python3 -m venv tools/venv && "
+            "tools/venv/bin/pip install -r tools/requirements.txt"
+        )
     return tv
 
 
@@ -467,9 +492,7 @@ def reach():
 
 
 def package_state(name, installed, disabled):
-    return ("absent" if name not in installed
-            else "disabled" if name in disabled
-            else "enabled")
+    return "absent" if name not in installed else "disabled" if name in disabled else "enabled"
 
 
 def extend_record(path, record, names, installed, disabled):
@@ -487,8 +510,9 @@ def extend_record(path, record, names, installed, disabled):
     arrived.
     """
     states = record["packages"]
-    arrived = [name for name in names if states.get(name) == "absent"
-               and package_state(name, installed, disabled) == "enabled"]
+    arrived = [
+        name for name in names if states.get(name) == "absent" and package_state(name, installed, disabled) == "enabled"
+    ]
     added = [name for name in names if name not in states]
     for name in added:
         states[name] = package_state(name, installed, disabled)
@@ -498,11 +522,12 @@ def extend_record(path, record, names, installed, disabled):
         return added, arrived
     write_record(path, record)
     if added:
-        print(f"added {len(added)} names the list gained since then to the recovery record: "
-              f"{', '.join(added)}")
+        print(f"added {len(added)} names the list gained since then to the recovery record: {', '.join(added)}")
     if arrived:
-        print(f"recorded {len(arrived)} as enabled, absent when the record was taken and installed "
-              f"since: {', '.join(arrived)}")
+        print(
+            f"recorded {len(arrived)} as enabled, absent when the record was taken and installed "
+            f"since: {', '.join(arrived)}"
+        )
     print("every other entry keeps the state from before the first run.")
     return added, arrived
 
@@ -571,14 +596,17 @@ def save(list_path, host):
     write_record(path, record)
 
     already = sum(1 for state in record["packages"].values() if state == "disabled")
-    print(f"recorded {len(record['packages'])} packages on {host} "
-          f"({already} already disabled, left alone by undo) -> {path}")
+    print(
+        f"recorded {len(record['packages'])} packages on {host} "
+        f"({already} already disabled, left alone by undo) -> {path}"
+    )
     if chooser:
-        print(f"HOME before: {chooser}, Android's chooser (Home has no default), so no Home was "
-              "recorded")
+        print(f"HOME before: {chooser}, Android's chooser (Home has no default), so no Home was recorded")
     elif not_launcher:
-        print(f"HOME before: {not_launcher}, which is not a launcher (a setup wizard, a settings "
-              "app, a FallbackHome or a factory test), so no Home was recorded")
+        print(
+            f"HOME before: {not_launcher}, which is not a launcher (a setup wizard, a settings "
+            "app, a FallbackHome or a factory test), so no Home was recorded"
+        )
     else:
         print(f"HOME before: {home or 'no component answered'}")
     print("undo with tools/restore.sh <same list>; keep this file, it is the only copy.")
@@ -598,7 +626,8 @@ def save(list_path, host):
             "at the old address first, or move that record to "
             f"~/.cleanyourtv/{path.name} once you are sure it is this TV.\n"
             "If this is a second set cleaned with the same list, nothing is wrong: both records "
-            "stay.\n")
+            "stay.\n"
+        )
     return 0
 
 
@@ -615,7 +644,8 @@ def restore_commands(list_path, stock, host):
             f"no recovery record for this TV and list ({path}).\n"
             "Enabling every listed package and resetting Home and the animation scales to their\n"
             "defaults. Packages that were already disabled before cleanup will be enabled too:\n"
-            "check the list before running this.\n")
+            "check the list before running this.\n"
+        )
         # The record for this list can be on this machine under another address: the setupwraith step
         # asks the owner to forget and re-join the TV's Wi-Fi network, and the router hands out a new
         # lease. undo at the new address then finds nothing, which is save()'s warning read from the
@@ -635,14 +665,17 @@ def restore_commands(list_path, stock, host):
                 "once you are sure it is this set: this run otherwise enables packages that were off\n"
                 "before cleanup.\n"
                 "If this is a second set cleaned with the same list, nothing is wrong: that record\n"
-                "is the other set's, and this address has none.\n")
+                "is the other set's, and this address has none.\n"
+            )
         for name in packages:
             commands.append(f"pm enable {name}")
         if stock:
             commands.append(f"pm enable {stock}")
-        commands.append(f"cmd package set-home-activity --user 0 $(cmd package resolve-activity "
-                        f"--brief -a android.intent.action.MAIN -c android.intent.category.HOME "
-                        f"{stock or 'com.google.android.tvlauncher'} | tail -n 1)")
+        commands.append(
+            f"cmd package set-home-activity --user 0 $(cmd package resolve-activity "
+            f"--brief -a android.intent.action.MAIN -c android.intent.category.HOME "
+            f"{stock or 'com.google.android.tvlauncher'} | tail -n 1)"
+        )
         commands.extend(f"settings put global {key} 1.0" for key in SETTINGS)
         commands.append("pm list packages -d")
         return commands
@@ -671,22 +704,27 @@ def restore_commands(list_path, stock, host):
         # This project's launcher owned Home and the stock launcher was not on: Home stays where it
         # was. Its package is in the record as enabled, so it was enabled above.
         commands.append(f"cmd package set-home-activity --user 0 {home}")
-        sys.stderr.write(f"  Home goes back to {home}, which owned it when the record was taken: "
-                         f"{fallback} was {fallback_state or 'not in the record'} then, so it stays as "
-                         f"it is. To have it back: tools/tv.py 'pm enable {fallback}', then make it "
-                         f"Home.\n")
+        sys.stderr.write(
+            f"  Home goes back to {home}, which owned it when the record was taken: "
+            f"{fallback} was {fallback_state or 'not in the record'} then, so it stays as "
+            f"it is. To have it back: tools/tv.py 'pm enable {fallback}', then make it "
+            f"Home.\n"
+        )
     elif not home and fallback_state in ("disabled", "absent"):
         # No Home was recorded and the stock launcher was off or missing: there is nothing to resolve.
-        sys.stderr.write(f"  leaving Home alone: none was recorded, and {fallback} was {fallback_state} "
-                         f"when the record was taken\n")
+        sys.stderr.write(
+            f"  leaving Home alone: none was recorded, and {fallback} was {fallback_state} when the record was taken\n"
+        )
     else:
         # Nothing handled HOME before cleanup (fresh TV, chooser only), only something that is no
         # launcher did, or this project's launcher did while the stock launcher was on, so there is no
         # stock component to replay; ask the TV to resolve the stock launcher the way restore.sh
         # always did.
-        commands.append(f"cmd package set-home-activity --user 0 $(cmd package resolve-activity "
-                        f"--brief -a android.intent.action.MAIN -c android.intent.category.HOME "
-                        f"{fallback} | tail -n 1)")
+        commands.append(
+            f"cmd package set-home-activity --user 0 $(cmd package resolve-activity "
+            f"--brief -a android.intent.action.MAIN -c android.intent.category.HOME "
+            f"{fallback} | tail -n 1)"
+        )
     for key in SETTINGS:
         value = str(record.get("settings", {}).get(key, "")).strip()
         if value == "null":
@@ -703,8 +741,10 @@ def restore_commands(list_path, stock, host):
         sys.stderr.write(f"not in the record, leaving alone: {', '.join(edited)}\n")
     commands.append("pm list packages -d")
 
-    sys.stderr.write(f"restoring the state recorded on {record.get('created')}: "
-                     f"re-enabling {len(re_enable)}, leaving {len(untouched)} as they were.\n")
+    sys.stderr.write(
+        f"restoring the state recorded on {record.get('created')}: "
+        f"re-enabling {len(re_enable)}, leaving {len(untouched)} as they were.\n"
+    )
     return commands
 
 
@@ -715,8 +755,10 @@ def restore_commands(list_path, stock, host):
 # listed package, for a TV whose record may well be there (#239 is what that record exists to prevent).
 # Nothing reaches a TV without an address either, so this is a run that never asked the TV anything:
 # tv.py's own line, then exit 2.
-NO_ADDRESS = ("The record is one file per TV and list, named after the address the TV was reached at, "
-              "so a run without TV_HOST cannot say which one to read.")
+NO_ADDRESS = (
+    "The record is one file per TV and list, named after the address the TV was reached at, "
+    "so a run without TV_HOST cannot say which one to read."
+)
 
 
 def main():
@@ -738,16 +780,20 @@ def main():
         if not host:
             # tv.py's own words, then why this run cannot go on, then exit 2. The address is not
             # reachable from here and nothing is sent to a TV; it is only what names the record.
-            sys.stderr.write("Set TV_HOST to your TV's IP address, e.g. TV_HOST=192.168.1.50\n"
-                             f"{NO_ADDRESS}\n"
-                             "Nothing was sent to the TV.\n")
+            sys.stderr.write(
+                "Set TV_HOST to your TV's IP address, e.g. TV_HOST=192.168.1.50\n"
+                f"{NO_ADDRESS}\n"
+                "Nothing was sent to the TV.\n"
+            )
             return 2
         stock = args[2] if len(args) == 3 else "com.google.android.tvlauncher"
         for command in restore_commands(args[1], stock, host):
             print(command)
         return 0
-    sys.stderr.write("usage: recovery.py --save <debloat list>\n"
-                     "       recovery.py --commands <debloat list> [stock launcher package]\n")
+    sys.stderr.write(
+        "usage: recovery.py --save <debloat list>\n"
+        "       recovery.py --commands <debloat list> [stock launcher package]\n"
+    )
     return 2
 
 

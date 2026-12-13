@@ -1,11 +1,10 @@
 package com.viewport.tv;
 
-import android.content.ComponentCallbacks2;
-
-import org.junit.Test;
-
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+
+import android.content.ComponentCallbacks2;
+import org.junit.Test;
 
 public class MemoryTrimPolicyTest {
     @Test

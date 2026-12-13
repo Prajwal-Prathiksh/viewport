@@ -32,6 +32,7 @@ run this from a weekly job and hear about it on exit 1, so a mistyped flag must 
 drift, nor a mistyped launcher as "nothing drifted" or as drift no --fix can clear. A recovery record
 --fix cannot read or update is 2 as well, with nothing changed on the TV.
 """
+
 import os
 import re
 import sys
@@ -40,18 +41,24 @@ import sys
 # used to be taken as a list named `--help` and died in a FileNotFoundError traceback - exit 1, the
 # code a weekly job reads as "the TV drifted" - and a flag typed where the launcher package goes
 # reached set-home-activity as if it were a package name.
-USAGE = ("usage: check.py <debloat list> [launcher package]        report the drift; exit 1 when there is any\n"
-         "       check.py --fix <debloat list> [launcher package]  re-disable what came back and put the\n"
-         "                                                        launcher back on Home\n"
-         "       check.py --help                                   this text\n")
+USAGE = (
+    "usage: check.py <debloat list> [launcher package]        report the drift; exit 1 when there is any\n"
+    "       check.py --fix <debloat list> [launcher package]  re-disable what came back and put the\n"
+    "                                                        launcher back on Home\n"
+    "       check.py --help                                   this text\n"
+)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import recovery  # noqa: E402  (needs the tools/ directory on the path first)
 
 # Same three special cases as disable.sh: these answer HOME but they are not launchers, so Home
 # landing on one of them is the crash loop the Home guard exists to prevent, not a working Home.
-NOT_LAUNCHERS = {"com.google.android.tungsten.setupwraith", "com.android.tv.settings",
-                 "com.android.settings", "com.android.provision"}
+NOT_LAUNCHERS = {
+    "com.google.android.tungsten.setupwraith",
+    "com.android.tv.settings",
+    "com.android.settings",
+    "com.android.provision",
+}
 # A vendor's own fallback is a placeholder the firmware shows when no launcher is enabled, not a home
 # the viewer can use: TCL sets register com.tcl.keycustomfunctionservice/.FallbackHome (and
 # com.android.tv.settings/.system.FallbackHome). disable.sh already refuses to count one as a
@@ -68,16 +75,20 @@ INPUT_PERMISSION = "android.permission.TV_INPUT_HARDWARE"
 HUNG = "hung"
 # Only the package's own "requested permissions" block counts: a vendor app in a shared UID would
 # otherwise match through its shared user's permissions, the same reason disable.sh scopes its grep.
-REQUESTED_RE = re.compile(r"requested permissions:(.*?)"
-                          r"(?:\n\s*(?:install|runtime) permissions:|\n\s*User \d+:|$)", re.S)
+REQUESTED_RE = re.compile(
+    r"requested permissions:(.*?)"
+    r"(?:\n\s*(?:install|runtime) permissions:|\n\s*User \d+:|$)",
+    re.S,
+)
 # Lollipop's dumpsys package prints no "requested permissions:" block, only the package's own
 # "grantedPermissions:" (#1753): the fallback disable.sh reads when the requested block is absent.
-GRANTED_RE = re.compile(r"grantedPermissions:(.*?)"
-                        r"(?:\n\s*(?:install|runtime) permissions:|\n\s*User \d+:|$)", re.S)
-HOME_QUERY = ("cmd package resolve-activity --brief -a android.intent.action.MAIN "
-              "-c android.intent.category.HOME")
-CLAIMS_QUERY = ("cmd package query-activities --brief -a android.intent.action.MAIN "
-                "-c android.intent.category.HOME")
+GRANTED_RE = re.compile(
+    r"grantedPermissions:(.*?)"
+    r"(?:\n\s*(?:install|runtime) permissions:|\n\s*User \d+:|$)",
+    re.S,
+)
+HOME_QUERY = "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+CLAIMS_QUERY = "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
 # `cmd` arrived with Android 7. Before it HOME_QUERY answers the shell's own error, and every run
 # reported "Home is nothing" as drift, exit 1 (#795). The framework has printed the process that holds
 # Home since 4.x, the line disable.sh reads: `dumpsys activity` says
@@ -144,15 +155,21 @@ def launcher_to_use(dev, listed, preferred=None):
         if not recovery.PACKAGE_RE.fullmatch(preferred):
             raise SystemExit(f"not a package name: {preferred!r}")
         # A package can register a FallbackHome next to its real Home; only the real one will do.
-        match = [c for c in home_activities(dev)
-                 if home_of(c) == preferred and not FALLBACK_HOME_RE.search(c)]
+        match = [c for c in home_activities(dev) if home_of(c) == preferred and not FALLBACK_HOME_RE.search(c)]
         if not match:
-            raise SystemExit(f"{preferred} has no HOME activity on this TV: is the launcher "
-                             f"installed? (launcher/build-and-install.sh)")
+            raise SystemExit(
+                f"{preferred} has no HOME activity on this TV: is the launcher "
+                f"installed? (launcher/build-and-install.sh)"
+            )
         return match[0]
-    candidates = [c for c in home_activities(dev)
-                  if home_of(c) not in listed and home_of(c) not in NOT_LAUNCHERS
-                  and not FALLBACK_HOME_RE.search(c) and not FACTORY_HOME_RE.search(home_of(c))]
+    candidates = [
+        c
+        for c in home_activities(dev)
+        if home_of(c) not in listed
+        and home_of(c) not in NOT_LAUNCHERS
+        and not FALLBACK_HOME_RE.search(c)
+        and not FACTORY_HOME_RE.search(home_of(c))
+    ]
     if not candidates:
         return None
     own = [c for c in candidates if home_of(c) == recovery.CUSTOM_LAUNCHER]
@@ -176,17 +193,18 @@ def inspect(dev, listed, preferred=None):
         # Not "Home is nothing": the TV could not say, and a report would give a weekly job exit 1,
         # "the TV drifted", for a check that did not run. main() answers 2 for this stop, as it does
         # for the empty package list above (#795).
-        raise SystemExit("could not read which app owns Home: this TV has no answer to `cmd package "
-                         "resolve-activity` (Android before 7 has no `cmd`) and `dumpsys activity` "
-                         "names no Home process, so there is no report and nothing was changed.")
+        raise SystemExit(
+            "could not read which app owns Home: this TV has no answer to `cmd package "
+            "resolve-activity` (Android before 7 has no `cmd`) and `dumpsys activity` "
+            "names no Home process, so there is no report and nothing was changed."
+        )
     back_on = [name for name in listed if name in installed and name not in disabled]
     gone = [name for name in listed if name not in installed]
     # Home on a package the list disables is drift, and so is Home anywhere but the launcher we
     # expect: build-and-install.sh disables the stock launcher instead of naming it in the list, so
     # an update that turns it back on and hands it Home matches no line of the list at all (#434).
     expected = expected_launcher(installed, preferred)
-    home_drifted = (home is None or home_of(home) in set(listed)
-                    or (expected is not None and home_of(home) != expected))
+    home_drifted = home is None or home_of(home) in set(listed) or (expected is not None and home_of(home) != expected)
     return installed, disabled, home, back_on, gone, home_drifted, expected
 
 
@@ -207,11 +225,12 @@ def report(list_path, listed, home, back_on, gone, home_drifted, expected=None):
         print(f"  not installed any more ({len(gone)}): {', '.join(gone)}")
     drift = len(back_on) + (1 if home_drifted else 0)
     if not drift:
-        print(f"nothing drifted: {len(listed) - len(gone)} listed packages are still disabled and "
-              f"Home is {home}")
+        print(f"nothing drifted: {len(listed) - len(gone)} listed packages are still disabled and Home is {home}")
         return 0
-    print(f"drift: {drift} of {len(listed)}; re-apply the list with --fix, or run "
-          f"tools/disable.sh and the install script by hand")
+    print(
+        f"drift: {drift} of {len(listed)}; re-apply the list with --fix, or run "
+        f"tools/disable.sh and the install script by hand"
+    )
     return 1
 
 
@@ -272,12 +291,15 @@ def safety_checks(dev, names):
         owns = setupwraith_owns_wifi(dev)
         if owns is not False:
             # Be safe when the TV could not say: a wrong guess here is the TV off the network.
-            why = ("the saved Wi-Fi network belongs to it, so disabling it deletes that network and "
-                   "takes the TV off Wi-Fi: on the TV, forget the network and join it again in "
-                   "Settings > Network & Internet, then run --fix again (or set "
-                   "FORCE_SETUPWRAITH=1 if it uses Ethernet)" if owns else
-                   "could not read which app owns the saved Wi-Fi networks (dumpsys wifi failed or "
-                   "showed none); set FORCE_SETUPWRAITH=1 if the TV uses Ethernet")
+            why = (
+                "the saved Wi-Fi network belongs to it, so disabling it deletes that network and "
+                "takes the TV off Wi-Fi: on the TV, forget the network and join it again in "
+                "Settings > Network & Internet, then run --fix again (or set "
+                "FORCE_SETUPWRAITH=1 if it uses Ethernet)"
+                if owns
+                else "could not read which app owns the saved Wi-Fi networks (dumpsys wifi failed or "
+                "showed none); set FORCE_SETUPWRAITH=1 if the TV uses Ethernet"
+            )
             skipped.append((SETUPWRAITH, why))
     if not os.environ.get("TVINPUT_ALLOW"):
         sdk = recovery.shell(dev, "getprop ro.build.version.sdk")
@@ -287,42 +309,69 @@ def safety_checks(dev, names):
                 continue
             hw = asks_for_input_hardware(dev, name, sdk)
             if hw is HUNG:
-                skipped.append((name, "the TV answers dumpsys with \"Service dumps disabled due to hung "
-                                      "system process\", so the input-driver check cannot read it: "
-                                      "reboot the TV first (tools/tv.py --reboot), then run --fix "
-                                      "again; TVINPUT_ALLOW=1 is not the way past this, the check "
-                                      "did not run"))
+                skipped.append(
+                    (
+                        name,
+                        'the TV answers dumpsys with "Service dumps disabled due to hung '
+                        'system process", so the input-driver check cannot read it: '
+                        "reboot the TV first (tools/tv.py --reboot), then run --fix "
+                        "again; TVINPUT_ALLOW=1 is not the way past this, the check "
+                        "did not run",
+                    )
+                )
             elif hw is None:
                 # Fail closed, the same as disable.sh: a dump this firmware cannot be read from
                 # keeps the package on (#1753), and the owner is told what it costs.
-                skipped.append((name, "could not check whether it drives the HDMI/AV inputs (the "
-                                      "TV's dumpsys shows neither permission block, as Android 5.x "
-                                      "prints neither): it stays enabled; set TVINPUT_ALLOW=1 to "
-                                      "disable it once every input still works after a reboot"))
+                skipped.append(
+                    (
+                        name,
+                        "could not check whether it drives the HDMI/AV inputs (the "
+                        "TV's dumpsys shows neither permission block, as Android 5.x "
+                        "prints neither): it stays enabled; set TVINPUT_ALLOW=1 to "
+                        "disable it once every input still works after a reboot",
+                    )
+                )
             elif hw:
-                skipped.append((name, "it asks for android.permission.TV_INPUT_HARDWARE, so it is "
-                                      "the software layer under the HDMI/AV/tuner inputs: with it "
-                                      "disabled those ports stay black and only a full restore and "
-                                      "a cold boot bring them back (set TVINPUT_ALLOW=1 to disable "
-                                      "it)"))
+                skipped.append(
+                    (
+                        name,
+                        "it asks for android.permission.TV_INPUT_HARDWARE, so it is "
+                        "the software layer under the HDMI/AV/tuner inputs: with it "
+                        "disabled those ports stay black and only a full restore and "
+                        "a cold boot bring them back (set TVINPUT_ALLOW=1 to disable "
+                        "it)",
+                    )
+                )
     if not os.environ.get("HANDLERS_ALLOW") and any(n not in {k for k, _ in skipped} for n in names):
         inputs, settings = handler_apps(dev)
         if not settings and not inputs:
             # A working query always has some app answering android.settings.SETTINGS; an empty
             # answer means the firmware has no `cmd`, and the guard below would pass in silence.
-            print("  could not check which listed packages open the TV's inputs and Settings: the "
-                  "query answered with nothing (this firmware may have no 'cmd'); open an HDMI "
-                  "input and Settings from the launcher after --fix")
+            print(
+                "  could not check which listed packages open the TV's inputs and Settings: the "
+                "query answered with nothing (this firmware may have no 'cmd'); open an HDMI "
+                "input and Settings from the launcher after --fix"
+            )
         for name in names:
             if any(name == skipped_name for skipped_name, _ in skipped):
                 continue
             if name in inputs:
-                skipped.append((name, "the TV opens its HDMI/AV inputs and channels with it, so with "
-                                      "it disabled the launcher's input tiles do nothing (set "
-                                      "HANDLERS_ALLOW=1 to disable it)"))
+                skipped.append(
+                    (
+                        name,
+                        "the TV opens its HDMI/AV inputs and channels with it, so with "
+                        "it disabled the launcher's input tiles do nothing (set "
+                        "HANDLERS_ALLOW=1 to disable it)",
+                    )
+                )
             elif name in settings:
-                skipped.append((name, "the TV opens Settings with it, so with it disabled Settings "
-                                      "does not open (set HANDLERS_ALLOW=1 to disable it)"))
+                skipped.append(
+                    (
+                        name,
+                        "the TV opens Settings with it, so with it disabled Settings "
+                        "does not open (set HANDLERS_ALLOW=1 to disable it)",
+                    )
+                )
     return skipped
 
 
@@ -334,9 +383,11 @@ def fix(dev, listed, back_on, home_drifted, preferred):
     if home_drifted:
         target = launcher_to_use(dev, listed, preferred)
         if not target:
-            print("Home: nothing to switch to: the launcher is not installed, or nothing but the "
-                  "packages this list disables answers HOME. Run launcher/build-and-install.sh, "
-                  "then check again; nothing was changed on the TV.")
+            print(
+                "Home: nothing to switch to: the launcher is not installed, or nothing but the "
+                "packages this list disables answers HOME. Run launcher/build-and-install.sh, "
+                "then check again; nothing was changed on the TV."
+            )
             return 1
         recovery.shell(dev, f"cmd package set-home-activity --user 0 {target}")
         home = recovery.query_home(dev)
@@ -344,8 +395,10 @@ def fix(dev, listed, back_on, home_drifted, preferred):
             # Stop here, as the comment above says: Home is still on what it was, which may be a
             # package this list disables, and disabling it now leaves the TV with setupwraith's
             # RecoveryActivity or a placeholder for Home (#1573).
-            print(f"Home: asked for {target} but the TV still resolves {home or 'nothing'}; "
-                  f"nothing was disabled. Reboot it and check again")
+            print(
+                f"Home: asked for {target} but the TV still resolves {home or 'nothing'}; "
+                f"nothing was disabled. Reboot it and check again"
+            )
             return 1
         print(f"Home: set to {target}")
     left_on = []
@@ -362,16 +415,20 @@ def fix(dev, listed, back_on, home_drifted, preferred):
         still_on = [name for name in todo if name not in disabled]
         if still_on:
             failed = True
-            print(f"still enabled after --fix: {', '.join(still_on)} (the firmware may pin them; "
-                  f"re-run the list by hand after the next reboot)")
+            print(
+                f"still enabled after --fix: {', '.join(still_on)} (the firmware may pin them; "
+                f"re-run the list by hand after the next reboot)"
+            )
         elif todo:
             print(f"disabled {len(todo)} package(s) the update had turned back on")
         if left_on:
             # Not a failure of the fix, but not a clean run either: the list asks for something this
             # TV cannot give up safely, and the next check reports the same drift until the owner
             # clears the obstacle (the Wi-Fi network) or accepts it (TVINPUT_ALLOW=1).
-            print(f"left {len(left_on)} package(s) on that this list disables; the TV is not fully "
-                  f"back to the list until they are dealt with")
+            print(
+                f"left {len(left_on)} package(s) on that this list disables; the TV is not fully "
+                f"back to the list until they are dealt with"
+            )
     return 1 if failed or left_on else 0
 
 
@@ -413,9 +470,11 @@ def main():
     except OSError as e:
         # A path typed wrong or a list that moved after a git pull is a command-line mistake, not a
         # TV that drifted: exit 2, not the 1 a weekly job reads as drift.
-        sys.stderr.write(f"could not read {list_path} ({e.strerror or e}). Nothing was checked or changed: "
-                         f"pass the debloat list this TV was cleaned with, e.g. "
-                         f"examples/<your tv>/debloat.txt.\n")
+        sys.stderr.write(
+            f"could not read {list_path} ({e.strerror or e}). Nothing was checked or changed: "
+            f"pass the debloat list this TV was cleaned with, e.g. "
+            f"examples/<your tv>/debloat.txt.\n"
+        )
         return 2
     except SystemExit as e:
         # The same for a line that is not a package name and for a list with every line commented
@@ -426,21 +485,26 @@ def main():
     # set Home to it and then disable it), and none of what answers HOME without being a launcher. With
     # `check.py --fix <list> com.google.android.tungsten.setupwraith`, --fix set Home to setupwraith's
     # RecoveryActivity and called it fixed (#1573).
-    if preferred and (preferred in listed or preferred in NOT_LAUNCHERS
-                      or FACTORY_HOME_RE.search(preferred)):
-        why = ("this list disables it" if preferred in listed else
-               "it answers Home without being a launcher (a setup wizard, a settings app or a "
-               "factory test)")
-        sys.stderr.write(f"check.py: {preferred} cannot be the launcher Home is on: {why}. Pass the "
-                         f"launcher Home should stay on, or no launcher at all. Nothing was checked "
-                         f"or changed.\n")
+    if preferred and (preferred in listed or preferred in NOT_LAUNCHERS or FACTORY_HOME_RE.search(preferred)):
+        why = (
+            "this list disables it"
+            if preferred in listed
+            else "it answers Home without being a launcher (a setup wizard, a settings app or a factory test)"
+        )
+        sys.stderr.write(
+            f"check.py: {preferred} cannot be the launcher Home is on: {why}. Pass the "
+            f"launcher Home should stay on, or no launcher at all. Nothing was checked "
+            f"or changed.\n"
+        )
         return 2
     core = recovery.core_packages(listed)
     if core:
         # The same refusal as disable.sh: --fix would disable these again (#884).
-        sys.stderr.write(f"refusing {list_path}: it disables core Android or TV middleware packages, and without them "
-                         f"the TV may not boot again (#884): {', '.join(core)}. Take these lines out "
-                         f"of the list and run it again. Nothing was checked or changed.\n")
+        sys.stderr.write(
+            f"refusing {list_path}: it disables core Android or TV middleware packages, and without them "
+            f"the TV may not boot again (#884): {', '.join(core)}. Take these lines out "
+            f"of the list and run it again. Nothing was checked or changed.\n"
+        )
         return 2
 
     # adb_shell raises its own errors as plain Exception subclasses, not OSError:
@@ -463,25 +527,27 @@ def main():
         sys.stderr.write(f"{e.code}\nNothing was checked or changed.\n")
         return 2
     except (OSError, ConnectionError) as e:
-        sys.stderr.write(f"could not reach the TV ({e}). Check it is on and TV_HOST is right "
-                         f"({probe}).\n")
+        sys.stderr.write(f"could not reach the TV ({e}). Check it is on and TV_HOST is right ({probe}).\n")
         return 2
     except Exception as e:
         # Usually the handshake: the port answered, but nobody accepted the TV's prompt in time.
-        sys.stderr.write(f"could not read the TV ({type(e).__name__}: {e}). If it shows "
-                         f"\"Allow USB debugging?\", accept it and run this again; otherwise check "
-                         f"it is on and TV_HOST is right ({probe}).\n")
+        sys.stderr.write(
+            f"could not read the TV ({type(e).__name__}: {e}). If it shows "
+            f'"Allow USB debugging?", accept it and run this again; otherwise check '
+            f"it is on and TV_HOST is right ({probe}).\n"
+        )
         return 2
     fixing = False
     try:
-        installed, disabled, home, back_on, gone, home_drifted, expected = inspect(dev, listed,
-                                                                                   preferred)
+        installed, disabled, home, back_on, gone, home_drifted, expected = inspect(dev, listed, preferred)
         if preferred and preferred not in installed:
             # The other half of the launcher check before the list was read: only the TV can say
             # whether the package is there.
-            sys.stderr.write(f"{preferred} is not installed on this TV, so Home cannot be checked "
-                             f"against it; there is no report and nothing was changed. Check the "
-                             f"package name of the launcher Home should be on, and run this again.\n")
+            sys.stderr.write(
+                f"{preferred} is not installed on this TV, so Home cannot be checked "
+                f"against it; there is no report and nothing was changed. Check the "
+                f"package name of the launcher Home should be on, and run this again.\n"
+            )
             return 2
         if preferred:
             # Installed is not enough: a typo that lands on another app (com.android.vending) made
@@ -492,12 +558,16 @@ def main():
             claims = [c for c in home_activities(dev) if not FALLBACK_HOME_RE.search(c)]
             if claims and not any(home_of(c) == preferred for c in claims):
                 if preferred in disabled:
-                    why = (f"{preferred} is installed but disabled, so it answers no HOME activity: "
-                           f"turn it back on (pm enable --user 0 {preferred}) or name the launcher "
-                           f"Home should be on")
+                    why = (
+                        f"{preferred} is installed but disabled, so it answers no HOME activity: "
+                        f"turn it back on (pm enable --user 0 {preferred}) or name the launcher "
+                        f"Home should be on"
+                    )
                 else:
-                    why = (f"{preferred} is installed but answers no HOME activity on this TV, so "
-                           f"Home cannot be checked against it: name the launcher Home should be on")
+                    why = (
+                        f"{preferred} is installed but answers no HOME activity on this TV, so "
+                        f"Home cannot be checked against it: name the launcher Home should be on"
+                    )
                 sys.stderr.write(f"{why}. There is no report and nothing was changed.\n")
                 return 2
         code = report(list_path, listed, home, back_on, gone, home_drifted, expected)
@@ -512,9 +582,11 @@ def main():
                 try:
                     recovery.extend_record(path, recovery.load_record(path), listed, installed, disabled)
                 except OSError as e:
-                    sys.stderr.write(f"could not update the recovery record ({e}), so nothing was "
-                                     f"changed on the TV: without it, restore.sh would leave what "
-                                     f"--fix disables off.\n")
+                    sys.stderr.write(
+                        f"could not update the recovery record ({e}), so nothing was "
+                        f"changed on the TV: without it, restore.sh would leave what "
+                        f"--fix disables off.\n"
+                    )
                     return 2
             fixing = True
             code = fix(dev, listed, back_on, home_drifted, preferred)
@@ -533,13 +605,17 @@ def main():
             # The commands before the one that failed have run on the TV, that one may or may not
             # have, and the rest have not. Nothing was read back, so only a fresh check can say
             # where the fix stopped.
-            sys.stderr.write(f"lost the TV during --fix ({why}), so the fix may be partial. Once "
-                             f"the TV answers ({probe}), run check.py again to see what is left.\n")
+            sys.stderr.write(
+                f"lost the TV during --fix ({why}), so the fix may be partial. Once "
+                f"the TV answers ({probe}), run check.py again to see what is left.\n"
+            )
         else:
             # No report from half the queries: what was read so far could pass for a TV in sync.
-            sys.stderr.write(f"could not read the TV ({why}), so there is no report and nothing "
-                             f"was changed. Check it is on and still on the network ({probe}), "
-                             f"then run this again.\n")
+            sys.stderr.write(
+                f"could not read the TV ({why}), so there is no report and nothing "
+                f"was changed. Check it is on and still on the network ({probe}), "
+                f"then run this again.\n"
+            )
         return 2
     finally:
         dev.close()

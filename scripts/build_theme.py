@@ -26,6 +26,7 @@ Both are cached in build/theme-cache.json by path, size and timestamp.
 
 Usage: scripts/build_theme.py [--private DIR] [--out DIR]    (needs ImageMagick 7, `magick`, with AVIF)
 """
+
 import argparse
 import json
 import os
@@ -84,16 +85,42 @@ def build_picture(src, dst, cache):
     key = f"{src}:{st.st_size}:{int(st.st_mtime)}"
     hit = cache.get(key)
     if hit is None or not os.path.exists(dst):
-        size = magick("identify", "-format", "%w %h\n", src, capture=True).split()[:2] \
-            if src.lower().endswith(".avif") else None
+        size = (
+            magick("identify", "-format", "%w %h\n", src, capture=True).split()[:2]
+            if src.lower().endswith(".avif")
+            else None
+        )
         if size and int(size[0]) % 2 == 0 and int(size[1]) % 2 == 0:
             shutil.copy2(src, dst)
         else:
-            magick(src, "-resize", f"{W}x{H}^>", "-crop", "%[fx:floor(w/2)*2]x%[fx:floor(h/2)*2]+0+0",
-                   "+repage", "-quality", "62", dst)
+            magick(
+                src,
+                "-resize",
+                f"{W}x{H}^>",
+                "-crop",
+                "%[fx:floor(w/2)*2]x%[fx:floor(h/2)*2]+0+0",
+                "+repage",
+                "-quality",
+                "62",
+                dst,
+            )
             os.utime(dst, (st.st_mtime, st.st_mtime))
-        v = sorted(magick(dst, "-resize", "64x36!", "-colorspace", "Lab", "-channel", "R", "-separate",
-                          "-depth", "8", "gray:-", capture=True))
+        v = sorted(
+            magick(
+                dst,
+                "-resize",
+                "64x36!",
+                "-colorspace",
+                "Lab",
+                "-channel",
+                "R",
+                "-separate",
+                "-depth",
+                "8",
+                "gray:-",
+                capture=True,
+            )
+        )
         hit = [round(sum(v) / len(v) / 2.55), round(v[int(len(v) * 0.9)] / 2.55)]
     return key, hit
 
@@ -120,6 +147,13 @@ def main():
         json.dump(config, f, indent=2, ensure_ascii=False)
         f.write("\n")
 
+    # Atlas's places hold coordinates, so they only ever come from the private theme.
+    places, out_places = os.path.join(args.private, "places.json"), os.path.join(args.out, "places.json")
+    if len(themes) > 1 and os.path.isfile(places):
+        shutil.copyfile(places, out_places)
+    elif os.path.exists(out_places):
+        os.remove(out_places)
+
     cache_path = os.path.join(os.path.dirname(args.out), "theme-cache.json")
     cache, used = read_json(cache_path, {}), {}
     images, folders, written = {}, [], set()
@@ -132,8 +166,14 @@ def main():
             key, (lum, hi) = build_picture(src, os.path.join(out_gallery, flat), cache)
             used[key] = [lum, hi]
             cap = c["captions"].get(name, {})
-            images[flat] = {"title": cap.get("title") or title_from(name), "line": cap.get("line", ""), "meta": "",
-                            "lum": cap.get("lum", lum), "hi": cap.get("hi", hi), "folder": folder}
+            images[flat] = {
+                "title": cap.get("title") or title_from(name),
+                "line": cap.get("line", ""),
+                "meta": "",
+                "lum": cap.get("lum", lum),
+                "hi": cap.get("hi", hi),
+                "folder": folder,
+            }
             written.add(flat)
     for f in os.listdir(out_gallery):
         if f not in written and f != "gallery.json":
@@ -145,9 +185,15 @@ def main():
         json.dump(used, f)
 
     # Wallpapers: the last theme that has any replaces the set.
-    src_wall = next((os.path.join(t, "wallpapers") for t in reversed(themes)
-                     if os.path.isdir(os.path.join(t, "wallpapers")) and
-                     any(IMAGE.search(n) for n in os.listdir(os.path.join(t, "wallpapers")))), None)
+    src_wall = next(
+        (
+            os.path.join(t, "wallpapers")
+            for t in reversed(themes)
+            if os.path.isdir(os.path.join(t, "wallpapers"))
+            and any(IMAGE.search(n) for n in os.listdir(os.path.join(t, "wallpapers")))
+        ),
+        None,
+    )
     out_wall = os.path.join(args.out, "wallpapers")
     if os.path.isdir(out_wall):
         shutil.rmtree(out_wall)
@@ -158,9 +204,11 @@ def main():
                 shutil.copy2(os.path.join(src_wall, n), os.path.join(out_wall, n))
 
     walls = len(os.listdir(out_wall)) - os.path.exists(os.path.join(out_wall, "captions.txt")) if src_wall else 0
-    print(f"build/theme: {len(images)} gallery pictures in {len(folders)} folders "
-          f"({', '.join(f['id'] for f in folders)}), {walls} wallpapers, "
-          f"{'with' if len(themes) > 1 else 'without'} private/theme")
+    print(
+        f"build/theme: {len(images)} gallery pictures in {len(folders)} folders "
+        f"({', '.join(f['id'] for f in folders)}), {walls} wallpapers, "
+        f"{'with' if len(themes) > 1 else 'without'} private/theme"
+    )
     return 0
 
 

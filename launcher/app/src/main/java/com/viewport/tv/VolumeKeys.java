@@ -21,10 +21,10 @@ final class VolumeKeys {
 
     /** Created on first use, so the class loads in JVM tests that only call the pure methods. */
     private static Handler handler;
+
     private static Runnable step;
 
-    private VolumeKeys() {
-    }
+    private VolumeKeys() {}
 
     /** AudioManager direction for a volume key, or 0 for any other key. */
     static int direction(int keyCode) {

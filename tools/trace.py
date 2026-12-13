@@ -37,6 +37,7 @@ Scenarios (setup runs before the recording starts, so it stays out of the trace)
     nav      Home in front, then 24 D-pad moves 0.35 s apart
     custom   your own --setup and --step shell commands; `sleep N` steps set the length
 """
+
 import argparse
 import base64
 import contextlib
@@ -55,14 +56,16 @@ import time
 
 PACKAGE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$")
 COMPONENT = re.compile(r"^[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+$")
-REMOTE = "/data/misc/perfetto-traces/cleanyourtv.pftrace"   # the folder perfetto may write to on Android 9 and 10
+REMOTE = "/data/misc/perfetto-traces/cleanyourtv.pftrace"  # the folder perfetto may write to on Android 9 and 10
 # Set on the run that starts again under tools/venv's Python, so a venv without the package answers with
 # the line to run instead of starting a third process. tv.py carries the same marker for the same reason.
 VENV_MARKER = "CLEANYOURTV_TRACE_PY_VENV"
-NAV_KEYS = ("RIGHT RIGHT RIGHT LEFT LEFT LEFT DOWN RIGHT DOWN LEFT DOWN UP "
-            "UP RIGHT UP LEFT DOWN DOWN RIGHT RIGHT UP UP UP LEFT").split()
-START_MARGIN_S = 3    # recording starts in the background; give it time before the first step
+NAV_KEYS = (
+    "RIGHT RIGHT RIGHT LEFT LEFT LEFT DOWN RIGHT DOWN LEFT DOWN UP UP RIGHT UP LEFT DOWN DOWN RIGHT RIGHT UP UP UP LEFT"
+).split()
+START_MARGIN_S = 3  # recording starts in the background; give it time before the first step
 END_MARGIN_S = 2
+
 
 def _varint(value):
     """Unsigned protobuf integer; the config only uses non-negative values."""
@@ -89,12 +92,22 @@ def perfetto_config(package, duration_ms):
     Field numbers come from the Android P schema, including FtraceConfig and ProcessStatsConfig:
     https://android.googlesource.com/platform/external/perfetto/+/android-9.0.0_r1/protos/perfetto/config/
     """
-    ftrace = b"".join(_field(1, event) for event in (
-        "sched/sched_switch", "sched/sched_wakeup", "sched/sched_waking",
-        "power/cpu_frequency", "power/cpu_idle", "task/task_newtask", "task/task_rename",
-        "sched/sched_process_exit"))
-    ftrace += b"".join(_field(2, category) for category in (
-        "am", "wm", "view", "gfx", "input", "dalvik", "res", "binder_driver"))
+    ftrace = b"".join(
+        _field(1, event)
+        for event in (
+            "sched/sched_switch",
+            "sched/sched_wakeup",
+            "sched/sched_waking",
+            "power/cpu_frequency",
+            "power/cpu_idle",
+            "task/task_newtask",
+            "task/task_rename",
+            "sched/sched_process_exit",
+        )
+    )
+    ftrace += b"".join(
+        _field(2, category) for category in ("am", "wm", "view", "gfx", "input", "dalvik", "res", "binder_driver")
+    )
     # FtraceConfig.atrace_apps=3, buffer_size_kb=10, drain_period_ms=11.
     ftrace += _field(3, package) + _field(10, 16384) + _field(11, 250)
     sources = (
@@ -115,7 +128,9 @@ def sleep_seconds(command):
     # this simple command, so a newline or separator cannot hide later commands from the TV.
     match = re.fullmatch(
         r"sleep[ \t]+(?P<quote>['\"]?)(?P<number>\+?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)"
-        r"(?:[eE][+-]?[0-9]+)?)(?P<unit>[smhd]?)(?P=quote)(?:[ \t]+#[^\r\n]*)?", command.strip())
+        r"(?:[eE][+-]?[0-9]+)?)(?P<unit>[smhd]?)(?P=quote)(?:[ \t]+#[^\r\n]*)?",
+        command.strip(),
+    )
     if not match:
         return None
     seconds = float(match["number"]) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[match["unit"]]
@@ -134,9 +149,10 @@ def scenario(name, launcher_component, other_component, setup=(), steps=()):
     # Reuse the other activity across runs instead of growing its task history.
     other = f"am start --activity-reorder-to-front -n {other_component}" if other_component else None
     if name == "cold":
-        return [other, "sleep 2", f"am force-stop {package}", "sleep 2"], \
-               [f"am start -W -a android.intent.action.MAIN "
-                f"-c android.intent.category.HOME -n {launcher_component}", "sleep 4"]
+        return [other, "sleep 2", f"am force-stop {package}", "sleep 2"], [
+            f"am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n {launcher_component}",
+            "sleep 4",
+        ]
     if name == "coldsys":
         return ["input keyevent KEYCODE_HOME", "sleep 2"], [f"am force-stop {package}", "sleep 5"]
     if name == "home":
@@ -165,7 +181,7 @@ def looked_at(path):
         if error.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.EBADF):
             return "missing", None
         return "refused", (error.strerror or str(error))
-    except ValueError:      # a NUL in the name, which os.stat refuses before the filesystem sees it
+    except ValueError:  # a NUL in the name, which os.stat refuses before the filesystem sees it
         return "missing", None
     return ("folder" if stat.S_ISDIR(info.st_mode) else "other"), None
 
@@ -187,32 +203,42 @@ def traces_folder(value):
     path = Path(value)
     answer, why = looked_at(path)
     if why:
-        raise argparse.ArgumentTypeError(f"{value} cannot be looked at ({why}), and --out is the folder the "
-                                         f"traces go into: nothing was recorded and the TV was not asked")
+        raise argparse.ArgumentTypeError(
+            f"{value} cannot be looked at ({why}), and --out is the folder the "
+            f"traces go into: nothing was recorded and the TV was not asked"
+        )
     if answer == "other":
-        raise argparse.ArgumentTypeError(f"{value} is a file, and --out is the folder the traces go into: "
-                                         f"nothing could be recorded into it")
+        raise argparse.ArgumentTypeError(
+            f"{value} is a file, and --out is the folder the traces go into: nothing could be recorded into it"
+        )
     for parent in path.parents:
         answer, why = looked_at(parent)
         if why:
-            raise argparse.ArgumentTypeError(f"{value} cannot be looked at: {parent} is a folder the filesystem "
-                                             f"will not look at ({why}), so the folder the traces go into cannot "
-                                             f"be made")
+            raise argparse.ArgumentTypeError(
+                f"{value} cannot be looked at: {parent} is a folder the filesystem "
+                f"will not look at ({why}), so the folder the traces go into cannot "
+                f"be made"
+            )
         if answer == "other":
-            raise argparse.ArgumentTypeError(f"{value} passes through the file {parent}, so the folder the "
-                                             f"traces go into cannot be made")
+            raise argparse.ArgumentTypeError(
+                f"{value} passes through the file {parent}, so the folder the traces go into cannot be made"
+            )
     return value
 
 
 def parse(argv):
-    p = argparse.ArgumentParser(description="Record Perfetto traces on the TV around a launcher scenario. "
-                                            "See tools/trace.md.")
+    p = argparse.ArgumentParser(
+        description="Record Perfetto traces on the TV around a launcher scenario. See tools/trace.md."
+    )
     p.add_argument("scenario", choices=["cold", "coldsys", "home", "nav", "custom"])
     p.add_argument("--runs", type=int, default=5, help="how many traces to record (default 5)")
     p.add_argument("--out", type=traces_folder, default="traces", help="folder for the traces (default traces/)")
     p.add_argument("--package", default="com.viewport.tv", help="the launcher's package (default com.viewport.tv)")
-    p.add_argument("--app", metavar="COMPONENT",
-                   help="the other app for cold and home, as package/activity (default: found on the TV)")
+    p.add_argument(
+        "--app",
+        metavar="COMPONENT",
+        help="the other app for cold and home, as package/activity (default: found on the TV)",
+    )
     p.add_argument("--setup", action="append", default=[], metavar="CMD", help="custom: a setup command")
     p.add_argument("--step", action="append", default=[], metavar="CMD", help="custom: a recorded step")
     args = p.parse_args(argv)
@@ -247,8 +273,10 @@ def trace_output(path):
             raise
         # The complete file is already in place. A local cleanup failure must not stop metadata
         # or later recordings, or make this successful recording read as a failed download.
-        print(f"warning: {path} was written, but its staging folder could not be removed "
-              f"({error.strerror or error}).", file=sys.stderr)
+        print(
+            f"warning: {path} was written, but its staging folder could not be removed ({error.strerror or error}).",
+            file=sys.stderr,
+        )
 
 
 def record_one(dev, setup, steps, package, out_path, run_shell=None):
@@ -268,7 +296,7 @@ def record_one(dev, setup, steps, package, out_path, run_shell=None):
     for cmd in steps:
         _run(run_shell, cmd)
     time.sleep(END_MARGIN_S)
-    for _ in range(60):   # the config's duration ends the recording; wait for the file to be written
+    for _ in range(60):  # the config's duration ends the recording; wait for the file to be written
         if run_shell(alive).strip() != "running":
             break
         time.sleep(1)
@@ -291,8 +319,10 @@ def other_app(shell, package):
     Never the chooser: on a TCL C755 a plain LAUNCHER lookup resolves to android's ResolverActivity, a dialog.
     """
     candidates = shell("cmd package resolve-activity --brief -a android.settings.SETTINGS").splitlines()
-    candidates += shell("cmd package query-activities --brief -a android.intent.action.MAIN "
-                        "-c android.intent.category.LEANBACK_LAUNCHER").splitlines()
+    candidates += shell(
+        "cmd package query-activities --brief -a android.intent.action.MAIN "
+        "-c android.intent.category.LEANBACK_LAUNCHER"
+    ).splitlines()
     for line in candidates:
         line = line.strip()
         if COMPONENT.match(line) and not line.startswith(("android/", package + "/")) and "Resolver" not in line:
@@ -340,11 +370,12 @@ def client_python_or_exit():
         os.environ[VENV_MARKER] = "1"
         # -I as in the printed commands, so a module beside the checkout cannot stand in for adb_shell.
         os.execv(str(venv), [str(venv), "-I", os.path.abspath(__file__), *sys.argv[1:]])
-    make = (r"python -m venv tools\venv; tools\venv\Scripts\python.exe -m pip install -r tools\requirements.txt"
-            if os.name == "nt" else
-            "python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt")
-    sys.exit("tools/trace.py needs the packages in tools/requirements.txt (No module named 'adb_shell').\n"
-             f"run: {make}")
+    make = (
+        r"python -m venv tools\venv; tools\venv\Scripts\python.exe -m pip install -r tools\requirements.txt"
+        if os.name == "nt"
+        else "python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt"
+    )
+    sys.exit(f"tools/trace.py needs the packages in tools/requirements.txt (No module named 'adb_shell').\nrun: {make}")
 
 
 def main(argv=None):
@@ -364,6 +395,7 @@ def main(argv=None):
     if argv is None:
         client_python_or_exit()
     import bench  # noqa: E402  the accessibility helpers bench.py already tested
+
     try:
         import tv  # noqa: E402
     except SystemExit as exit_request:
@@ -400,8 +432,14 @@ def main(argv=None):
         raise SystemExit(2) from error
     shell = lambda cmd: dev.shell(cmd, read_timeout_s=120.0)
     try:
-        home = shell("cmd package resolve-activity --brief -a android.intent.action.MAIN "
-                     f"-c android.intent.category.HOME {args.package}").strip().splitlines()
+        home = (
+            shell(
+                "cmd package resolve-activity --brief -a android.intent.action.MAIN "
+                f"-c android.intent.category.HOME {args.package}"
+            )
+            .strip()
+            .splitlines()
+        )
         launcher = home[-1].strip() if home and "/" in home[-1] else f"{args.package}/.MainActivity"
         other = args.app
         if args.scenario in ("cold", "home") and not other:
@@ -413,20 +451,34 @@ def main(argv=None):
         # A force-stop can take the launcher's accessibility helpers off the list (tools/bench.py): read them
         # before the first one and put them back after the last run, never before (it would warm a cold start).
         helpers = bench.accessibility_services(_Shell(shell), args.package) if stops else []
-        about = {"model": shell("getprop ro.product.model").strip(),
-                 "android": shell("getprop ro.build.version.release").strip(),
-                 "build": shell("getprop ro.build.display.id").strip()}
+        about = {
+            "model": shell("getprop ro.product.model").strip(),
+            "android": shell("getprop ro.build.version.release").strip(),
+            "build": shell("getprop ro.build.display.id").strip(),
+        }
         os.makedirs(args.out, exist_ok=True)
         try:
             for run in range(1, args.runs + 1):
                 path = os.path.join(args.out, f"{args.scenario}-{run}.pftrace")
                 size = record_one(dev, setup, steps, args.package, path, shell)
-                sidecar = path[:-len(".pftrace")] + ".json"
+                sidecar = path[: -len(".pftrace")] + ".json"
                 with trace_output(sidecar) as part:
                     with open(part, "w") as f:
-                        json.dump({"scenario": args.scenario, "run": run, "package": args.package,
-                                   "launcher": launcher, "other_app": other, "setup": setup, "steps": steps,
-                                   "tv": about, "recorded": time.strftime("%Y-%m-%dT%H:%M:%S")}, f, indent=1)
+                        json.dump(
+                            {
+                                "scenario": args.scenario,
+                                "run": run,
+                                "package": args.package,
+                                "launcher": launcher,
+                                "other_app": other,
+                                "setup": setup,
+                                "steps": steps,
+                                "tv": about,
+                                "recorded": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                            },
+                            f,
+                            indent=1,
+                        )
                 print(f"{path}: {size} bytes")
         finally:
             if helpers:

@@ -5,7 +5,6 @@ import android.content.ContentValues;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
-
 import java.io.File;
 import java.io.FileNotFoundException;
 
@@ -27,7 +26,8 @@ public class ThemeProvider extends ContentProvider {
         if (dir == null || path == null) throw new FileNotFoundException(String.valueOf(uri));
         File f = new File(dir, path);
         File parent = f.getParentFile();
-        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new FileNotFoundException(String.valueOf(uri));
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs())
+            throw new FileNotFoundException(String.valueOf(uri));
         return f;
     }
 
@@ -35,8 +35,11 @@ public class ThemeProvider extends ContentProvider {
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         File f = file(uri);
         if (mode.contains("w")) {
-            return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_WRITE_ONLY
-                    | ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE);
+            return ParcelFileDescriptor.open(
+                    f,
+                    ParcelFileDescriptor.MODE_WRITE_ONLY
+                            | ParcelFileDescriptor.MODE_CREATE
+                            | ParcelFileDescriptor.MODE_TRUNCATE);
         }
         return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
     }
@@ -45,14 +48,15 @@ public class ThemeProvider extends ContentProvider {
     public int delete(Uri uri, String selection, String[] selectionArgs) {
         File dir = Config.dir(getContext());
         if (dir != null && ThemeFiles.isCollection(uri.getPathSegments())) {
-            File[] images = new File(dir, ThemeFiles.WALLPAPERS).listFiles((d, name) -> ThemeFiles.collectionImage(name));
+            File[] images =
+                    new File(dir, ThemeFiles.WALLPAPERS).listFiles((d, name) -> ThemeFiles.collectionImage(name));
             int n = 0;
             if (images != null) for (File f : images) if (f.delete()) n++;
             return n;
         }
         if (dir != null && ThemeFiles.isGallery(uri.getPathSegments())) {
-            File[] files = new File(dir, ThemeFiles.GALLERY).listFiles((d, name) ->
-                    ThemeFiles.galleryImage(name) || ThemeFiles.GALLERY_JSON.equals(name));
+            File[] files = new File(dir, ThemeFiles.GALLERY)
+                    .listFiles((d, name) -> ThemeFiles.galleryImage(name) || ThemeFiles.GALLERY_JSON.equals(name));
             int n = 0;
             if (files != null) for (File f : files) if (f.delete()) n++;
             return n;
@@ -64,9 +68,28 @@ public class ThemeProvider extends ContentProvider {
         }
     }
 
-    @Override public boolean onCreate() { return true; }
-    @Override public String getType(Uri uri) { return null; }
-    @Override public Cursor query(Uri uri, String[] p, String s, String[] a, String o) { return null; }
-    @Override public Uri insert(Uri uri, ContentValues values) { return null; }
-    @Override public int update(Uri uri, ContentValues v, String s, String[] a) { return 0; }
+    @Override
+    public boolean onCreate() {
+        return true;
+    }
+
+    @Override
+    public String getType(Uri uri) {
+        return null;
+    }
+
+    @Override
+    public Cursor query(Uri uri, String[] p, String s, String[] a, String o) {
+        return null;
+    }
+
+    @Override
+    public Uri insert(Uri uri, ContentValues values) {
+        return null;
+    }
+
+    @Override
+    public int update(Uri uri, ContentValues v, String s, String[] a) {
+        return 0;
+    }
 }

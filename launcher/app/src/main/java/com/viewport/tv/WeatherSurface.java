@@ -3,7 +3,6 @@ package com.viewport.tv;
 import android.content.Context;
 import android.opengl.GLSurfaceView;
 import android.view.Choreographer;
-
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
@@ -17,7 +16,8 @@ final class WeatherSurface extends GLSurfaceView implements GLSurfaceView.Render
     private final Runnable ready, failed;
     private boolean first, unavailable, moving, paced, odd;
     private final Choreographer.FrameCallback pacer = new Choreographer.FrameCallback() {
-        @Override public void doFrame(long frameTimeNanos) {
+        @Override
+        public void doFrame(long frameTimeNanos) {
             if (!paced) return;
             odd = !odd;
             if (odd) requestRender();
@@ -67,13 +67,15 @@ final class WeatherSurface extends GLSurfaceView implements GLSurfaceView.Render
         moving = running;
     }
 
-    @Override protected void onDetachedFromWindow() {
+    @Override
+    protected void onDetachedFromWindow() {
         paced = false;
         super.onDetachedFromWindow();
     }
 
     /** A driver that rejects the shaders leaves the gallery intact. */
-    @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+    @Override
+    public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         first = true;
         try {
             sky.create();
@@ -83,12 +85,14 @@ final class WeatherSurface extends GLSurfaceView implements GLSurfaceView.Render
         }
     }
 
-    @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
+    @Override
+    public void onSurfaceChanged(GL10 gl, int width, int height) {
         sky.resize(width, height);
     }
 
     /** Wait for the first complete draw before uncovering the surface. */
-    @Override public void onDrawFrame(GL10 gl) {
+    @Override
+    public void onDrawFrame(GL10 gl) {
         if (unavailable) return;
         sky.draw();
         if (first) {

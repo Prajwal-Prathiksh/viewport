@@ -9,11 +9,10 @@ import android.content.Intent;
 import android.media.AudioManager;
 import android.media.tv.TvContract;
 import android.os.Build;
-import android.provider.Settings;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.KeyEvent;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -48,9 +47,10 @@ final class RemoteKeys {
 
     /** Pre-compiled regex patterns to avoid re-compiling Patterns on every entry during key parsing. */
     private static final Pattern NUMERIC_KEY = Pattern.compile("[0-9]{1,6}");
+
     private static final Pattern KEYCODE_KEY = Pattern.compile("KEYCODE_[A-Z0-9_]+");
 
-    private RemoteKeys() { }
+    private RemoteKeys() {}
 
     /** keycode -> package, with key names resolved by Android. */
     static Map<Integer, String> parseAppKeys(String[] entries) {
@@ -77,7 +77,7 @@ final class RemoteKeys {
             if (NUMERIC_KEY.matcher(key).matches()) {
                 code = Integer.parseInt(key);
             } else if (KEYCODE_KEY.matcher(key).matches()) {
-                code = names.applyAsInt(key);   // keyCodeFromString takes digits only from API 29, names always
+                code = names.applyAsInt(key); // keyCodeFromString takes digits only from API 29, names always
             } else {
                 continue;
             }
@@ -139,7 +139,9 @@ final class RemoteKeys {
         for (String entry : entries) {
             if (entry == null) continue;
             String[] parts = entry.split(":", 3);
-            if (parts.length != 3 || !parts[0].trim().equals("scan") || parts[2].trim().isEmpty()) continue;
+            if (parts.length != 3
+                    || !parts[0].trim().equals("scan")
+                    || parts[2].trim().isEmpty()) continue;
             String code = parts[1].trim();
             if (!NUMERIC_KEY.matcher(code).matches()) continue;
             int scan = Integer.parseInt(code);
@@ -159,7 +161,8 @@ final class RemoteKeys {
         for (String entry : entries) {
             if (entry == null) continue;
             String text = entry.trim();
-            if (text.startsWith(prefix)) found.add(text.substring(prefix.length()).trim());
+            if (text.startsWith(prefix))
+                found.add(text.substring(prefix.length()).trim());
         }
         return found;
     }
@@ -201,16 +204,29 @@ final class RemoteKeys {
         if (presses == null) {
             Handler handler = new Handler(Looper.getMainLooper());
             presses = new Presses(new Presses.Timer() {
-                @Override public void post(Runnable hold, long delayMs) { handler.postDelayed(hold, delayMs); }
-                @Override public void cancel(Runnable hold) { handler.removeCallbacks(hold); }
+                @Override
+                public void post(Runnable hold, long delayMs) {
+                    handler.postDelayed(hold, delayMs);
+                }
+
+                @Override
+                public void cancel(Runnable hold) {
+                    handler.removeCallbacks(hold);
+                }
             });
         }
         String button = event.getDeviceId() + ":" + event.getKeyCode() + ":" + event.getScanCode();
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
-            presses.down(button, event.getEventTime(), event.getRepeatCount(), holdApp, ctx,
-                    target -> launch(ctx, target));
+            presses.down(
+                    button, event.getEventTime(), event.getRepeatCount(), holdApp, ctx, target -> launch(ctx, target));
         } else if (event.getAction() == KeyEvent.ACTION_UP) {
-            presses.up(button, event.getEventTime(), event.getDownTime(), event.isCanceled(), app, holdApp,
+            presses.up(
+                    button,
+                    event.getEventTime(),
+                    event.getDownTime(),
+                    event.isCanceled(),
+                    app,
+                    holdApp,
                     target -> launch(ctx, target));
         }
         return true;
@@ -234,6 +250,7 @@ final class RemoteKeys {
     static final class Presses {
         interface Timer {
             void post(Runnable hold, long delayMs);
+
             void cancel(Runnable hold);
         }
 
@@ -252,8 +269,7 @@ final class RemoteKeys {
             this.timer = timer;
         }
 
-        void down(String button, long eventTime, int repeatCount, String holdApp, Object owner,
-                Consumer<String> open) {
+        void down(String button, long eventTime, int repeatCount, String holdApp, Object owner, Consumer<String> open) {
             if (repeatCount != 0) return;
             Press press = buttons.computeIfAbsent(button, b -> new Press());
             if (press.downAt == eventTime) {
@@ -261,7 +277,7 @@ final class RemoteKeys {
                 if (press.hold != null) press.owners.putIfAbsent(owner, open);
                 return;
             }
-            if (press.hold != null) timer.cancel(press.hold);   // its UP never came
+            if (press.hold != null) timer.cancel(press.hold); // its UP never came
             press.downAt = eventTime;
             press.fired = false;
             press.hold = null;
@@ -284,11 +300,17 @@ final class RemoteKeys {
                 if (press.hold == null || press.owners.remove(owner) == null || !press.owners.isEmpty()) continue;
                 timer.cancel(press.hold);
                 press.hold = null;
-                press.fired = true;   // the press is over: an UP that still comes later opens nothing
+                press.fired = true; // the press is over: an UP that still comes later opens nothing
             }
         }
 
-        void up(String button, long eventTime, long downTime, boolean canceled, String app, String holdApp,
+        void up(
+                String button,
+                long eventTime,
+                long downTime,
+                boolean canceled,
+                String app,
+                String holdApp,
                 Consumer<String> open) {
             Press press = buttons.computeIfAbsent(button, b -> new Press());
             if (press.upAt == eventTime) return;
@@ -336,11 +358,16 @@ final class RemoteKeys {
      */
     static int globalAction(String target, int sdk) {
         switch (target) {
-            case "back": return AccessibilityService.GLOBAL_ACTION_BACK;
-            case "home": return AccessibilityService.GLOBAL_ACTION_HOME;
-            case "recents": return AccessibilityService.GLOBAL_ACTION_RECENTS;
-            case "sleep": return sdk >= 28 ? AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN : 0;
-            default: return 0;
+            case "back":
+                return AccessibilityService.GLOBAL_ACTION_BACK;
+            case "home":
+                return AccessibilityService.GLOBAL_ACTION_HOME;
+            case "recents":
+                return AccessibilityService.GLOBAL_ACTION_RECENTS;
+            case "sleep":
+                return sdk >= 28 ? AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN : 0;
+            default:
+                return 0;
         }
     }
 
@@ -350,8 +377,16 @@ final class RemoteKeys {
      */
     static boolean isAction(String target) {
         switch (target) {
-            case "back": case "home": case "recents": case "mute": case "sleep":
-            case "screensaver": case "settings": case "wifi": case "library": case "ignore":
+            case "back":
+            case "home":
+            case "recents":
+            case "mute":
+            case "sleep":
+            case "screensaver":
+            case "settings":
+            case "wifi":
+            case "library":
+            case "ignore":
                 return true;
             default:
                 return false;
@@ -365,7 +400,8 @@ final class RemoteKeys {
         if (global != 0) {
             // Home's own fallback path (vendor keys only the focused window gets) has no global actions: a bound helper
             // performs them, so back, home, recents and sleep mapped to such a key are not swallowed.
-            AccessibilityService service = ctx instanceof AccessibilityService ? (AccessibilityService) ctx
+            AccessibilityService service = ctx instanceof AccessibilityService
+                    ? (AccessibilityService) ctx
                     : HomeKeyService.running != null ? HomeKeyService.running : InputKeyService.running;
             if (service != null) service.performGlobalAction(global);
             return true;
@@ -374,8 +410,9 @@ final class RemoteKeys {
             case "mute":
                 // The media stream a TV plays everything on, with its own volume bar, as a remote's mute button would.
                 AudioManager audio = ctx.getSystemService(AudioManager.class);
-                if (audio != null) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                        AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
+                if (audio != null)
+                    audio.adjustStreamVolume(
+                            AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
                 break;
             case "screensaver":
                 // The screensaver chosen in the TV's settings, through the system's "start now" shortcut; some
@@ -395,7 +432,7 @@ final class RemoteKeys {
                 start(ctx, new Intent(ctx, MainActivity.class).setAction(MainActivity.ACTION_APP_LIBRARY));
                 break;
             default:
-                break;   // "ignore", or "sleep" below Android 9: consumed, nothing to do
+                break; // "ignore", or "sleep" below Android 9: consumed, nothing to do
         }
         return true;
     }
@@ -426,7 +463,8 @@ final class RemoteKeys {
             // This launcher's own Inputs menu, as InputsRequestActivity opens it: addressed to Home directly, so a
             // vendor input picker that also answers VIEW_INPUTS never turns it into a chooser.
             try {
-                ctx.startActivity(new Intent(ctx, MainActivity.class).setAction(MainActivity.ACTION_VIEW_INPUTS)
+                ctx.startActivity(new Intent(ctx, MainActivity.class)
+                        .setAction(MainActivity.ACTION_VIEW_INPUTS)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (ActivityNotFoundException ignored) {
             }
@@ -442,17 +480,19 @@ final class RemoteKeys {
         String guide = guidePackage(pkg);
         if (guide != null) {
             // The program guide, asked for the way Android TV's Live TV apps take it: the programs directory.
-            start(ctx, new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(TvContract.Programs.CONTENT_URI, "vnd.android.cursor.dir/program")
-                    .setPackage(guide));
+            start(
+                    ctx,
+                    new Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(TvContract.Programs.CONTENT_URI, "vnd.android.cursor.dir/program")
+                            .setPackage(guide));
             return;
         }
         String inputId = inputId(pkg);
         if (inputId != null) {
             // The same passthrough URI the Inputs menu opens, which the Live TV app handles.
             Intent view = new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(TvContract.buildChannelUriForPassthroughInput(inputId),
-                            "vnd.android.cursor.item/channel")
+                    .setDataAndType(
+                            TvContract.buildChannelUriForPassthroughInput(inputId), "vnd.android.cursor.item/channel")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             // Aimed at the Live TV app first, as the Inputs menu does: an app that also claims the channel URI
             // (the Fluffy file manager on a TCL G03) turned the press into a chooser.

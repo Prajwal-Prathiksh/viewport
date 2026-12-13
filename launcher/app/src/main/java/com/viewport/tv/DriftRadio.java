@@ -1,0 +1,163 @@
+package com.viewport.tv;
+
+import android.content.Context;
+import android.graphics.*;
+import android.os.SystemClock;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.view.KeyEvent;
+import android.view.View;
+
+/** Local media HUD. Only the three output-band envelopes cross into the GL thread. */
+final class DriftRadio extends View {
+    final NowPlaying music;
+    final TextPaint pen = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    final Path clip = new Path();
+    /** The music's spectrum, read by DriftActivity's GL thread for the hull's lights. */
+    final Spectrum spectrum = new Spectrum();
+
+    static final int[] DEFAULT = {0xff4cdcff, 0xff9d99ff, 0xffdefbff};
+    volatile int[] palette = DEFAULT;
+    /** The cover the palette was taken from; Material's quantizer is too slow for the main thread. */
+    Bitmap paletteOf;
+
+    final java.util.concurrent.ExecutorService colours = java.util.concurrent.Executors.newSingleThreadExecutor();
+    long started;
+    NowPlaying.Track current;
+    /** Open while music plays and Drift is in front; feeds {@link #spectrum}. */
+    final AudioTap tap = new AudioTap(spectrum);
+
+    boolean active;
+    final Runnable tick = new Runnable() {
+        public void run() {
+            if (!active) return;
+            invalidate();
+            postDelayed(this, 500);
+        }
+    };
+
+    DriftRadio(Context c) {
+        super(c);
+
+        pen.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        music = new NowPlaying(c, 30000);
+        music.addListener(this::refresh);
+    }
+
+    void start() {
+        active = true;
+        music.start();
+        refresh();
+        tick.run();
+    }
+
+    void stop() {
+        active = false;
+        removeCallbacks(tick);
+        music.stop();
+        release();
+    }
+
+    void release() {
+        tap.stop();
+    }
+    /** Close the output tap when playback pauses or Drift loses the foreground. */
+    void refresh() {
+        NowPlaying.Track next = music.track();
+        if (current != next) {
+            current = next;
+            started = SystemClock.uptimeMillis();
+        }
+        if (next == null || next.art == null) palette = DEFAULT;
+        else if (paletteOf != next.art) {
+            Bitmap art = next.art;
+            paletteOf = art;
+            colours.execute(() -> {
+                int[] p = NowPlayingTrack.palette(art);
+                post(() -> {
+                    if (paletteOf == art) {
+                        palette = p;
+                        invalidate();
+                    }
+                });
+            });
+        }
+        invalidate();
+        if (!active || !music.playing()) {
+            release();
+            return;
+        }
+        if (tap.running()
+                || getContext().checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        if (!tap.start()) release();
+    }
+
+    boolean key(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (!music.hasSession()) return false;
+        boolean next = k == KeyEvent.KEYCODE_CHANNEL_UP || k == KeyEvent.KEYCODE_MEDIA_NEXT;
+        boolean prev = k == KeyEvent.KEYCODE_CHANNEL_DOWN || k == KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+        if (!next && !prev && k != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+            if (next) music.next();
+            else if (prev) music.previous();
+            else music.playPause();
+        }
+        return true;
+    }
+    /** Keep credits readable as bright objects pass behind the instruments. */
+    void text(Canvas c, String s, float x, float y, float size, int color, float width) {
+        pen.setTextSize(size);
+        pen.setColor(color);
+        pen.setShadowLayer(5, 0, 1, 0xff000512);
+        c.drawText(TextUtils.ellipsize(s, pen, width, TextUtils.TruncateAt.END).toString(), x, y, pen);
+        pen.clearShadowLayer();
+    }
+
+    void art(Canvas c, float x, float y, float w, float radius) {
+        RectF box = new RectF(x, y, x + w, y + w);
+        clip.reset();
+        clip.addRoundRect(box, radius, radius, Path.Direction.CW);
+        c.save();
+        c.clipPath(clip);
+        pen.setColor(Color.WHITE);
+        if (current.art != null) c.drawBitmap(current.art, null, box, pen);
+        else c.drawColor(palette[1]);
+        c.restore();
+    }
+    /** Fade the sky locally behind the credits without a visible panel edge. */
+    final Shader shadow = new RadialGradient(
+            0, 0, 1, new int[] {0xdc020815, 0xa8071020, 0x00071726}, new float[] {0, .55f, 1}, Shader.TileMode.CLAMP);
+
+    protected void onDraw(Canvas c) {
+        c.scale(getWidth() / 624f, getHeight() / 192f);
+        c.translate(42, 32);
+        int tint = palette[0];
+        if (current == null || (!music.playing() && SystemClock.elapsedRealtime() - music.pausedAt() > 30000)) return;
+        float progress = Math.max(0, Math.min(1, music.progress()));
+        c.save();
+        c.translate(260, 60);
+        c.scale(301, 87);
+        pen.setColor(Color.WHITE);
+        pen.setShader(shadow);
+        c.drawCircle(0, 0, 1, pen);
+        pen.setShader(null);
+        c.restore();
+        // Echo the illuminated limb of a planet with a circular album crop.
+        art(c, 17, 14, 92, 46);
+        pen.setStyle(Paint.Style.STROKE);
+        pen.setStrokeWidth(3);
+        pen.setColor(0x5677b4ce);
+        c.drawCircle(63, 60, 51, pen);
+        pen.setColor(tint);
+        c.drawArc(12, 9, 114, 111, -90, 360 * progress, false, pen);
+        pen.setStyle(Paint.Style.FILL);
+        pen.setTypeface(Typeface.MONOSPACE);
+        text(c, current.artist.toUpperCase(java.util.Locale.ROOT), 139, 43, 19, palette[2], 389);
+        pen.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        text(c, current.title, 137, 85, 34, Color.WHITE, 389);
+        if (!music.playing()) text(c, "PAUSED", 16, 147, 17, 0xffd9e6ee, 300);
+    }
+}

@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -23,8 +22,7 @@ import java.util.Objects;
 final class ServiceRepair {
     private static final String PREFS = "accessibility_helpers";
 
-    private ServiceRepair() {
-    }
+    private ServiceRepair() {}
 
     static void connected(Context context, Class<?> service) {
         prefs(context).edit().putBoolean(service.getName(), true).apply();
@@ -35,8 +33,8 @@ final class ServiceRepair {
     }
 
     static void restore(Context context) {
-        if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
-                != PackageManager.PERMISSION_GRANTED) return;
+        if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED)
+            return;
         try {
             ContentResolver cr = context.getContentResolver();
             String list = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
@@ -80,18 +78,21 @@ final class ServiceRepair {
             // that way instead of being overwritten by a snapshot.
             final String without = others.toString();
             final String with = updated.toString();
-            new Thread(() -> {
-                try {
-                    if (!replaceList(cr, list, with)) return;
-                    Thread.sleep(1000);
-                    if (!replaceList(cr, with, without)) return;
-                    Thread.sleep(1000);
-                    if (!replaceList(cr, without, with)) return;
-                    Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
-                } catch (RuntimeException | InterruptedException ignored) {
-                    // The setting is the system's; a refusal leaves the helper off, as before.
-                }
-            }, "ServiceRepair").start();
+            new Thread(
+                            () -> {
+                                try {
+                                    if (!replaceList(cr, list, with)) return;
+                                    Thread.sleep(1000);
+                                    if (!replaceList(cr, with, without)) return;
+                                    Thread.sleep(1000);
+                                    if (!replaceList(cr, without, with)) return;
+                                    Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+                                } catch (RuntimeException | InterruptedException ignored) {
+                                    // The setting is the system's; a refusal leaves the helper off, as before.
+                                }
+                            },
+                            "ServiceRepair")
+                    .start();
         } catch (RuntimeException ignored) {
             // The setting is the system's; a refusal leaves the helper off, as before.
         }

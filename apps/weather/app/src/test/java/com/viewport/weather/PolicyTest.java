@@ -48,7 +48,8 @@ public class PolicyTest {
         assertFalse(Policy.needsFetch(at(51.48, -0.01, NOW - 29 * MIN), 51.48, -0.01, NOW, null, 0));
         assertTrue(Policy.needsFetch(at(51.48, -0.01, NOW - 30 * MIN), 51.48, -0.01, NOW, null, 0));
         assertTrue(Policy.needsFetch(at(51.48, -0.01, NOW - MIN), 40.71, -74.01, NOW, null, 0));
-        assertTrue("a reading from the future (clock change)",
+        assertTrue(
+                "a reading from the future (clock change)",
                 Policy.needsFetch(at(51.48, -0.01, NOW + 60 * MIN), 51.48, -0.01, NOW, null, 0));
     }
 
@@ -58,7 +59,7 @@ public class PolicyTest {
         assertFalse(Policy.needsFetch(null, 51.48, -0.01, NOW, home, NOW - 4 * MIN));
         assertTrue(Policy.needsFetch(null, 51.48, -0.01, NOW, home, NOW - 5 * MIN));
         assertTrue("another place is not held back", Policy.needsFetch(null, 40.71, -74.01, NOW, home, NOW - MIN));
-        assertTrue("a failure in the future (clock change)",
-                Policy.needsFetch(null, 51.48, -0.01, NOW, home, NOW + MIN));
+        assertTrue(
+                "a failure in the future (clock change)", Policy.needsFetch(null, 51.48, -0.01, NOW, home, NOW + MIN));
     }
 }

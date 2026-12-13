@@ -19,6 +19,7 @@ traces have been read. A TRACE argument is checked as well, before the trace eng
 not a file stops the run with `not a file: <path>` (the words tools/trace_report.py uses), and a folder with
 no .pftrace in it names the folder.
 """
+
 import argparse
 import colorsys
 import errno
@@ -47,8 +48,10 @@ def window(q, package, spec, nav):
     if spec == "all" or nav:
         # lanes() draws only completed, positive-duration slices. An unfinished
         # slice has dur=-1, so ts+dur is not an end time for the chart's axis.
-        row = q(f"select min(s.ts) as t0, max(s.ts + s.dur) as t1 from slice s join thread_track tt on s.track_id = tt.id "
-                f"join thread t using(utid) where t.upid = {upid} and s.dur > 0")[0]
+        row = q(
+            f"select min(s.ts) as t0, max(s.ts + s.dur) as t1 from slice s join thread_track tt on s.track_id = tt.id "
+            f"join thread t using(utid) where t.upid = {upid} and s.dur > 0"
+        )[0]
         if row["t0"] is None or row["t1"] is None:
             raise ValueError(f"no completed slices to draw for {package} in the trace")
         return row["t0"], row["t1"]
@@ -82,9 +85,11 @@ def lanes(q, package, names, t0, t1):
             continue
         seen.add(utid)
         # TrackEvent names are optional; keep unnamed slices, with an empty label for regexes and drawing.
-        rows = q(f"select s.id, s.ts, s.dur, s.depth, coalesce(s.name, '') as name, s.parent_id from slice s join thread_track tt "
-                 f"on s.track_id = tt.id where tt.utid = {utid} and s.ts < {t1} and s.ts + s.dur > {t0} "
-                 f"and s.dur > 0 order by s.ts")
+        rows = q(
+            f"select s.id, s.ts, s.dur, s.depth, coalesce(s.name, '') as name, s.parent_id from slice s join thread_track tt "
+            f"on s.track_id = tt.id where tt.utid = {utid} and s.ts < {t1} and s.ts + s.dur > {t0} "
+            f"and s.dur > 0 order by s.ts"
+        )
         out.append(("main thread" if name == "main" else name, rows))
     return out
 
@@ -102,8 +107,11 @@ def highlighted(rows, rx, t0, t1):
 
 
 # What a folder's median run is chosen by: the first of these that every run in the set has.
-MEDIAN_BASES = (("first frame", "time to first frame"), ("frame median", "median frame time"),
-                ("draw median", "median RenderThread draw"))
+MEDIAN_BASES = (
+    ("first frame", "time to first frame"),
+    ("frame median", "median frame time"),
+    ("draw median", "median RenderThread draw"),
+)
 
 
 def median_run(paths, package, open_trace):
@@ -121,8 +129,10 @@ def median_run(paths, package, open_trace):
         if all(score is not None for score in scores):
             ranked = sorted(zip(scores, paths))
             return ranked[(len(ranked) - 1) // 2][1], label
-    raise ValueError("no measure every run has (time to first frame, frame time or draw time); "
-                     "pass a single trace to draw it as it is")
+    raise ValueError(
+        "no measure every run has (time to first frame, frame time or draw time); "
+        "pass a single trace to draw it as it is"
+    )
 
 
 def colour(name):
@@ -150,6 +160,7 @@ def draw(panels, rx, title, subtitle, out, width=1600):
 
     def font(size):
         return ImageFont.load_default(size=size)
+
     small, normal, bold, big = font(11), font(13), font(15), font(19)
     span = max((p["t1"] - p["t0"]) / MS for p in panels)
     plot = width - LEFT - 95
@@ -168,8 +179,10 @@ def draw(panels, rx, title, subtitle, out, width=1600):
         info = f"{dur:.1f} ms shown  ·  highlighted {totals[i]:.1f} ms" + (f"  ·  {p['note']}" if p.get("note") else "")
         d.text((20 + d.textlength(p["label"], font=bold) + 14, y + 1), info, fill="#444", font=normal)
         if i and totals[0] > 0:
-            change = f"highlighted {totals[i] - totals[0]:+.1f} ms ({100 * (totals[i] - totals[0]) / totals[0]:+.0f}%) " \
-                     f"vs {panels[0]['label'].lower()}"
+            change = (
+                f"highlighted {totals[i] - totals[0]:+.1f} ms ({100 * (totals[i] - totals[0]) / totals[0]:+.0f}%) "
+                f"vs {panels[0]['label'].lower()}"
+            )
             d.text((width - 20 - d.textlength(change, font=bold), y), change, fill=MAGENTA, font=bold)
         y += 26
         x_end = LEFT + plot * dur / span
@@ -194,7 +207,9 @@ def draw(panels, rx, title, subtitle, out, width=1600):
                 if x1 - x0 < 0.6:
                     continue
                 yy = y + s["depth"] * ROW
-                d.rectangle([x0, yy, max(x0 + 1, x1 - 1), yy + ROW - 2], fill=MAGENTA if s["id"] in hit else colour(s["name"]))
+                d.rectangle(
+                    [x0, yy, max(x0 + 1, x1 - 1), yy + ROW - 2], fill=MAGENTA if s["id"] in hit else colour(s["name"])
+                )
                 if x1 - x0 > 46:
                     text = s["name"]
                     while text and d.textlength(text, font=small) > x1 - x0 - 6:
@@ -224,8 +239,10 @@ def output_path(value):
     if not value:
         raise argparse.ArgumentTypeError("--out is empty: name the PNG to write, e.g. --out chart.png")
     if os.path.isdir(value):
-        raise argparse.ArgumentTypeError(f"{value} is a folder, so no PNG could be written there: name the "
-                                         f"file, e.g. --out {os.path.join(value, 'chart.png')}")
+        raise argparse.ArgumentTypeError(
+            f"{value} is a folder, so no PNG could be written there: name the "
+            f"file, e.g. --out {os.path.join(value, 'chart.png')}"
+        )
     if not os.path.splitext(value)[1]:
         raise argparse.ArgumentTypeError(f"{value} has no extension, so the format is unknown: name it {value}.png")
     folder = os.path.dirname(value) or "."
@@ -240,7 +257,8 @@ def output_path(value):
         if e.errno not in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.EBADF):
             raise argparse.ArgumentTypeError(
                 f"{value}: cannot be looked at ({e.strerror or e}), so no PNG could be written there: "
-                f"name the file in a folder this run can open") from e
+                f"name the file in a folder this run can open"
+            ) from e
         folder_mode = None
     if folder_mode is None:
         raise argparse.ArgumentTypeError(f"{value}: there is no folder {folder} - create it first")
@@ -252,13 +270,21 @@ def output_path(value):
 
 
 def parse(argv):
-    p = argparse.ArgumentParser(description="Before/after flame chart PNG from tools/trace.py traces. See tools/flamechart.md.")
-    p.add_argument("traces", nargs="+", metavar="TRACE", help="before, then after: .pftrace files or folders (median run)")
+    p = argparse.ArgumentParser(
+        description="Before/after flame chart PNG from tools/trace.py traces. See tools/flamechart.md."
+    )
+    p.add_argument(
+        "traces", nargs="+", metavar="TRACE", help="before, then after: .pftrace files or folders (median run)"
+    )
     p.add_argument("--out", required=True, type=output_path, help="the PNG to write")
-    p.add_argument("--highlight", default="^(activityResume|RV OnBindView)$",
-                   help="regex of slice names to draw in magenta and total (default: onResume and tile binding)")
-    p.add_argument("--window", default="first-frame",
-                   help="first-frame (start to first frame drawn, default), start:MS, or all")
+    p.add_argument(
+        "--highlight",
+        default="^(activityResume|RV OnBindView)$",
+        help="regex of slice names to draw in magenta and total (default: onResume and tile binding)",
+    )
+    p.add_argument(
+        "--window", default="first-frame", help="first-frame (start to first frame drawn, default), start:MS, or all"
+    )
     p.add_argument("--threads", default="main,RenderThread", help="lanes, comma-separated (default main,RenderThread)")
     p.add_argument("--labels", default="Before,After", help="panel labels, comma-separated")
     p.add_argument("--title", default="Launcher: start to first frame", help="the chart's title")
@@ -325,8 +351,7 @@ def main(argv=None):
         sys.exit(str(e))
     # Nav always uses the whole recording; a start uses its first-frame or requested window.
     # Unlike windows cannot give a meaningful highlighted-time change; --window all makes them alike.
-    families = [{"nav" if trace_report.scenario_of(path) == "nav" else "start" for path in paths}
-                for paths in sets]
+    families = [{"nav" if trace_report.scenario_of(path) == "nav" else "start" for path in paths} for paths in sets]
     if any(len(family) > 1 for family in families):
         sys.exit("cannot mix nav and start traces in one set; draw them separately")
     if args.window != "all" and any(family != families[0] for family in families[1:]):
@@ -353,8 +378,9 @@ def main(argv=None):
         finally:
             close()
         note = f"median of {len(paths)} runs by {basis} ({os.path.basename(path)})" if basis else os.path.basename(path)
-        panels.append({"label": labels[i] if i < len(labels) else f"Run {i + 1}", "note": note,
-                       "t0": t0, "t1": t1, "lanes": data})
+        panels.append(
+            {"label": labels[i] if i < len(labels) else f"Run {i + 1}", "note": note, "t0": t0, "t1": t1, "lanes": data}
+        )
     size = draw(panels, args.rx, args.title, args.subtitle, args.out, args.width)
     print(f"{args.out}: {size[0]}x{size[1]}")
 

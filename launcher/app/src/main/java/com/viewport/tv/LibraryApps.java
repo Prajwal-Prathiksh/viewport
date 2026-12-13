@@ -3,7 +3,6 @@ package com.viewport.tv;
 import android.content.Context;
 import android.util.AtomicFile;
 import android.util.Log;
-
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -23,18 +22,21 @@ final class LibraryApps {
     private static final long RECENT_MS = 7L * 24 * 60 * 60 * 1000;
     private static final int MAX_BYTES = MAX_ADDED * 256;
 
-    private LibraryApps() { }
+    private LibraryApps() {}
 
     private static AtomicFile store(Context context, boolean removed) {
-        return new AtomicFile(new File(context.getFilesDir(), removed ? "library_home_removed.txt" : "library_apps.txt"));
+        return new AtomicFile(
+                new File(context.getFilesDir(), removed ? "library_home_removed.txt" : "library_apps.txt"));
     }
 
     static Set<String> load(Context context) {
         return read(store(context, false));
     }
+
     private static Set<String> read(AtomicFile file) {
-        try { return readStrict(file); }
-        catch (IOException | RuntimeException e) {
+        try {
+            return readStrict(file);
+        } catch (IOException | RuntimeException e) {
             Log.w("Viewport.Library", "Could not read shortcuts", e);
             return Collections.emptySet();
         }
@@ -147,8 +149,14 @@ final class LibraryApps {
         return current + 1 < count ? current + 1 : current - 1;
     }
 
-    static int compareCatalog(boolean homeA, String labelA, String packageA,
-                              boolean homeB, String labelB, String packageB, Collator collator) {
+    static int compareCatalog(
+            boolean homeA,
+            String labelA,
+            String packageA,
+            boolean homeB,
+            String labelB,
+            String packageB,
+            Collator collator) {
         int group = compareHomeGroup(homeA, homeB);
         if (group != 0) return group;
         int label = collator.compare(labelA, labelB);
@@ -158,7 +166,8 @@ final class LibraryApps {
     static Set<String> change(Set<String> saved, String pkg, boolean added) {
         if (!validPackage(pkg)) throw new IllegalArgumentException("Invalid package");
         Set<String> next = new HashSet<>(saved);
-        if (added) next.add(pkg); else next.remove(pkg);
+        if (added) next.add(pkg);
+        else next.remove(pkg);
         if (next.size() > MAX_ADDED) throw new IllegalArgumentException("Too many shortcuts");
         return next;
     }

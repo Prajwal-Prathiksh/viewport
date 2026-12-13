@@ -1,5 +1,7 @@
 package com.viewport.tv;
 
+import static android.media.MediaMetadata.*;
+
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -12,16 +14,12 @@ import android.media.MediaMetadata;
 import android.net.Uri;
 import android.text.TextPaint;
 import android.text.TextUtils;
-
 import com.viewport.tv.materialcolor.hct.Hct;
 import com.viewport.tv.materialcolor.quantize.QuantizerCelebi;
 import com.viewport.tv.materialcolor.score.Score;
-
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
-
-import static android.media.MediaMetadata.*;
 
 /**
  * One track as the Now playing scene draws it, built once off the main and GL threads: the square sleeve, the
@@ -39,10 +37,12 @@ final class NowPlayingTrack {
     static final float[] BOX_LEFT = {20, 8}, BOX_RIGHT = {1260, 928};
     /** How far each line overflows its box, in px: title and artist of row 0, then of row 1; 0 when it fits. */
     final float[] over = new float[4];
+
     final Bitmap art, words;
     final long duration;
     /** The cover's two leading hues by area and chroma, fitted to glow on black, and a pale tint of the first. */
     final int[] colors;
+
     final String title, artist;
 
     /** Any thread but the main one: it decodes artwork from a local provider when the session gives only a URI. */
@@ -58,7 +58,10 @@ final class NowPlayingTrack {
             if (b.getConfig() == Bitmap.Config.HARDWARE) b = b.copy(Bitmap.Config.ARGB_8888, false);
             int size = Math.min(b.getWidth(), b.getHeight());
             int x = (b.getWidth() - size) / 2, y = (b.getHeight() - size) / 2;
-            c.drawBitmap(b, new Rect(x, y, x + size, y + size), new Rect(0, 0, ART, ART),
+            c.drawBitmap(
+                    b,
+                    new Rect(x, y, x + size, y + size),
+                    new Rect(0, 0, ART, ART),
                     new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
         } else {
             // No artwork: concentric rings, so the sleeve still has a surface for the bevel to light.
@@ -81,7 +84,8 @@ final class NowPlayingTrack {
             p.setTextSize(i == 0 ? 70 : 86);
             p.setLetterSpacing(-.025f);
             // A long title shrinks to fit, down to 46 px, before it scrolls.
-            p.setTextSize(Math.max(46, Math.min(p.getTextSize(), p.getTextSize() * box / Math.max(1, p.measureText(title)))));
+            p.setTextSize(Math.max(
+                    46, Math.min(p.getTextSize(), p.getTextSize() * box / Math.max(1, p.measureText(title)))));
             over[2 * i] = line(c, title, p, i, 100 + i * 200);
             p.setTypeface(light);
             p.setColor(0xcfffffff);
@@ -103,7 +107,8 @@ final class NowPlayingTrack {
             c.drawText(t, row == 0 ? 640 : left, baseline, p);
             return 0;
         }
-        String shown = TextUtils.ellipsize(t, p, WORDS_W - left - 8, TextUtils.TruncateAt.END).toString();
+        String shown = TextUtils.ellipsize(t, p, WORDS_W - left - 8, TextUtils.TruncateAt.END)
+                .toString();
         p.setTextAlign(Paint.Align.LEFT);
         c.drawText(shown, left, baseline, p);
         return p.measureText(shown) - box;
@@ -111,8 +116,11 @@ final class NowPlayingTrack {
 
     /** Players re-send metadata for the same recording; those refreshes must not restart the track change. */
     boolean matches(NowPlayingTrack other) {
-        return other != null && duration == other.duration && title.equals(other.title)
-                && artist.equals(other.artist) && art.sameAs(other.art);
+        return other != null
+                && duration == other.duration
+                && title.equals(other.title)
+                && artist.equals(other.artist)
+                && art.sameAs(other.art);
     }
 
     private static String value(MediaMetadata m, String a, String b) {
@@ -123,11 +131,12 @@ final class NowPlayingTrack {
 
     /** Embedded bitmaps first; a URI only from a local provider, since the launcher never touches the network. */
     private static Bitmap artwork(Context c, MediaMetadata m) {
-        for (String k : new String[]{METADATA_KEY_ALBUM_ART, METADATA_KEY_ART, METADATA_KEY_DISPLAY_ICON}) {
+        for (String k : new String[] {METADATA_KEY_ALBUM_ART, METADATA_KEY_ART, METADATA_KEY_DISPLAY_ICON}) {
             Bitmap b = m.getBitmap(k);
             if (b != null) return b;
         }
-        for (String k : new String[]{METADATA_KEY_ALBUM_ART_URI, METADATA_KEY_ART_URI, METADATA_KEY_DISPLAY_ICON_URI}) {
+        for (String k :
+                new String[] {METADATA_KEY_ALBUM_ART_URI, METADATA_KEY_ART_URI, METADATA_KEY_DISPLAY_ICON_URI}) {
             String s = m.getString(k);
             if (s == null) continue;
             Uri uri = Uri.parse(s);
@@ -161,15 +170,15 @@ final class NowPlayingTrack {
         Color.colorToHSV(ab[0], h);
         h[1] *= 0.3f;
         h[2] = 1f;
-        return new int[]{ab[0], ab[1], Color.HSVToColor(h)};
+        return new int[] {ab[0], ab[1], Color.HSVToColor(h)};
     }
 
     /** The primary and secondary accent of opaque ARGB pixels; plain Java, so it runs in unit tests. */
     static int[] accents(int[] px) {
         Map<Integer, Integer> clusters = QuantizerCelebi.quantize(px, 128);
         List<Integer> ranked = Score.score(clusters, 2, NO_COLOUR);
-        if (ranked.get(0) == NO_COLOUR) return new int[]{0xFFECECF0, 0xFFB4B8C4};
-        return new int[]{glow(ranked.get(0), false), glow(ranked.get(ranked.size() > 1 ? 1 : 0), true)};
+        if (ranked.get(0) == NO_COLOUR) return new int[] {0xFFECECF0, 0xFFB4B8C4};
+        return new int[] {glow(ranked.get(0), false), glow(ranked.get(ranked.size() > 1 ? 1 : 0), true)};
     }
 
     /** Score's fallback for a cover with no usable colour; transparent, so it can't be a real cluster. */
@@ -183,7 +192,8 @@ final class NowPlayingTrack {
      */
     static int glow(int argb, boolean secondary) {
         Hct c = Hct.fromInt(argb);
-        if (c.getChroma() < 12 && c.getTone() > 85) return Hct.from(c.getHue(), 6, secondary ? 80 : 90).toInt();
+        if (c.getChroma() < 12 && c.getTone() > 85)
+            return Hct.from(c.getHue(), 6, secondary ? 80 : 90).toInt();
         double low = c.getHue() >= 75 && c.getHue() <= 120 ? 78 : 68;
         double tone = Math.min(Math.max(c.getTone(), low), 84) - (secondary ? 8 : 0);
         double chroma = Math.min(Math.max(c.getChroma() * 1.6, 34), 90);

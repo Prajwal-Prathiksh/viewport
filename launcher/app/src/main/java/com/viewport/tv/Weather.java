@@ -13,12 +13,10 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-
-import org.json.JSONObject;
-
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONObject;
 
 /**
  * weather: the second line under Home's date, "[icon] 14°  CLEAR  ·  H 18°  L 9°". The launcher has no network and
@@ -70,12 +68,16 @@ final class Weather {
             try (Cursor c = ctx.getContentResolver().query(uri(lat, lon), null, null, null, null)) {
                 if (c == null || !c.moveToFirst()) return null;
                 long at = c.getLong(c.getColumnIndexOrThrow("updated_at"));
-                if (at < 100_000_000_000L) at *= 1000;   // seconds or milliseconds
-                return new Reading(c.getFloat(c.getColumnIndexOrThrow("temp_c")), c.getInt(c.getColumnIndexOrThrow("code")),
-                        c.getFloat(c.getColumnIndexOrThrow("high_c")), c.getFloat(c.getColumnIndexOrThrow("low_c")),
-                        c.getInt(c.getColumnIndexOrThrow("is_day")) != 0, at);
+                if (at < 100_000_000_000L) at *= 1000; // seconds or milliseconds
+                return new Reading(
+                        c.getFloat(c.getColumnIndexOrThrow("temp_c")),
+                        c.getInt(c.getColumnIndexOrThrow("code")),
+                        c.getFloat(c.getColumnIndexOrThrow("high_c")),
+                        c.getFloat(c.getColumnIndexOrThrow("low_c")),
+                        c.getInt(c.getColumnIndexOrThrow("is_day")) != 0,
+                        at);
             } catch (RuntimeException e) {
-                return null;   // not installed, or a bad row
+                return null; // not installed, or a bad row
             }
         }
     }
@@ -83,14 +85,19 @@ final class Weather {
     /** The provider's URI for a place: {@code content://…/current?lat=51.477&lon=-0.005}, or the bare one for none. */
     static Uri uri(double lat, double lon) {
         if (Double.isNaN(lat) || Double.isNaN(lon)) return URI;
-        return URI.buildUpon().appendQueryParameter("lat", String.format(Locale.ROOT, "%.3f", lat))
-                .appendQueryParameter("lon", String.format(Locale.ROOT, "%.3f", lon)).build();
+        return URI.buildUpon()
+                .appendQueryParameter("lat", String.format(Locale.ROOT, "%.3f", lat))
+                .appendQueryParameter("lon", String.format(Locale.ROOT, "%.3f", lon))
+                .build();
     }
 
     /** Sample data for designing the looks (weather_sample): a fixed code, or every condition in turn ("cycle"). */
     static final class SampleSource implements Source {
         /** {WMO code, is_day} for each icon the cycle shows. */
-        static final int[][] CYCLE = {{0, 1}, {0, 0}, {2, 1}, {2, 0}, {3, 1}, {45, 1}, {53, 1}, {63, 1}, {73, 1}, {95, 1}};
+        static final int[][] CYCLE = {
+            {0, 1}, {0, 0}, {2, 1}, {2, 0}, {3, 1}, {45, 1}, {53, 1}, {63, 1}, {73, 1}, {95, 1}
+        };
+
         private final String code;
         private int step = -1;
         /** The city for day or night (the Settings panel); NaN: a fixed sample is the day icon. */
@@ -108,8 +115,8 @@ final class Weather {
         public synchronized Reading read() {
             int wmo;
             // A fixed sample is the day icon by day and the night one (moon) between sunset and sunrise at the city.
-            boolean day = Double.isNaN(lat) || !new GalleryTone(GalleryTone.AUTO, 0, 0, 0, lat, lon)
-                    .night(java.time.ZonedDateTime.now());
+            boolean day = Double.isNaN(lat)
+                    || !new GalleryTone(GalleryTone.AUTO, 0, 0, 0, lat, lon).night(java.time.ZonedDateTime.now());
             if (cycles()) {
                 step = (step + 1) % CYCLE.length;
                 wmo = CYCLE[step][0];
@@ -140,8 +147,12 @@ final class Weather {
 
         static Cfg load(Context ctx) {
             Resources res = ctx.getResources();
-            return parse(Config.overlay(ctx), res.getBoolean(R.bool.weather), res.getBoolean(R.bool.weather_sample),
-                    res.getString(R.string.weather_sample_code), res.getString(R.string.weather_units));
+            return parse(
+                    Config.overlay(ctx),
+                    res.getBoolean(R.bool.weather),
+                    res.getBoolean(R.bool.weather_sample),
+                    res.getString(R.string.weather_sample_code),
+                    res.getString(R.string.weather_units));
         }
 
         static Cfg parse(JSONObject json, boolean on, boolean sample, String code, String units) {
@@ -178,6 +189,7 @@ final class Weather {
             if (started) handler.post(refresh);
         }
     };
+
     private boolean observing;
     private final Context ctx;
     private String units;
@@ -205,7 +217,8 @@ final class Weather {
         icon.setPadding(room, room, room, room);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(size + 2 * room, size + 2 * room);
         ilp.setMarginEnd(Math.round(8 * density) - room);
-        ilp.setMarginStart(Math.round(-2 * density) - room);   // the glyph's own padding: its cloud lines up with the date
+        ilp.setMarginStart(
+                Math.round(-2 * density) - room); // the glyph's own padding: its cloud lines up with the date
         ilp.topMargin = -room;
         ilp.bottomMargin = -room;
         view.addView(icon, ilp);
@@ -216,9 +229,11 @@ final class Weather {
         text.setTextSize(TypedValue.COMPLEX_UNIT_PX, dateStyle.getTextSize() * 0.93f);
         text.setLetterSpacing(dateStyle.getLetterSpacing());
         text.setTypeface(dateStyle.getTypeface());
-        text.setTextColor(0x8CFFFFFF);   // the date's style, dimmer
-        view.addView(text, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        text.setTextColor(0x8CFFFFFF); // the date's style, dimmer
+        view.addView(
+                text,
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         view.setBaselineAlignedChildIndex(1);
         view.setVisibility(View.GONE);
         view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -241,7 +256,7 @@ final class Weather {
             ctx.getContentResolver().registerContentObserver(URI, true, observer);
             observing = true;
         } catch (RuntimeException e) {
-            observing = false;   // the helper is missing: the line stays hidden, or shows the sample
+            observing = false; // the helper is missing: the line stays hidden, or shows the sample
         }
         refresh();
     }
@@ -301,14 +316,22 @@ final class Weather {
 
     static String label(int wmo) {
         switch (GlassWeatherIcon.group(wmo)) {
-            case GlassWeatherIcon.CLEAR: return "Clear";
-            case GlassWeatherIcon.PARTLY: return wmo == 1 ? "Mostly clear" : "Partly cloudy";
-            case GlassWeatherIcon.CLOUDY: return "Cloudy";
-            case GlassWeatherIcon.FOG: return "Fog";
-            case GlassWeatherIcon.DRIZZLE: return "Drizzle";
-            case GlassWeatherIcon.RAIN: return "Rain";
-            case GlassWeatherIcon.SNOW: return "Snow";
-            default: return "Thunderstorm";
+            case GlassWeatherIcon.CLEAR:
+                return "Clear";
+            case GlassWeatherIcon.PARTLY:
+                return wmo == 1 ? "Mostly clear" : "Partly cloudy";
+            case GlassWeatherIcon.CLOUDY:
+                return "Cloudy";
+            case GlassWeatherIcon.FOG:
+                return "Fog";
+            case GlassWeatherIcon.DRIZZLE:
+                return "Drizzle";
+            case GlassWeatherIcon.RAIN:
+                return "Rain";
+            case GlassWeatherIcon.SNOW:
+                return "Snow";
+            default:
+                return "Thunderstorm";
         }
     }
 }

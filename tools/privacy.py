@@ -30,6 +30,7 @@ the connection failed in one of the ways tv.py explains (a refused port, a Wirel
 handshake that timed out, a TV that cannot be reached). Why it stopped goes to stderr, which a wrapper
 that throws the report on stdout away still shows.
 """
+
 import errno
 import os
 import re
@@ -42,17 +43,18 @@ import tempfile
 # goes through. Same rule as tools/recovery.py.
 PACKAGE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
 
-USAGE = ("usage: privacy.py                       audit the connected TV\n"
-         "       privacy.py --write <file> [--include-low]\n"
-         "                                    write the candidates as a debloat list\n")
+USAGE = (
+    "usage: privacy.py                       audit the connected TV\n"
+    "       privacy.py --write <file> [--include-low]\n"
+    "                                    write the candidates as a debloat list\n"
+)
 
 # What we know about specific packages, from reports in examples/ and docs/ rather than from the name.
 # `category` drives the section in the report; `note` is what the owner reads before disabling it.
 CATALOGUE = {
     "com.google.android.katniss": (
         "voice",
-        "Google Assistant and voice search; the remote's mic button and voice search inside apps go "
-        "dead without it",
+        "Google Assistant and voice search; the remote's mic button and voice search inside apps go dead without it",
     ),
     "com.google.android.speech.pumpkin": (
         "voice",
@@ -78,7 +80,7 @@ CATALOGUE = {
     ),
     "tv.samba.ssm": (
         "acr",
-        "Samba TV ACR (\"Samba Services Manager\"): identifies what is on screen, HDMI included, to "
+        'Samba TV ACR ("Samba Services Manager"): identifies what is on screen, HDMI included, to '
         "target ads; disabled in 34 Sony and 5 Philips lists in examples/",
     ),
     "com.tcl.ttvs": (
@@ -96,11 +98,11 @@ CATALOGUE = {
     ),
     "org.droidtv.candeebug": (
         "telemetry",
-        "\"DAC\" analytics on Philips sets",
+        '"DAC" analytics on Philips sets',
     ),
     "org.droidtv.gel": (
         "telemetry",
-        "\"GEL\" analytics; it runs inside the candeebug process, so both go together",
+        '"GEL" analytics; it runs inside the candeebug process, so both go together',
     ),
     "org.droidtv.usagelogger": (
         "telemetry",
@@ -167,8 +169,11 @@ SYSTEM_UID = 1000
 UID_RE = re.compile(r"^\s*(?:userId|appId)=(\d+)", re.M)
 # Only the package's own "requested permissions" block counts, as in tools/check.py: the same dump
 # prints its shared user's permissions, and on a system-UID package those include RECORD_AUDIO.
-REQUESTED_RE = re.compile(r"requested permissions:(.*?)"
-                          r"(?:\n\s*(?:install|runtime) permissions:|\n\s*User \d+:|$)", re.S)
+REQUESTED_RE = re.compile(
+    r"requested permissions:(.*?)"
+    r"(?:\n\s*(?:install|runtime) permissions:|\n\s*User \d+:|$)",
+    re.S,
+)
 # Android 5.x prints no "requested permissions" block, only the package's own "grantedPermissions:"
 # at the end of its section. A package in a shared UID has none there: on 5.x its grants are the
 # shared user's, printed under "Shared users:", so probe() reads no block past that header.
@@ -204,17 +209,21 @@ def connect():
         # Exit 2, where SystemExit(str) exits 1 by itself: no command was sent, and 1 is the status
         # this file keeps for a run that reached the TV and then failed. b64push.py, check.py and
         # bench.py split the two the same way, which is what a wrapper around this script reads.
-        sys.stderr.write(f"cannot load tools/tv.py ({e}).\n"
-                         "run: python3 -m venv tools/venv && "
-                         "tools/venv/bin/pip install -r tools/requirements.txt\n"
-                         "Nothing was asked of the TV.\n")
+        sys.stderr.write(
+            f"cannot load tools/tv.py ({e}).\n"
+            "run: python3 -m venv tools/venv && "
+            "tools/venv/bin/pip install -r tools/requirements.txt\n"
+            "Nothing was asked of the TV.\n"
+        )
         raise SystemExit(2)
     try:
         return tv.connect()
     except Exception as e:
-        sys.stderr.write(f"cannot reach the TV at {os.environ.get('TV_HOST', 'TV_HOST')}: {e}\n"
-                         "Check TV_HOST and that USB debugging is still on (tools/tv.py --probe).\n"
-                         "Nothing was asked of the TV.\n")
+        sys.stderr.write(
+            f"cannot reach the TV at {os.environ.get('TV_HOST', 'TV_HOST')}: {e}\n"
+            "Check TV_HOST and that USB debugging is still on (tools/tv.py --probe).\n"
+            "Nothing was asked of the TV.\n"
+        )
         raise SystemExit(2)
 
 
@@ -237,11 +246,15 @@ def query_packages(dev):
         if PACKAGE_RE.fullmatch(name) and name not in installed:
             installed.append(name)
     if not installed:
-        raise SystemExit("the TV returned no packages, so there is nothing to audit. Check the "
-                         "connection (tools/tv.py --probe) and try again.")
-    disabled = {line.split(":", 1)[1].strip()
-                for line in shell(dev, f"pm list packages -d{scope}").splitlines()
-                if line.startswith("package:")}
+        raise SystemExit(
+            "the TV returned no packages, so there is nothing to audit. Check the "
+            "connection (tools/tv.py --probe) and try again."
+        )
+    disabled = {
+        line.split(":", 1)[1].strip()
+        for line in shell(dev, f"pm list packages -d{scope}").splitlines()
+        if line.startswith("package:")
+    }
     return installed, disabled
 
 
@@ -284,7 +297,8 @@ def used_microphone(ops):
         # A mode (including a UID override) or rejectTime is not evidence of access.
         # AppOps prints time only for a recorded access, using TimeUtils.formatDuration.
         if line.endswith(" (running)") or re.search(
-                r"; time=(?:0|[+-](?:\d+[dhms])*\d+ms) ago(?:;| \(running\)|$)", line):
+            r"; time=(?:0|[+-](?:\d+[dhms])*\d+ms) ago(?:;| \(running\)|$)", line
+        ):
             return True
     return False if "No operations." in lines else None
 
@@ -304,8 +318,9 @@ def classify(name, owners, probed):
     if uid == SYSTEM_UID:
         # About fifty packages on such firmware show RECORD_AUDIO granted because they share the
         # system UID; listing that per package is how a permission scan ends up crying wolf.
-        evidence.append("shares the system UID (uid 1000): the permissions it shows are the system's, "
-                        "not evidence that it records")
+        evidence.append(
+            "shares the system UID (uid 1000): the permissions it shows are the system's, not evidence that it records"
+        )
     elif probed.get("declared"):
         evidence.append("declares RECORD_AUDIO")
 
@@ -313,8 +328,10 @@ def classify(name, owners, probed):
     if used is False:
         evidence.append("appops: no RECORD_AUDIO history returned")
     elif used is True:
-        evidence.append("appops: recorded RECORD_AUDIO access in the returned history "
-                        "(read in full with `appops get <package> RECORD_AUDIO`)")
+        evidence.append(
+            "appops: recorded RECORD_AUDIO access in the returned history "
+            "(read in full with `appops get <package> RECORD_AUDIO`)"
+        )
     else:
         evidence.append("appops: RECORD_AUDIO access is unknown from this output")
     return category, note, evidence
@@ -331,13 +348,15 @@ def audit(dev):
     entries = []
     for name in probes:
         category, note, evidence = classify(name, owners, probe(dev, name))
-        entries.append({
-            "name": name,
-            "category": category,
-            "state": "disabled" if name in disabled else "enabled",
-            "note": note,
-            "evidence": evidence,
-        })
+        entries.append(
+            {
+                "name": name,
+                "category": category,
+                "state": "disabled" if name in disabled else "enabled",
+                "note": note,
+                "evidence": evidence,
+            }
+        )
     return {
         "installed": installed,
         "disabled": disabled,
@@ -356,8 +375,7 @@ def sections(entries):
 def print_report(result):
     installed = len(result["installed"])
     enabled = installed - len(result["disabled"])
-    print(f"Audit of the TV at {os.environ.get('TV_HOST', 'TV_HOST')}: {installed} packages, "
-          f"{enabled} enabled.\n")
+    print(f"Audit of the TV at {os.environ.get('TV_HOST', 'TV_HOST')}: {installed} packages, {enabled} enabled.\n")
     for title, group in sections(result["entries"]):
         print(title)
         for entry in group:
@@ -371,35 +389,44 @@ def print_report(result):
         print("That is not a clean bill of health: it only means nothing here recognised the names.")
         print()
     if result["skipped"]:
-        print(f"{result['skipped']} more name matches were not probed (the audit stops at "
-              f"{MAX_PROBES}); check them by hand with `dumpsys package <name>`.")
+        print(
+            f"{result['skipped']} more name matches were not probed (the audit stops at "
+            f"{MAX_PROBES}); check them by hand with `dumpsys package <name>`."
+        )
         print()
     print("What to do with it")
-    print("  TV_HOST=<tv ip> tools/venv/bin/python -I tools/privacy.py --write privacy.txt   "
-          "# the voice, ACR and telemetry rows above")
+    print(
+        "  TV_HOST=<tv ip> tools/venv/bin/python -I tools/privacy.py --write privacy.txt   "
+        "# the voice, ACR and telemetry rows above"
+    )
     print("  TV_HOST=<tv ip> tools/disable.sh privacy.txt   # applies it, records the undo first")
     print("  TV_HOST=<tv ip> tools/restore.sh privacy.txt   # undo")
     print()
-    print("What this audit cannot tell you: whether audio ever leaves the TV. `appops` shows the op "
-          "was touched, not what was done with the stream, and on many sets the microphone is in the "
-          "remote rather than the panel. Nothing on this list is proven to be recording, and nothing "
-          "here proves it is not.")
+    print(
+        "What this audit cannot tell you: whether audio ever leaves the TV. `appops` shows the op "
+        "was touched, not what was done with the stream, and on many sets the microphone is in the "
+        "remote rather than the panel. Nothing on this list is proven to be recording, and nothing "
+        "here proves it is not."
+    )
 
 
 def list_lines(result, include_low, name):
     """The debloat list for the candidates the audit actually identified, as the file `name`."""
-    keep = [e for e in result["entries"]
-            if e["category"] != "unknown" or include_low]
+    keep = [e for e in result["entries"] if e["category"] != "unknown" or include_low]
     if not keep:
-        raise SystemExit("nothing identified to write: only name matches were found. Run the audit "
-                         "again to read them, or pass --include-low to write those too.")
+        raise SystemExit(
+            "nothing identified to write: only name matches were found. Run the audit "
+            "again to read them, or pass --include-low to write those too."
+        )
     # Already off: writing it would only make restore.sh re-enable what the owner disabled on
     # purpose. Dropped before the check, so a TV with every candidate already off gets no file: a
     # list of headings alone is one tools/disable.sh refuses, not "wrote 0 packages".
     keep = [e for e in keep if e["state"] != "disabled"]
     if not keep:
-        raise SystemExit("nothing to write: every package this list would name is already disabled "
-                         "on the TV. Run the audit again to read them.")
+        raise SystemExit(
+            "nothing to write: every package this list would name is already disabled "
+            "on the TV. Run the audit again to read them."
+        )
     # The file outlives this run and may be shared (docs/workflows/tv-list.md), so the header uses
     # the placeholder every list uses rather than the TV's address.
     name = shlex.quote(os.fspath(name))
@@ -466,14 +493,15 @@ def target_problem(path):
     """Why --write cannot write the file `path`, or None."""
     state, reason = looked_at(path)
     if state == "refused":
-        return (f"{path} cannot be looked at ({reason}), so no list could be written at that name: it "
-                f"may be a folder you may not open, or a name this filesystem cannot hold.")
+        return (
+            f"{path} cannot be looked at ({reason}), so no list could be written at that name: it "
+            f"may be a folder you may not open, or a name this filesystem cannot hold."
+        )
     if state == "folder":
         # The argument is a folder: `--write lists/`, or `--write` with a name that happens to be a
         # directory. Saying it "already exists" answers a question the owner did not ask, and letting
         # it through is an IsADirectoryError after the whole audit.
-        return (f"{path} is a folder, and --write takes a file name to create, "
-                f"e.g. {os.path.join(path, 'privacy.txt')}.")
+        return f"{path} is a folder, and --write takes a file name to create, e.g. {os.path.join(path, 'privacy.txt')}."
     if state == "file" or os.path.lexists(path):
         # lexists also answers a dangling symlink, which open("x") refuses as an existing entry. A
         # second audit of the same TV may legitimately differ, but silently replacing a list the owner
@@ -482,11 +510,12 @@ def target_problem(path):
     folder = os.path.dirname(path) or "."
     state, reason = looked_at(folder)
     if state in ("refused", "runs-through"):
-        return (f"{folder} cannot be looked at ({reason}), so {path} could not be written there: it "
-                f"may be a name this filesystem cannot hold, or a folder you may not open.")
+        return (
+            f"{folder} cannot be looked at ({reason}), so {path} could not be written there: it "
+            f"may be a name this filesystem cannot hold, or a folder you may not open."
+        )
     if state == "file":
-        return (f"{folder} is a file, not a folder, so {path} could not be written inside it; "
-                f"choose another name.")
+        return f"{folder} is a file, not a folder, so {path} could not be written inside it; choose another name."
     if state == "missing":
         return f"there is no folder {folder} for {path}; create it or choose another name."
     return None
@@ -507,9 +536,14 @@ def write_list(path, result, include_low):
             # entries, including dangling symlinks which open("x") can follow on Windows.
             staged = None
             try:
-                with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix=".privacy-",
-                                                 suffix=".tmp", dir=os.path.dirname(path) or ".",
-                                                 delete=False) as f:
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    prefix=".privacy-",
+                    suffix=".tmp",
+                    dir=os.path.dirname(path) or ".",
+                    delete=False,
+                ) as f:
                     staged = f.name
                     f.write(text)
                 os.rename(staged, path)
@@ -530,15 +564,19 @@ def write_list(path, result, include_low):
         # folder would not take should not cost the owner a second run of it. What was to be written
         # goes to stdout, so it can be saved by hand.
         sys.stdout.write(text)
-        raise SystemExit(f"the audit finished, but {path} could not be written: "
-                         f"{error.strerror or error}\n"
-                         "the list is printed above: copy it into a file you can write.")
+        raise SystemExit(
+            f"the audit finished, but {path} could not be written: "
+            f"{error.strerror or error}\n"
+            "the list is printed above: copy it into a file you can write."
+        )
     names = sum(1 for line in lines if line and not line.startswith("#"))
     print(f"wrote {names} packages to {path}")
     if include_low and result["skipped"]:
-        print(f"{result['skipped']} more name matches were not probed (the audit stops at "
-              f"{MAX_PROBES}), so the list leaves them out; check them by hand with "
-              "`dumpsys package <name>`.")
+        print(
+            f"{result['skipped']} more name matches were not probed (the audit stops at "
+            f"{MAX_PROBES}), so the list leaves them out; check them by hand with "
+            "`dumpsys package <name>`."
+        )
     quoted_path = shlex.quote(os.fspath(path))
     print(f"apply:   TV_HOST={os.environ.get('TV_HOST', '<tv ip>')} tools/disable.sh {quoted_path}")
     print(f"undo:    TV_HOST={os.environ.get('TV_HOST', '<tv ip>')} tools/restore.sh {quoted_path}")
@@ -565,8 +603,10 @@ def main():
     # always put the flag after --write; now the run says the same thing instead of ignoring it.
     if include_low and not args:
         sys.stderr.write(USAGE)
-        sys.stderr.write("--include-low is read by the list --write writes: pass it with --write, "
-                         "e.g. privacy.py --write privacy.txt --include-low\n")
+        sys.stderr.write(
+            "--include-low is read by the list --write writes: pass it with --write, "
+            "e.g. privacy.py --write privacy.txt --include-low\n"
+        )
         return 2
     if args and (len(args) != 2 or args[0] != "--write" or not args[1]):
         # An empty name is what `--write "$OUT"` sends when OUT was never set - the same mistake as

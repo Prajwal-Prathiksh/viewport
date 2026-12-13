@@ -1,9 +1,5 @@
 package com.viewport.weather;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,6 +7,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The one request this app makes: Open-Meteo's forecast for rounded coordinates. Nothing else is sent: no key, no
@@ -21,18 +20,22 @@ final class OpenMeteo {
     private static final int TIMEOUT_MS = 10_000;
     private static final int MAX_BYTES = 64 * 1024;
 
-    private OpenMeteo() { }
+    private OpenMeteo() {}
 
     /**
      * The forecast URL, local time and Celsius: the conditions now, the next 25 hours and the next 7 days, only the
      * fields the launcher draws. One request serves both the weather line (/current) and the weather level (/forecast).
      */
     static String url(double lat, double lon) {
-        return String.format(Locale.ROOT, "https://" + HOST + "/v1/forecast?latitude=%.2f&longitude=%.2f"
-                + "&current=temperature_2m,apparent_temperature,weather_code,is_day"
-                + "&hourly=temperature_2m,weather_code,is_day&forecast_hours=25"
-                + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
-                + "&timezone=auto&forecast_days=7&temperature_unit=celsius", Policy.round(lat), Policy.round(lon));
+        return String.format(
+                Locale.ROOT,
+                "https://" + HOST + "/v1/forecast?latitude=%.2f&longitude=%.2f"
+                        + "&current=temperature_2m,apparent_temperature,weather_code,is_day"
+                        + "&hourly=temperature_2m,weather_code,is_day&forecast_hours=25"
+                        + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
+                        + "&timezone=auto&forecast_days=7&temperature_unit=celsius",
+                Policy.round(lat),
+                Policy.round(lon));
     }
 
     /** A reply as a reading, stamped with now and the coordinates asked for. */

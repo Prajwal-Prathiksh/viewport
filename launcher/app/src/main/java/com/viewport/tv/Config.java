@@ -1,16 +1,10 @@
 package com.viewport.tv;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.os.Environment;
 import android.util.Log;
-
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -21,10 +15,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * The launcher's settings: the values in res/values/config.xml, with an optional overlay read from
@@ -43,6 +37,7 @@ final class Config {
     final List<String> dockApps;
     /** Packages the App library catalogue never offers, even with app_library on (config.xml, library_excluded_apps). */
     final List<String> libraryExcludedApps;
+
     final String liveTvPackage;
     final String liveTvAction;
     final String liveTvInputId;
@@ -52,17 +47,20 @@ final class Config {
     final Map<String, String> appLabels;
     /** Package to a bundled banner_* drawable its tile shows instead of the app's art (config.xml, app_banners). */
     final Map<String, String> appBanners;
+
     final String sourcePanelService;
     final String sourcePanelAction;
     /** One int extra for the source panel, "name=value" (config.xml source_panel_extra); empty for none. */
     final String sourcePanelExtra;
     /** List Coocaa OS sources from com.skyworth.tv in the Inputs menu (config.xml coocaa_sources). */
     final boolean coocaaSources;
+
     final String inputAction;
     /** Vendor source numbers for passthrough inputs (config.xml or theme input_sources). */
     final List<String> inputSources;
     /** Scheme an Inputs row's passthrough URI is sent with instead of content:// (config.xml or theme input_uri_scheme). */
     final String inputUriScheme;
+
     final boolean animations;
     /** Language tag the launcher shows itself in instead of the TV's, or "" for the TV's (config.xml, locale). */
     final String locale;
@@ -113,7 +111,46 @@ final class Config {
     /** Answer VIEW_INPUTS with the Inputs menu (handle_view_inputs); see InputsRequestActivity. */
     final boolean handleViewInputs;
 
-    private Config(List<String> dockApps, List<String> libraryExcludedApps, String liveTvPackage, String liveTvAction, String liveTvInputId, Map<String, String> launchActions, Map<String, String> appLabels, Map<String, String> appBanners, String sourcePanelService, String sourcePanelAction, String sourcePanelExtra, boolean coocaaSources, String inputAction, List<String> inputSources, String inputUriScheme, boolean animations, boolean reducedMotion, boolean bootToLiveTv, int[] settingsKeycodes, boolean restoreKeyServices, int[] inputKeycodes, List<String> appKeys, String stockHomeRedirect, boolean keyFilter, boolean handleViewInputs, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean volumePausesFilter, boolean homeIgnoreChannelKeys, boolean channelKeysSkipTracks, boolean nowPlayingScene, boolean powerOnHome, boolean homeLongPressHome, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly, String clockFormat, boolean settingsKeyClearTask) {
+    private Config(
+            List<String> dockApps,
+            List<String> libraryExcludedApps,
+            String liveTvPackage,
+            String liveTvAction,
+            String liveTvInputId,
+            Map<String, String> launchActions,
+            Map<String, String> appLabels,
+            Map<String, String> appBanners,
+            String sourcePanelService,
+            String sourcePanelAction,
+            String sourcePanelExtra,
+            boolean coocaaSources,
+            String inputAction,
+            List<String> inputSources,
+            String inputUriScheme,
+            boolean animations,
+            boolean reducedMotion,
+            boolean bootToLiveTv,
+            int[] settingsKeycodes,
+            boolean restoreKeyServices,
+            int[] inputKeycodes,
+            List<String> appKeys,
+            String stockHomeRedirect,
+            boolean keyFilter,
+            boolean handleViewInputs,
+            boolean gamepadPassthrough,
+            boolean consumeVolumeKeys,
+            boolean volumePausesFilter,
+            boolean homeIgnoreChannelKeys,
+            boolean channelKeysSkipTracks,
+            boolean nowPlayingScene,
+            boolean powerOnHome,
+            boolean homeLongPressHome,
+            String locale,
+            boolean powerOnHomeAlways,
+            boolean inputsConnectedOnly,
+            boolean inputsCecStateOnly,
+            String clockFormat,
+            boolean settingsKeyClearTask) {
         this.handleViewInputs = handleViewInputs;
         this.inputKeycodes = inputKeycodes;
         this.appKeys = Collections.unmodifiableList(appKeys);
@@ -158,7 +195,9 @@ final class Config {
     /** The theme's config.json as read at Home's start, for keys parsed outside this class (GalleryConfig). */
     static JSONObject overlay(Context ctx) {
         File dir = dir(ctx);
-        return readOverlay(ctx, dir != null ? new File(dir, FILE_NAME) : null,
+        return readOverlay(
+                ctx,
+                dir != null ? new File(dir, FILE_NAME) : null,
                 Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState()));
     }
 
@@ -170,7 +209,8 @@ final class Config {
     static Config load(Context ctx) {
         Resources res = ctx.getResources();
         List<String> dock = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.dock_apps)));
-        List<String> libraryExcludedApps = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.library_excluded_apps)));
+        List<String> libraryExcludedApps =
+                new ArrayList<>(Arrays.asList(res.getStringArray(R.array.library_excluded_apps)));
         String liveTv = res.getString(R.string.live_tv_package).trim();
         String liveTvAction = res.getString(R.string.live_tv_action).trim();
         String liveTvInputId = res.getString(R.string.live_tv_input_id).trim();
@@ -255,7 +295,46 @@ final class Config {
             locale = string(json, "locale", locale).trim();
         }
 
-        return new Config(dock, libraryExcludedApps, liveTv, liveTvAction, liveTvInputId, packageMap(launchActions), packageMap(appLabels), packageMap(appBanners), panelService, panelAction, panelExtra, coocaaSources, inputAction, inputSources, inputUriScheme, animations, reducedMotion, bootToLiveTv, settingsKeycodes, restoreKeyServices, inputKeycodes, appKeys, stockHomeRedirect, keyFilter, handleViewInputs, gamepadPassthrough, consumeVolumeKeys, volumePausesFilter, homeIgnoreChannelKeys, channelKeysSkipTracks, nowPlayingScene, powerOnHome, homeLongPressHome, locale, powerOnHomeAlways, inputsConnectedOnly, inputsCecStateOnly, clockFormat, settingsKeyClearTask);
+        return new Config(
+                dock,
+                libraryExcludedApps,
+                liveTv,
+                liveTvAction,
+                liveTvInputId,
+                packageMap(launchActions),
+                packageMap(appLabels),
+                packageMap(appBanners),
+                panelService,
+                panelAction,
+                panelExtra,
+                coocaaSources,
+                inputAction,
+                inputSources,
+                inputUriScheme,
+                animations,
+                reducedMotion,
+                bootToLiveTv,
+                settingsKeycodes,
+                restoreKeyServices,
+                inputKeycodes,
+                appKeys,
+                stockHomeRedirect,
+                keyFilter,
+                handleViewInputs,
+                gamepadPassthrough,
+                consumeVolumeKeys,
+                volumePausesFilter,
+                homeIgnoreChannelKeys,
+                channelKeysSkipTracks,
+                nowPlayingScene,
+                powerOnHome,
+                homeLongPressHome,
+                locale,
+                powerOnHomeAlways,
+                inputsConnectedOnly,
+                inputsCecStateOnly,
+                clockFormat,
+                settingsKeyClearTask);
     }
 
     /** Reads and parses the overlay; any problem means "no overlay", never a crash on the home screen. */
@@ -291,7 +370,7 @@ final class Config {
             int n = 0, r;
             while (n < buf.length && (r = in.read(buf, n, buf.length - n)) > 0) n += r;
             String text = new String(buf, 0, n, StandardCharsets.UTF_8);
-            if (text.startsWith("\uFEFF")) text = text.substring(1);   // Windows editors add a BOM
+            if (text.startsWith("\uFEFF")) text = text.substring(1); // Windows editors add a BOM
             return new JSONObject(text);
         } catch (Exception e) {
             Log.w(TAG, "ignoring " + file + ": " + e.getMessage());
@@ -321,7 +400,7 @@ final class Config {
         if (!(v instanceof String)) return fallback;
         try {
             int c = Color.parseColor(((String) v).trim());
-            return c | 0xFF000000;   // always opaque: the window behind is black anyway
+            return c | 0xFF000000; // always opaque: the window behind is black anyway
         } catch (IllegalArgumentException e) {
             return fallback;
         }
@@ -348,7 +427,8 @@ final class Config {
         for (String entry : entries) {
             int eq = entry.indexOf('=');
             if (eq <= 0) continue;
-            String pkg = entry.substring(0, eq).trim(), value = entry.substring(eq + 1).trim();
+            String pkg = entry.substring(0, eq).trim(),
+                    value = entry.substring(eq + 1).trim();
             if (!pkg.isEmpty() && !value.isEmpty()) out.put(pkg, value);
         }
         return out;

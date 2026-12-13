@@ -6,7 +6,8 @@ import org.junit.Test;
 
 /** Remote input and display frames arrive independently, including when an arrow is held across the row. */
 public class DockFocusTest {
-    @Test public void heldArrowsSkipIntermediateNamesAndStopDrawing() {
+    @Test
+    public void heldArrowsSkipIntermediateNamesAndStopDrawing() {
         DockFocus focus = new DockFocus(9, 0);
         for (int i = 0; i < 8; i++) {
             focus.move(1, 110L * i);
@@ -22,7 +23,8 @@ public class DockFocusTest {
         assertFalse(focus.advance(1500));
     }
 
-    @Test public void reversalCarriesVelocityThroughTheKeyEvent() {
+    @Test
+    public void reversalCarriesVelocityThroughTheKeyEvent() {
         DockFocus focus = new DockFocus(9, 2);
         focus.move(1, 0);
         focus.advance(65);
@@ -35,7 +37,8 @@ public class DockFocusTest {
         assertEquals(2, focus.selected());
     }
 
-    @Test public void wrapTakesOneStepEvenWithOnlyUtilities() {
+    @Test
+    public void wrapTakesOneStepEvenWithOnlyUtilities() {
         DockFocus focus = new DockFocus(3, 0);
         focus.move(-1, 0);
         assertEquals(2, focus.selected());

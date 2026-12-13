@@ -2,13 +2,11 @@ package com.viewport.tv;
 
 import android.content.Context;
 import android.content.res.Resources;
-
-import org.json.JSONObject;
-
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import org.json.JSONObject;
 
 /**
  * The picture and weather keys (gallery_seconds, gallery_calm_motion, gallery_weather*, liquid_glass,
@@ -37,11 +35,18 @@ final class GalleryConfig {
     static GalleryConfig load(Context ctx) {
         Resources res = ctx.getResources();
         JSONObject json = Config.overlay(ctx);
-        GalleryConfig g = parse(json, res.getInteger(R.integer.gallery_seconds), res.getBoolean(R.bool.gallery_calm_motion),
+        GalleryConfig g = parse(
+                json,
+                res.getInteger(R.integer.gallery_seconds),
+                res.getBoolean(R.bool.gallery_calm_motion),
                 res.getString(R.string.input_labels));
-        g.weatherSettings(json, res.getBoolean(R.bool.gallery_weather),
-                res.getInteger(R.integer.gallery_weather_every), res.getInteger(R.integer.gallery_weather_pictures));
-        g.liquidGlass = json != null ? bool(json, "liquid_glass", res.getBoolean(R.bool.liquid_glass))
+        g.weatherSettings(
+                json,
+                res.getBoolean(R.bool.gallery_weather),
+                res.getInteger(R.integer.gallery_weather_every),
+                res.getInteger(R.integer.gallery_weather_pictures));
+        g.liquidGlass = json != null
+                ? bool(json, "liquid_glass", res.getBoolean(R.bool.liquid_glass))
                 : res.getBoolean(R.bool.liquid_glass);
         return g;
     }
@@ -90,7 +95,7 @@ final class GalleryConfig {
                 device = ((JSONObject) v).optString("device", "").trim();
             }
             if (!key.trim().isEmpty() && (!tag.isEmpty() || !device.isEmpty())) {
-                out.put(key.trim().toLowerCase(java.util.Locale.ROOT), new String[]{tag, device});
+                out.put(key.trim().toLowerCase(java.util.Locale.ROOT), new String[] {tag, device});
             }
         }
         return out;

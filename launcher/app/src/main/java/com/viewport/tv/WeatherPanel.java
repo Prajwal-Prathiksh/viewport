@@ -1,14 +1,14 @@
 package com.viewport.tv;
 
+import static android.graphics.Paint.Align.*;
+import static android.graphics.Shader.TileMode.CLAMP;
+
 import android.content.Context;
 import android.graphics.*;
-
 import android.view.View;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
-import static android.graphics.Paint.Align.*;
-import static android.graphics.Shader.TileMode.CLAMP;
 
 /** A retained forecast overlay in TV design pixels, redrawn only for fresh data. */
 final class WeatherPanel extends View {
@@ -62,8 +62,7 @@ final class WeatherPanel extends View {
     }
 
     /** Keep text on the same baselines across changes of units. */
-    private void label(
-            Canvas c, String s, float x, float y, float size, Typeface face, Paint.Align align, int color) {
+    private void label(Canvas c, String s, float x, float y, float size, Typeface face, Paint.Align align, int color) {
         ink.setTypeface(face);
         ink.setTextAlign(align);
         ink.setTextSize(size);
@@ -82,8 +81,15 @@ final class WeatherPanel extends View {
         label(c, imperial ? "°F" : "°C", edge + 14, 399 - size * .52f, 83, regular, LEFT, WHITE);
         icons.draw(c, scene.code, !dark, 142, 479, 70);
         label(c, scene.title, 196, 498, 60, regular, LEFT, WHITE);
-        label(c, "H " + deg(f.highs[0]) + "    L " + deg(f.lows[0]) + "     ·     Feels like " + deg(f.feels), 112,
-                567, 35, regular, LEFT, WHITE);
+        label(
+                c,
+                "H " + deg(f.highs[0]) + "    L " + deg(f.lows[0]) + "     ·     Feels like " + deg(f.feels),
+                112,
+                567,
+                35,
+                regular,
+                LEFT,
+                WHITE);
         ink.clearShadowLayer();
     }
 
@@ -120,15 +126,21 @@ final class WeatherPanel extends View {
     private void glass(Canvas c, float l, float t, float r, float b) {
         fill.setStyle(Paint.Style.FILL);
         fill.setAlpha(255);
-        fill.setShader(new LinearGradient(
-                l, t, l, b, dark ? 0x99364064 : 0x99326698, dark ? 0xbc141b38 : 0xb51b4d7a, CLAMP));
+        fill.setShader(
+                new LinearGradient(l, t, l, b, dark ? 0x99364064 : 0x99326698, dark ? 0xbc141b38 : 0xb51b4d7a, CLAMP));
         c.drawRoundRect(l, t, r, b, 42, 42, fill);
         fill.setShader(new LinearGradient(l, t, l, t + 30, 0x24ffffff, 0x00ffffff, CLAMP));
         c.drawRoundRect(l + 1, t + 1, r - 1, b - 1, 41, 41, fill);
         fill.setStyle(Paint.Style.STROKE);
         fill.setStrokeWidth(1.7f);
-        fill.setShader(new LinearGradient(l, t, l, b, new int[] {0x99ffffff, 0x32ffffff, 0x16ffffff, 0x40ffffff},
-                new float[] {0, .12f, .85f, 1}, CLAMP));
+        fill.setShader(new LinearGradient(
+                l,
+                t,
+                l,
+                b,
+                new int[] {0x99ffffff, 0x32ffffff, 0x16ffffff, 0x40ffffff},
+                new float[] {0, .12f, .85f, 1},
+                CLAMP));
         c.drawRoundRect(l, t, r, b, 42, 42, fill);
         fill.setShader(null);
         fill.setStyle(Paint.Style.FILL);
@@ -149,10 +161,8 @@ final class WeatherPanel extends View {
             float x = 176 + i * 135;
             float temp = f.hourly[i];
             float y = ys[i] = 803 - (temp - (lo + hi) * .5f) * 53 / Math.max(6, hi - lo);
-            if (i == 0)
-                path.moveTo(x, y);
-            else
-                path.cubicTo(x - 78, last, x - 57, y, x, y);
+            if (i == 0) path.moveTo(x, y);
+            else path.cubicTo(x - 78, last, x - 57, y, x, y);
             last = y;
             String time = i == 0 ? "Now" : f.hours[i].format(hour);
             label(c, time, x, 683, 29, i == 0 ? medium : regular, CENTER, i == 0 ? WHITE : SOFT);
@@ -193,7 +203,14 @@ final class WeatherPanel extends View {
             float y = 247 + i * 104;
             fill.setColor(0x2affffff);
             c.drawRect(1160, y - 52, 1778, y - 51, fill);
-            label(c, i == 0 ? "Today" : f.dates[i].format(DAY), 1160, y + 11, 34, i == 0 ? medium : regular, LEFT,
+            label(
+                    c,
+                    i == 0 ? "Today" : f.dates[i].format(DAY),
+                    1160,
+                    y + 11,
+                    34,
+                    i == 0 ? medium : regular,
+                    LEFT,
                     WHITE);
             boolean rain = i > 0 && f.rain[i] >= 20;
             icons.draw(c, f.dailyCodes[i], true, 1331, y - (rain ? 12 : 0), 52);
@@ -204,8 +221,14 @@ final class WeatherPanel extends View {
             c.drawRoundRect(left - 6, y - 6, right + 6, y + 6, 6, 6, fill);
             fill.setAlpha(255);
             fill.setShader(spectrum);
-            c.drawRoundRect(left + scale * (f.lows[i] - min) - 6, y - 6, left + scale * (f.highs[i] - min) + 6, y + 6,
-                    6, 6, fill);
+            c.drawRoundRect(
+                    left + scale * (f.lows[i] - min) - 6,
+                    y - 6,
+                    left + scale * (f.highs[i] - min) + 6,
+                    y + 6,
+                    6,
+                    6,
+                    fill);
             fill.setShader(null);
             if (i == 0) {
                 float x = left + scale * (f.temp - min);

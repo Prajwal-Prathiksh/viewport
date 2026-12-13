@@ -13,7 +13,6 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.view.View;
-
 import androidx.annotation.NonNull;
 
 /**
@@ -37,9 +36,11 @@ final class LiquidGlass {
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     /** The lit edge: light from above, brightest along the top's middle (see lit()). */
     private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+
     private final Paint lift = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     /** By night, a crisp dark hairline just outside the edge: iOS's dark glass is drawn by its shadow edge, not a white ring. */
     private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+
     private final RectF r = new RectF();
     private float cachedL = Float.NaN, cachedT, cachedR, cachedB;
     private float night;
@@ -85,8 +86,9 @@ final class LiquidGlass {
         night = t;
         // Neutral by night, as iOS's dark glass: only a faint warmth, so it sits with the Ember text.
         PorterDuffColorFilter warm = t > 0f
-                ? new PorterDuffColorFilter(Look.mix(0xFFFFFFFF, 0xFFFFE9D2, t), PorterDuff.Mode.MULTIPLY) : null;
-        for (Paint p : new Paint[]{glow, rim, light}) p.setColorFilter(warm);
+                ? new PorterDuffColorFilter(Look.mix(0xFFFFFFFF, 0xFFFFE9D2, t), PorterDuff.Mode.MULTIPLY)
+                : null;
+        for (Paint p : new Paint[] {glow, rim, light}) p.setColorFilter(warm);
         alphas();
     }
 
@@ -94,6 +96,7 @@ final class LiquidGlass {
 
     /** What is behind (setBackdrop): how bright (0..1, from mid-grey up), how nearly black, and its colour to spill. */
     private float bright, dark;
+
     private int spill;
     private boolean adaptive;
 
@@ -110,7 +113,8 @@ final class LiquidGlass {
         int r = (colour >> 16) & 255, g = (colour >> 8) & 255, b = colour & 255;
         int max = Math.max(1, Math.max(r, Math.max(g, b)));
         // The hue at full brightness, softened towards white: the spill is light, as on iOS, never a muddy tint.
-        spill = Look.mix(0xFF000000 | (r * 255 / max) << 16 | (g * 255 / max) << 8 | (b * 255 / max), 0xFFFFFFFF, 0.35f);
+        spill = Look.mix(
+                0xFF000000 | (r * 255 / max) << 16 | (g * 255 / max) << 8 | (b * 255 / max), 0xFFFFFFFF, 0.35f);
         adaptive = true;
         cachedL = Float.NaN;
         alphas();
@@ -145,26 +149,31 @@ final class LiquidGlass {
 
     /** Home's picture as a shader in root coordinates, and the root; null while there is none (the gallery is up). */
     private static Shader sceneBack;
+
     private static View sceneRoot;
     private static int sceneTint;
     private static String agslSource;
     /** The view whose canvas this glass draws in: its place on screen maps the canvas onto the picture. */
     private View host;
-    private Object runtime;   // a RuntimeShader, kept untyped so the class loads on Android 12 and older
+
+    private Object runtime; // a RuntimeShader, kept untyped so the class loads on Android 12 and older
     private final Paint refract = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final int[] hostXY = new int[2], rootXY = new int[2];
 
     /** The Now playing card's album art through the refracting body (in the host's canvas), and how much; null: none. */
     private Shader wash;
+
     private float washAmt;
     /** The focus glint's place along the diagonal (see liquid_glass.agsl); far outside -0.3..1.3 when there is none. */
     private float glint = -9f;
+
     private static Shader noWash;
 
     private android.animation.ValueAnimator glintAnim;
 
     /** The picture's key light (GlassBackdrop): direction towards it, its colour, how strongly it leads. */
     private static float lightX, lightY = -1f, lightAmount;
+
     private static int lightColour = 0xFFFFFFFF;
 
     /** True when the next draw refracts (Android 13+, a picture behind, a host on screen). */
@@ -174,7 +183,8 @@ final class LiquidGlass {
 
     /** Draws the glass in {@code rect} (its outer edge) with corner radius {@code radius}. */
     void draw(Canvas c, RectF rect, float radius) {
-        if (rect.left != cachedL || rect.top != cachedT || rect.right != cachedR || rect.bottom != cachedB) shaders(rect);
+        if (rect.left != cachedL || rect.top != cachedT || rect.right != cachedR || rect.bottom != cachedB)
+            shaders(rect);
         boolean bends = refracting() && Agsl.prepare(this, rect, radius);
         if (withLift) {
             float step = 1.2f * density;
@@ -183,14 +193,20 @@ final class LiquidGlass {
             for (int i = 0; i < 4; i++) {
                 float o = step * (i + 0.5f);
                 lift.setColor(Math.round(base * (1f - i / 4f)) << 24);
-                c.drawRoundRect(rect.left - o, rect.top - o + density, rect.right + o, rect.bottom + o + density,
-                        radius + o, radius + o, lift);
+                c.drawRoundRect(
+                        rect.left - o,
+                        rect.top - o + density,
+                        rect.right + o,
+                        rect.bottom + o + density,
+                        radius + o,
+                        radius + o,
+                        lift);
             }
         }
         if (bends) {
             // The picture bent through the glass, its body and light in one pass; then only the outer hairline.
             c.drawRoundRect(rect, radius, radius, refract);
-            if (bodyNightFade == 0f) c.drawRoundRect(rect, radius, radius, body);   // a panel's tint over it
+            if (bodyNightFade == 0f) c.drawRoundRect(rect, radius, radius, body); // a panel's tint over it
             float o = shade.getStrokeWidth() / 2f;
             r.set(rect.left - o, rect.top - o, rect.right + o, rect.bottom + o);
             c.drawRoundRect(r, radius + o, radius + o, shade);
@@ -225,7 +241,8 @@ final class LiquidGlass {
         float t = rect.top, b = rect.bottom;
         int top = bodyTop, bottom = bodyBottom;
         if (adaptive && bodyNightFade > 0f) {
-            // The clear body: a white lift over dark pictures, a light smoke over bright ones, washed with their colour.
+            // The clear body: a white lift over dark pictures, a light smoke over bright ones, washed with their
+            // colour.
             float s = 0.28f * (1f - 0.6f * night);
             top = wash(Look.mix(bodyTop, 0x3A141416, bright), s);
             bottom = wash(Look.mix(bodyBottom, 0x30141416, bright), s);
@@ -247,12 +264,23 @@ final class LiquidGlass {
      * {@code bottom} at the foot, times a horizontal fade that keeps the middle full and the ends at {@code ends}.
      */
     private static Shader lit(RectF rect, int top, int side, int bottom, float ends) {
-        Shader v = new LinearGradient(0, rect.top, 0, rect.bottom,
-                new int[]{top << 24 | 0xFFFFFF, side << 24 | 0xFFFFFF, side << 24 | 0xFFFFFF, bottom << 24 | 0xFFFFFF},
-                new float[]{0f, 0.38f, 0.66f, 1f}, Shader.TileMode.CLAMP);
+        Shader v = new LinearGradient(
+                0,
+                rect.top,
+                0,
+                rect.bottom,
+                new int[] {top << 24 | 0xFFFFFF, side << 24 | 0xFFFFFF, side << 24 | 0xFFFFFF, bottom << 24 | 0xFFFFFF},
+                new float[] {0f, 0.38f, 0.66f, 1f},
+                Shader.TileMode.CLAMP);
         int e = Math.round(255 * ends) << 24 | 0xFFFFFF;
-        Shader h = new LinearGradient(rect.left, 0, rect.right, 0, new int[]{e, 0xFFFFFFFF, 0xFFFFFFFF, e},
-                new float[]{0f, 0.3f, 0.7f, 1f}, Shader.TileMode.CLAMP);
+        Shader h = new LinearGradient(
+                rect.left,
+                0,
+                rect.right,
+                0,
+                new int[] {e, 0xFFFFFFFF, 0xFFFFFFFF, e},
+                new float[] {0f, 0.3f, 0.7f, 1f},
+                Shader.TileMode.CLAMP);
         return new ComposeShader(v, h, PorterDuff.Mode.DST_IN);
     }
 
@@ -278,21 +306,33 @@ final class LiquidGlass {
                 s.setFloatUniform("night", g.night);
                 s.setFloatUniform("focus", g.focused ? 1f : 0f);
                 s.setFloatUniform("bright", g.bright);
-                if (noWash == null) noWash = new LinearGradient(0, 0, 1, 0, 0, 0, Shader.TileMode.CLAMP);   // a plain colour (ColorShader is not public)
+                if (noWash == null)
+                    noWash = new LinearGradient(
+                            0, 0, 1, 0, 0, 0, Shader.TileMode.CLAMP); // a plain colour (ColorShader is not public)
                 s.setInputShader("wash", g.wash != null ? g.wash : noWash);
                 s.setFloatUniform("washAmt", g.washAmt);
                 s.setFloatUniform("glint", g.glint);
                 s.setFloatUniform("lightDir", lightX, lightY);
                 s.setFloatUniform("lightAmt", lightAmount);
-                s.setColorUniform("lightCol", android.graphics.Color.pack(((lightColour >> 16) & 255) / 255f,
-                        ((lightColour >> 8) & 255) / 255f, (lightColour & 255) / 255f, 1f));
+                s.setColorUniform(
+                        "lightCol",
+                        android.graphics.Color.pack(
+                                ((lightColour >> 16) & 255) / 255f,
+                                ((lightColour >> 8) & 255) / 255f,
+                                (lightColour & 255) / 255f,
+                                1f));
                 int t = sceneTint;
-                s.setColorUniform("tint", android.graphics.Color.argb((t >>> 24) / 255f, ((t >> 16) & 255) / 255f,
-                        ((t >> 8) & 255) / 255f, (t & 255) / 255f));
+                s.setColorUniform(
+                        "tint",
+                        android.graphics.Color.argb(
+                                (t >>> 24) / 255f,
+                                ((t >> 16) & 255) / 255f,
+                                ((t >> 8) & 255) / 255f,
+                                (t & 255) / 255f));
                 return true;
             } catch (IllegalArgumentException e) {
                 android.util.Log.w("Viewport.Glass", "liquid_glass.agsl", e);
-                agslSource = null;   // never again this run: every glass falls back to the drawn one
+                agslSource = null; // never again this run: every glass falls back to the drawn one
                 return false;
             }
         }

@@ -17,6 +17,7 @@ printed), or the connection failed in one of the ways tv.py explains (a refused 
 debugging port, a handshake that timed out, a TV that cannot be reached). Why it stopped goes to
 stderr, which the scripts that throw the progress on stdout away still show.
 """
+
 import base64
 import hashlib
 import os
@@ -75,8 +76,10 @@ def main():
         return 2
     local, remote = args
     if not safe_remote(remote):
-        sys.stderr.write(f"refusing remote path {remote!r}: use an absolute path of letters, digits, "
-                         "'.', '_', '-' and '/', without '..'\n")
+        sys.stderr.write(
+            f"refusing remote path {remote!r}: use an absolute path of letters, digits, "
+            "'.', '_', '-' and '/', without '..'\n"
+        )
         return 2
     # Read the file here, before the TV is opened: a path typed from the wrong folder, or a build
     # that left no APK behind, is an argument that is wrong rather than a transfer that failed, and
@@ -104,10 +107,12 @@ def main():
     try:
         import tv  # noqa: E402
     except ImportError as error:
-        sys.stderr.write(f"cannot load tools/tv.py ({error}).\n"
-                         "run: python3 -m venv tools/venv && "
-                         "tools/venv/bin/pip install -r tools/requirements.txt\n"
-                         "Nothing was sent to the TV.\n")
+        sys.stderr.write(
+            f"cannot load tools/tv.py ({error}).\n"
+            "run: python3 -m venv tools/venv && "
+            "tools/venv/bin/pip install -r tools/requirements.txt\n"
+            "Nothing was sent to the TV.\n"
+        )
         return 2
     except SystemExit as exit_request:
         # tv.py refuses two shapes at import time, before it has a connection: no TV_HOST ("Set TV_HOST
@@ -148,15 +153,17 @@ def main():
     command_limit = getattr(dev, "max_shell_command_size", SHELL_COMMAND_LIMIT)
     chunk_budget = min(dev.max_chunk_size, command_limit)
     chunk = min(CHUNK, (chunk_budget - 85 - len(b64)) * 3 // 4)
-    chunk -= chunk % 3   # a multiple of 3, or each chunk ends in '=' padding mid-stream and base64 -d corrupts it
+    chunk -= chunk % 3  # a multiple of 3, or each chunk ends in '=' padding mid-stream and base64 -d corrupts it
     if chunk < 256:
         # Under 256 raw bytes per chunk the transfer degenerates into one- and two-byte commands,
         # and with no room at all it sends no chunk, reports a MISMATCH and leaves the staging
         # cleanup as the only thing that ran. The path is wrong for this transport, not the
         # transfer: refused like the argument errors above, before anything is sent.
-        sys.stderr.write(f"refusing remote path {remote!r}: staged as {q(b64)} it leaves under 256 "
-                         f"bytes per chunk at this transport's {chunk_budget}-byte limit. "
-                         "Nothing was sent to the TV.\n")
+        sys.stderr.write(
+            f"refusing remote path {remote!r}: staged as {q(b64)} it leaves under 256 "
+            f"bytes per chunk at this transport's {chunk_budget}-byte limit. "
+            "Nothing was sent to the TV.\n"
+        )
         dev.close()
         return 2
     verify_command = f"base64 -d < {q(b64)} > {q(part)} && md5sum {q(part)}; rm -f {q(b64)}"
@@ -164,17 +171,21 @@ def main():
     # fit the same command budget as a chunk.
     verify_size = len(verify_command.encode("utf-8"))
     if verify_size > command_limit:
-        sys.stderr.write(f"refusing remote path {remote!r}: verification needs a {verify_size}-byte "
-                         f"shell command at this transport's {command_limit}-byte command limit. "
-                         "Use a shorter remote path. Nothing was sent to the TV.\n")
+        sys.stderr.write(
+            f"refusing remote path {remote!r}: verification needs a {verify_size}-byte "
+            f"shell command at this transport's {command_limit}-byte command limit. "
+            "Use a shorter remote path. Nothing was sent to the TV.\n"
+        )
         dev.close()
         return 2
     # A folder at the target took the whole transfer: `mv -f` put the file inside it under the staging
     # name (<folder>/<name>.part) and the run said the copy was on the TV. Asked before the try, so a
     # refusal leaves no staging cleanup behind it.
     if "isdir" in dev.shell(f"[ -d {q(remote)} ] && echo isdir").split():
-        sys.stderr.write(f"refusing remote path {remote!r}: it is a folder on the TV. Give the file's own "
-                         f"name, e.g. {remote}/<name>. Nothing was sent to the TV.\n")
+        sys.stderr.write(
+            f"refusing remote path {remote!r}: it is a folder on the TV. Give the file's own "
+            f"name, e.g. {remote}/<name>. Nothing was sent to the TV.\n"
+        )
         dev.close()
         return 2
     try:
@@ -183,11 +194,11 @@ def main():
         dev.shell(f"rm -f {q(b64)} {q(part)} && : > {q(b64)}")
         n = (len(data) + chunk - 1) // chunk
         for i in range(n):
-            piece = base64.b64encode(data[i * chunk:(i + 1) * chunk]).decode()
+            piece = base64.b64encode(data[i * chunk : (i + 1) * chunk]).decode()
             out = dev.shell(f"echo '{piece}' >> {q(b64)} && echo ok{i}", read_timeout_s=60.0)
             if f"ok{i}" not in out:
                 if i:
-                    print(flush=True)   # end the progress line, so the reason starts a line of its own
+                    print(flush=True)  # end the progress line, so the reason starts a line of its own
                 print(f"chunk {i} failed: {out.strip() or 'no output'}", file=sys.stderr)
                 dev.shell(f"rm -f {q(b64)} {q(part)}")
                 print(f"{remote} was left as it was.", file=sys.stderr)
@@ -199,8 +210,7 @@ def main():
         got = out.split()[0] if out.strip() else ""
         ok = got == want
         # A match stays on stdout, where the photo and news screensaver scripts look for "md5".
-        print("md5 remote:", got, "local:", want, "MATCH" if ok else "MISMATCH",
-              file=sys.stdout if ok else sys.stderr)
+        print("md5 remote:", got, "local:", want, "MATCH" if ok else "MISMATCH", file=sys.stdout if ok else sys.stderr)
         if not ok:
             dev.shell(f"rm -f {q(part)}")
             print(f"{remote} was left as it was.", file=sys.stderr)
@@ -219,15 +229,17 @@ def main():
                 # A connection that drops, a read that times out or Ctrl-C while cp is writing can
                 # leave the target cut short. Say so, then let the transport error through.
                 print(f"could not move the verified copy over {remote}: {refused}", file=sys.stderr)
-                print(f"copying it over instead was interrupted. {remote} may be incomplete.",
-                      file=sys.stderr)
+                print(f"copying it over instead was interrupted. {remote} may be incomplete.", file=sys.stderr)
                 raise
             got = out.split()[0] if out.strip() else ""
             if got != want:
                 dev.shell(f"rm -f {q(part)}")
                 print(f"could not move the verified copy over {remote}: {refused}", file=sys.stderr)
-                print(f"copying it over instead did not give a copy with md5 {want}: {out.strip()}. "
-                      f"{remote} may be incomplete.", file=sys.stderr)
+                print(
+                    f"copying it over instead did not give a copy with md5 {want}: {out.strip()}. "
+                    f"{remote} may be incomplete.",
+                    file=sys.stderr,
+                )
                 return 1
             print(f"the move was refused ({refused}), so the file was copied: md5 {got} MATCH")
         return 0

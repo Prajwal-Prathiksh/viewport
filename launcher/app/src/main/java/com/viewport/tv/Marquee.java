@@ -9,8 +9,7 @@ final class Marquee {
     /** Rest before a scroll, the speed ramp at each end, the hold at the end, and the cross-fade back. */
     static final long REST_MS = 3000, EASE_MS = 180, HOLD_MS = 2000, RETURN_MS = 450;
 
-    private Marquee() {
-    }
+    private Marquee() {}
 
     /** How long one line's scroll, hold and return take at {@code pxPerS}; zero for a line that fits. */
     static long span(float over, float pxPerS) {
@@ -51,7 +50,7 @@ final class Marquee {
      */
     static float glide(long t, long span, float over) {
         float ramp = Math.min(EASE_MS, span / 2f);
-        float v = over / (span - ramp);   // px per ms at full speed: the two ramps together cost one ramp's time
+        float v = over / (span - ramp); // px per ms at full speed: the two ramps together cost one ramp's time
         if (t < ramp) return v * t * t / (2 * ramp);
         if (t > span - ramp) {
             float left = span - t;

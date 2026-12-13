@@ -29,8 +29,12 @@ public class OpenMeteoTest {
 
     @Test
     public void nightAndMissingDailyValues() throws JSONException {
-        Reading r = OpenMeteo.parse("{\"current\":{\"temperature_2m\":-3,\"weather_code\":71,\"is_day\":0},"
-                + "\"daily\":{\"temperature_2m_max\":[null],\"temperature_2m_min\":[]}}", 0, 0, 0);
+        Reading r = OpenMeteo.parse(
+                "{\"current\":{\"temperature_2m\":-3,\"weather_code\":71,\"is_day\":0},"
+                        + "\"daily\":{\"temperature_2m_max\":[null],\"temperature_2m_min\":[]}}",
+                0,
+                0,
+                0);
         assertFalse(r.day);
         assertEquals(71, r.code);
         assertEquals(-3f, r.highC, 0);

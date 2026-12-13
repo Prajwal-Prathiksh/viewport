@@ -27,17 +27,20 @@ DIR=/sdcard/Android/data/com.viewport.tv/files
 TMP=/data/local/tmp/viewport-theme
 REV="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 mkdir -p build
-printf '%s' "$REV" > build/theme_revision
+printf '%s' "$REV" >build/theme_revision
 # Writes $1 (local) as files/$2 through the provider, then checks the size the launcher reads back.
 put() {
   "$ADB" -s "$HOST" push "$1" "$TMP" >/dev/null
   local want got
-  want="$(wc -c < "$1" | tr -d ' ')"
+  want="$(wc -c <"$1" | tr -d ' ')"
   got="$("$ADB" -s "$HOST" shell "rm -f $DIR/$2; content write --uri $URI/$2 < $TMP && rm -f $TMP && content read --uri $URI/$2 | wc -c" | tr -d '\r ')"
-  [ "$got" = "$want" ] || { echo "$2: the launcher read $got bytes, expected $want" >&2; exit 1; }
+  [ "$got" = "$want" ] || {
+    echo "$2: the launcher read $got bytes, expected $want" >&2; exit 1
+  }
   echo "$2: written through the launcher ($want bytes)"
 }
 put "$THEME/config.json" config.json
+if [ -f "$THEME/places.json" ]; then put "$THEME/places.json" places.json; fi
 put build/theme_revision theme_revision
 
 (cd tools && TV_HOST="$HOST" venv/bin/python -I theme_restart.py)

@@ -3,7 +3,6 @@ package com.viewport.tv;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.format.DateUtils;
-
 import java.util.Locale;
 
 /**
@@ -14,8 +13,7 @@ import java.util.Locale;
 final class LastOpened {
     private static final String PREFS = "last_opened";
 
-    private LastOpened() {
-    }
+    private LastOpened() {}
 
     /** Notes that Home just opened this app. */
     static void record(Context ctx, String pkg) {
@@ -36,11 +34,14 @@ final class LastOpened {
         // Under a minute Android says "0 minutes ago"; one minute reads better.
         when = Math.min(when, now - DateUtils.MINUTE_IN_MILLIS);
         if (now - when < DateUtils.HOUR_IN_MILLIS) {
-            return DateUtils.getRelativeTimeSpanString(when, now, DateUtils.MINUTE_IN_MILLIS).toString();
+            return DateUtils.getRelativeTimeSpanString(when, now, DateUtils.MINUTE_IN_MILLIS)
+                    .toString();
         }
-        String day = DateUtils.getRelativeTimeSpanString(when, now, DateUtils.DAY_IN_MILLIS).toString();
+        String day = DateUtils.getRelativeTimeSpanString(when, now, DateUtils.DAY_IN_MILLIS)
+                .toString();
         // It follows "Last opened" mid-sentence: "yesterday", not "Yesterday". Month names keep their capital.
-        if (Locale.getDefault().getLanguage().equals("en") && (day.startsWith("Yesterday") || day.startsWith("Today"))) {
+        if (Locale.getDefault().getLanguage().equals("en")
+                && (day.startsWith("Yesterday") || day.startsWith("Today"))) {
             day = Character.toLowerCase(day.charAt(0)) + day.substring(1);
         }
         return day + ", " + DateUtils.formatDateTime(ctx, when, DateUtils.FORMAT_SHOW_TIME);

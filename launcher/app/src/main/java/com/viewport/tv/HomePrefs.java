@@ -3,7 +3,6 @@ package com.viewport.tv;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
-
 import org.json.JSONObject;
 
 /**
@@ -16,17 +15,21 @@ final class HomePrefs {
     static final String FILE = "launcher_settings";
     /** The preset city, and the one used when neither the theme nor the person names one. */
     static final String PRESET_NAME = "Greenwich, London";
+
     static final double PRESET_LAT = 51.477, PRESET_LON = -0.005;
 
     final boolean dockButton;
     /** The settings panel offers Appearance (launcher_settings_dock): the gallery follows it, not gallery_tone. */
     boolean appearanceOn;
+
     final int darkMaxLum, darkMaxHi, lightMinLum;
     /** night_palette: "ember" (built) or "moonlight" (later). */
     final String nightPalette;
+
     private final SharedPreferences prefs;
     /** The theme's values, which "reset" would go back to. */
     private final String themeClock, themeUnits, themeTone, themeCity, themeAppearance;
+
     private final double themeLat, themeLon;
 
     private HomePrefs(Context ctx, String clockFormat) {
@@ -82,7 +85,8 @@ final class HomePrefs {
     private static int limit(JSONObject o, String key, int fallback) {
         Object v = o.opt(key);
         return v instanceof Number && ((Number) v).intValue() >= 0 && ((Number) v).intValue() <= 100
-                ? ((Number) v).intValue() : fallback;
+                ? ((Number) v).intValue()
+                : fallback;
     }
 
     /** "12", "24" or "system" (the TV's). */
@@ -105,6 +109,7 @@ final class HomePrefs {
     String tone() {
         return GalleryTone.parse(prefs.getString("tone", themeTone));
     }
+
     String cityName() {
         return prefs.contains("lat") ? prefs.getString("city", "") : themeCity;
     }
@@ -118,8 +123,11 @@ final class HomePrefs {
     }
 
     void setCity(String name, double lat, double lon) {
-        prefs.edit().putString("city", name).putLong("lat", Double.doubleToRawLongBits(lat))
-                .putLong("lon", Double.doubleToRawLongBits(lon)).apply();
+        prefs.edit()
+                .putString("city", name)
+                .putLong("lat", Double.doubleToRawLongBits(lat))
+                .putLong("lon", Double.doubleToRawLongBits(lon))
+                .apply();
     }
 
     static String appearance(String a) {
@@ -150,8 +158,9 @@ final class HomePrefs {
      */
     GalleryTone galleryTone() {
         String a = appearance();
-        String mode = Look.NIGHT.equals(a) ? GalleryTone.DARK : Look.AUTO.equals(a) ? GalleryTone.AUTO
-                : appearanceOn ? GalleryTone.ALL : tone();
+        String mode = Look.NIGHT.equals(a)
+                ? GalleryTone.DARK
+                : Look.AUTO.equals(a) ? GalleryTone.AUTO : appearanceOn ? GalleryTone.ALL : tone();
         return new GalleryTone(mode, darkMaxLum, darkMaxHi, lightMinLum, lat(), lon());
     }
 }

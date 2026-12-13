@@ -10,6 +10,7 @@ asked of the TV - a word it does not take, tools/venv is missing, TV_HOST is uns
 answer. The three shapes at the end are the ones tv.py words, so they name the port, the pair-once step and
 the "not an Android TV" way out, as bench.py, trace.py and manage.py do.
 """
+
 import os
 import re
 import shlex
@@ -25,12 +26,11 @@ ACTION = "android.accessibilityservice.AccessibilityService"
 def shell(dev, command):
     # adb_shell's shell transport does not return the remote exit code. Require a
     # final marker, so a failed settings/start command cannot look like success.
-    output = dev.shell(command + "; rc=$?; printf '\\n__CYT_THEME_RC__%s\\n' \"$rc\"",
-                       read_timeout_s=15)
+    output = dev.shell(command + "; rc=$?; printf '\\n__CYT_THEME_RC__%s\\n' \"$rc\"", read_timeout_s=15)
     result = re.search(r"\n__CYT_THEME_RC__(\d+)\s*$", output)
     if not result or result[1] != "0":
         raise RuntimeError("TV command failed or returned an incomplete response")
-    text = output[:result.start()].strip()
+    text = output[: result.start()].strip()
     if re.search(r"(?mi)^\s*(Error:|Permission Denial:|Security exception:)", text):
         raise RuntimeError("TV refused the command")
     return text
@@ -69,11 +69,14 @@ def bound_services(output, user):
             intent = re.search(r"(?m)^\s*intent=\{([^}\n]*)}", binding)
             component = re.search(r"\bcmp=([A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+)", intent[1]) if intent else None
             action = re.search(r"\bact=(\S+)", intent[1]) if intent else None
-            if (component and components(component[1]).keys() == components(header[2]).keys()
-                    and (not action or action[1] == ACTION)
-                    and re.search(r"(?m)^\s*binder=(?!null(?:\s|$))\S+", binding)
-                    and re.search(r"\brequested=true received=true hasBound=true\b", binding)
-                    and re.search(r"Client AppBindRecord\{[^\n]*ProcessRecord\{[^}\n]*:system/1000}", binding)):
+            if (
+                component
+                and components(component[1]).keys() == components(header[2]).keys()
+                and (not action or action[1] == ACTION)
+                and re.search(r"(?m)^\s*binder=(?!null(?:\s|$))\S+", binding)
+                and re.search(r"\brequested=true received=true hasBound=true\b", binding)
+                and re.search(r"Client AppBindRecord\{[^\n]*ProcessRecord\{[^}\n]*:system/1000}", binding)
+            ):
                 found.update(components(header[2]))
                 break
     return found
@@ -81,8 +84,7 @@ def bound_services(output, user):
 
 def settings_command(user, services, flag):
     value = shlex.quote(":".join(services.values()))
-    return (f"settings --user {user} put secure {SERVICES} {value} && "
-            f"settings --user {user} put secure {FLAG} {flag}")
+    return f"settings --user {user} put secure {SERVICES} {value} && settings --user {user} put secure {FLAG} {flag}"
 
 
 def cycle(dev, user, saved):
@@ -90,10 +92,13 @@ def cycle(dev, user, saved):
     # a host-side sleep must not strand every accessibility service switched off.
     restore = settings_command(user, saved, 1)
     off = settings_command(user, {}, 0)
-    shell(dev, f"cyt_restore() {{ {restore}; }}; trap cyt_restore EXIT; "
-               f"trap 'cyt_restore; exit 1' HUP INT TERM; {off} && sleep 2; "
-               "cyt_rc=$?; cyt_restore; cyt_restore_rc=$?; trap - EXIT HUP INT TERM; "
-               '[ "$cyt_rc" -eq 0 ] && [ "$cyt_restore_rc" -eq 0 ]')
+    shell(
+        dev,
+        f"cyt_restore() {{ {restore}; }}; trap cyt_restore EXIT; "
+        f"trap 'cyt_restore; exit 1' HUP INT TERM; {off} && sleep 2; "
+        "cyt_rc=$?; cyt_restore; cyt_restore_rc=$?; trap - EXIT HUP INT TERM; "
+        '[ "$cyt_rc" -eq 0 ] && [ "$cyt_restore_rc" -eq 0 ]',
+    )
 
 
 def restart(dev, pause=time.sleep):
@@ -107,8 +112,13 @@ def restart(dev, pause=time.sleep):
     if enabled not in ("0", "1", "null"):
         raise RuntimeError("Could not read the accessibility enabled flag")
     helpers = {component for component in saved if component.split("/", 1)[0] == PACKAGE}
-    home = shell(dev, "cmd package resolve-activity --brief --user " + str(user)
-                 + " -a android.intent.action.MAIN -c android.intent.category.HOME")
+    home = shell(
+        dev,
+        "cmd package resolve-activity --brief --user "
+        + str(user)
+        + " -a android.intent.action.MAIN -c android.intent.category.HOME",
+    )
+
     def write(services, flag):
         shell(dev, settings_command(user, services, flag))
 
@@ -173,8 +183,11 @@ def main(argv=None):
     # neighbouring theme.sh word) reached the TV as a plain restart. theme.sh refuses a second word the same
     # way and for the same reason.
     if words:
-        print(f"theme_restart.py takes no arguments: {', '.join(words)} would not have been used. "
-              "Nothing was restarted: Home was not asked to start again.", file=sys.stderr)
+        print(
+            f"theme_restart.py takes no arguments: {', '.join(words)} would not have been used. "
+            "Nothing was restarted: Home was not asked to start again.",
+            file=sys.stderr,
+        )
         return 2
     # Both callers use Python -I, which excludes the script directory from sys.path.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -188,10 +201,14 @@ def main(argv=None):
         # (#2692) answer the same shapes with 2 and say what they did not do.
         try:
             import tv as tv_client
+
             connect, connect_error = tv_client.connect, tv_client.connect_error
         except ImportError as error:
-            print(f"cannot load tools/tv.py ({error}): run this with tools/venv/bin/python, as "
-                  "tools/theme.sh does. Nothing was restarted.", file=sys.stderr)
+            print(
+                f"cannot load tools/tv.py ({error}): run this with tools/venv/bin/python, as "
+                "tools/theme.sh does. Nothing was restarted.",
+                file=sys.stderr,
+            )
             return 2
         except SystemExit as exit_request:
             # tv.py exits at import time with its own "Set TV_HOST to your TV's IP address" text, which only

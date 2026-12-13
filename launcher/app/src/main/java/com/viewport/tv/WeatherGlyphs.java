@@ -24,23 +24,17 @@ final class WeatherGlyphs {
     void draw(Canvas c, int code, boolean day, float cx, float cy, float s) {
         switch (GlassWeatherIcon.group(code)) {
             case GlassWeatherIcon.CLEAR:
-                if (day)
-                    sun(c, cx, cy, s * 0.5f);
-                else
-                    moon(c, cx, cy, s * 0.42f);
+                if (day) sun(c, cx, cy, s * 0.5f);
+                else moon(c, cx, cy, s * 0.42f);
                 break;
             case GlassWeatherIcon.PARTLY:
-                if (day)
-                    sun(c, cx - s * 0.16f, cy - s * 0.14f, s * 0.36f);
-                else
-                    moon(c, cx - s * 0.14f, cy - s * 0.16f, s * 0.3f);
+                if (day) sun(c, cx - s * 0.16f, cy - s * 0.14f, s * 0.36f);
+                else moon(c, cx - s * 0.14f, cy - s * 0.16f, s * 0.3f);
                 cloud(c, cx + s * 0.06f, cy + s * 0.1f, s * 0.78f, 0xFFF4F7FB, 0xFFC9D3E0);
                 break;
             case GlassWeatherIcon.CLOUDY:
-                if (!day)
-                    moon(c, cx + s * .20f, cy - s * .18f, s * .30f);
-                else
-                    cloud(c, cx + s * 0.12f, cy - s * 0.1f, s * 0.6f, 0xFF9AA6B6, 0xFF6E7A8C);
+                if (!day) moon(c, cx + s * .20f, cy - s * .18f, s * .30f);
+                else cloud(c, cx + s * 0.12f, cy - s * 0.1f, s * 0.6f, 0xFF9AA6B6, 0xFF6E7A8C);
                 cloud(c, cx - s * 0.04f, cy + s * 0.06f, s * 0.86f, 0xFFE9EEF4, 0xFFB4BFCD);
                 break;
             case GlassWeatherIcon.FOG:
@@ -56,7 +50,12 @@ final class WeatherGlyphs {
             case GlassWeatherIcon.DRIZZLE:
             case GlassWeatherIcon.RAIN: {
                 boolean heavy = GlassWeatherIcon.group(code) == GlassWeatherIcon.RAIN;
-                cloud(c, cx, cy - s * 0.12f, s * 0.84f, heavy ? 0xFFC4CEDB : 0xFFE3E9F0,
+                cloud(
+                        c,
+                        cx,
+                        cy - s * 0.12f,
+                        s * 0.84f,
+                        heavy ? 0xFFC4CEDB : 0xFFE3E9F0,
                         heavy ? 0xFF7F8B9C : 0xFFA7B2C1);
                 stroke.setShader(null);
                 stroke.setColor(0xFF6EC1FF);

@@ -27,6 +27,7 @@ public class InputKeyService extends AccessibilityService {
     private Map<Integer, String> holdAppScancodes = Collections.emptyMap();
     /** app_keys "front:" entries, chosen the way HomeKeyService chooses them (RemoteKeys.tap). */
     private Map<Integer, String> frontAppKeys = Collections.emptyMap();
+
     private Map<Integer, String> frontAppScancodes = Collections.emptyMap();
     /** restore_key_services was on when the config was read: this helper is noted for ServiceRepair. */
     private boolean repairRecord;
@@ -69,11 +70,15 @@ public class InputKeyService extends AccessibilityService {
     protected boolean onKeyEvent(KeyEvent event) {
         if (consumeVolumeKeys && VolumeKeys.handle(this, event)) return true;
         // A scancode entry is more specific than any keycode, so it goes first.
-        if (RemoteKeys.handle(this, event, RemoteKeys.tap(appScancodes.get(event.getScanCode()),
-                frontAppScancodes.get(event.getScanCode())),
+        if (RemoteKeys.handle(
+                this,
+                event,
+                RemoteKeys.tap(appScancodes.get(event.getScanCode()), frontAppScancodes.get(event.getScanCode())),
                 holdAppScancodes.get(event.getScanCode()))) return true;
-        if (RemoteKeys.handle(this, event, RemoteKeys.tap(appKeys.get(event.getKeyCode()),
-                frontAppKeys.get(event.getKeyCode())),
+        if (RemoteKeys.handle(
+                this,
+                event,
+                RemoteKeys.tap(appKeys.get(event.getKeyCode()), frontAppKeys.get(event.getKeyCode())),
                 holdAppKeys.get(event.getKeyCode()))) return true;
         if (!isInputKey(event.getKeyCode())) return false;
         if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
@@ -103,10 +108,8 @@ public class InputKeyService extends AccessibilityService {
     }
 
     @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) {
-    }
+    public void onAccessibilityEvent(AccessibilityEvent event) {}
 
     @Override
-    public void onInterrupt() {
-    }
+    public void onInterrupt() {}
 }

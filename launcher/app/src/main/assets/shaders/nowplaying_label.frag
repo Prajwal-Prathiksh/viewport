@@ -6,6 +6,6 @@ uniform vec4 uRect;
 uniform sampler2D image;
 uniform float lit;
 out vec4 o;
-void main(){
-    o=texture(image,(vP-uRect.xy)/uRect.zw)*lit;
+void main() {
+    o = texture(image, (vP - uRect.xy) / uRect.zw) * lit;
 }

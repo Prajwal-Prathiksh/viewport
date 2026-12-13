@@ -8,13 +8,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-
 import java.util.List;
 import java.util.Locale;
 
 /** Inputs list extras for the fork: input_labels' tag and device line, and the AirPlay receiver's row. */
 final class InputRows {
-    private InputRows() { }
+    private InputRows() {}
 
     /** "HDMI 4" + tag "eARC" -> "HDMI 4 · eARC". */
     static String withTag(String title, String[] label) {
@@ -51,8 +50,10 @@ final class InputRows {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_VERTICAL);
         column.setDuplicateParentStateEnabled(true);
-        column.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        column.addView(
+                title,
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView sub = new TextView(ctx);
         sub.setText(text);
         sub.setSingleLine(true);
@@ -68,8 +69,8 @@ final class InputRows {
         } catch (Exception ignored) {
             // system font
         }
-        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams subLp =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         subLp.topMargin = Math.round(2 * density);
         column.addView(sub, subLp);
         parent.addView(column, index, titleLp);

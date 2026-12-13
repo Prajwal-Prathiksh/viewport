@@ -36,6 +36,7 @@ own refusal shows a port closed. A port that says nothing within the time, that 
 whose ADB answer stops part way, is judged by its number as before, since that proves nothing either way.
 The check sends only the greeting, never a key, so it cannot bring up the TV's "Allow USB debugging?" prompt (#3890).
 """
+
 import errno
 import ipaddress
 import os
@@ -44,9 +45,9 @@ import struct
 import sys
 
 TIMEOUT_S = 3.0
-RELAY_PORT = 15555   # relay.py's default --port, the TV_PORT it tells the tools to use
-ADB_PORT = 5555      # where adbd listens by default: an open one of these is network ADB
-HANDSHAKE_S = 3.0    # how long an open port has to answer ADB's greeting
+RELAY_PORT = 15555  # relay.py's default --port, the TV_PORT it tells the tools to use
+ADB_PORT = 5555  # where adbd listens by default: an open one of these is network ADB
+HANDSHAKE_S = 3.0  # how long an open port has to answer ADB's greeting
 
 # ADB's wire format: a 24-byte little-endian header (command, arg0, arg1, payload length, payload checksum,
 # command ^ 0xffffffff) and the payload. adbd answers a CNXN with one of these three, and only adbd does.
@@ -57,8 +58,10 @@ ADB_ANSWERS = {A_CNXN: "CNXN", A_AUTH: "AUTH", A_STLS: "STLS"}
 def greeting():
     """The CNXN a host sends first: protocol version 1.0.0.1, 256 KiB max payload, banner host::."""
     payload = b"host::\0"
-    return struct.pack("<6I", A_CNXN, 0x01000001, 256 * 1024, len(payload), sum(payload) & 0xFFFFFFFF,
-                       A_CNXN ^ 0xFFFFFFFF) + payload
+    return (
+        struct.pack("<6I", A_CNXN, 0x01000001, 256 * 1024, len(payload), sum(payload) & 0xFFFFFFFF, A_CNXN ^ 0xFFFFFFFF)
+        + payload
+    )
 
 
 def adb_answer(header):
@@ -87,7 +90,7 @@ def ask_adb(sock):
     """
     header = b""
     try:
-        sock.getpeername()   # a socket with no peer (a test's stand-in) has nothing to greet
+        sock.getpeername()  # a socket with no peer (a test's stand-in) has nothing to greet
     except OSError as e:
         return "unknown", f"the greeting could not be sent ({e})"
     try:
@@ -141,7 +144,7 @@ def split_host_port(endpoint):
         end = endpoint.find("]")
         if end != -1:
             host = endpoint[1:end]
-            rest = endpoint[end + 1:]
+            rest = endpoint[end + 1 :]
             if rest.startswith(":"):
                 return host, rest[1:]
             return host, None
@@ -170,39 +173,51 @@ def address_problem(word):
     # question about the TV's power for a word that names no host at all, at the step whose only answer
     # counts. No hostname starts with a dash, so the word is the mistake, and naming it costs one sentence.
     if word.startswith("-"):
-        return ("that is a flag, not the TV's address: this check takes the IP (or IP:port) as its first "
-                "word and the port as a second one, e.g.  tools/adb-closed.py <tv ip> 5555  (-h or --help "
-                "on its own prints this text)")
+        return (
+            "that is a flag, not the TV's address: this check takes the IP (or IP:port) as its first "
+            "word and the port as a second one, e.g.  tools/adb-closed.py <tv ip> 5555  (-h or --help "
+            "on its own prints this text)"
+        )
     if "://" in word:
-        return ("that is a URL, not the TV's address: this check asks the TV's own ADB port, so give the "
-                "IP (or IP:port) alone, e.g.  tools/adb-closed.py <tv ip>")
+        return (
+            "that is a URL, not the TV's address: this check asks the TV's own ADB port, so give the "
+            "IP (or IP:port) alone, e.g.  tools/adb-closed.py <tv ip>"
+        )
     if "/" in word:
-        return ("that is a path, not the TV's address: give the IP (or IP:port) alone, without a / or the "
-                "page it opens, e.g.  tools/adb-closed.py <tv ip>")
+        return (
+            "that is a path, not the TV's address: give the IP (or IP:port) alone, without a / or the "
+            "page it opens, e.g.  tools/adb-closed.py <tv ip>"
+        )
     # A bracketed IPv6 address has to close its bracket, and only `:port` may follow it: split_host_port()
     # dropped anything else and asked the address on 5555, and an open bracket went to the lookup as is.
     if word.startswith("["):
         end = word.find("]")
-        if end == -1 or (word[end + 1:] and not word[end + 1:].startswith(":")):
-            return ("that is not the TV's address: an IPv6 address goes in brackets, closed, with only a port "
-                    "after them, e.g.  tools/adb-closed.py [2001:db8::1]:5555")
+        if end == -1 or (word[end + 1 :] and not word[end + 1 :].startswith(":")):
+            return (
+                "that is not the TV's address: an IPv6 address goes in brackets, closed, with only a port "
+                "after them, e.g.  tools/adb-closed.py [2001:db8::1]:5555"
+            )
     return None
 
 
 def open_port_message(host, port, relay):
     """What an open port means: ADB for 5555 (and a relay's for a relay), the port itself for any other."""
     if port == ADB_PORT:
-        return (f"{host}:{port} is still open: network ADB is on. On the TV, turn USB debugging,\n"
-                "Network/ADB debugging and Wireless debugging off and check again, then reboot it\n"
-                "and check once more.\n" + relay)
-    return (f"{host}:{port} is still open: something answers there. 5555 is the ADB port, so an open one\n"
-            "of those is network ADB. The port you gave may be the Wireless debugging port, which\n"
-            "`adb mdns services` lists as `_adb-tls-connect._tcp`, or one this firmware runs adbd on.\n"
-            "For those, turn USB debugging, Network/ADB debugging and Wireless debugging off, check\n"
-            "again, then check 5555 after the reboot. A TV also keeps services of its own open whatever\n"
-            "those toggles say - the JointSpace API on a Philips (1926, or 1925 on older sets),\n"
-            "casting, a web page - and an open port like that says nothing about ADB. Check the ADB\n"
-            "port with  tools/adb-closed.py " + host + " 5555\n" + relay)
+        return (
+            f"{host}:{port} is still open: network ADB is on. On the TV, turn USB debugging,\n"
+            "Network/ADB debugging and Wireless debugging off and check again, then reboot it\n"
+            "and check once more.\n" + relay
+        )
+    return (
+        f"{host}:{port} is still open: something answers there. 5555 is the ADB port, so an open one\n"
+        "of those is network ADB. The port you gave may be the Wireless debugging port, which\n"
+        "`adb mdns services` lists as `_adb-tls-connect._tcp`, or one this firmware runs adbd on.\n"
+        "For those, turn USB debugging, Network/ADB debugging and Wireless debugging off, check\n"
+        "again, then check 5555 after the reboot. A TV also keeps services of its own open whatever\n"
+        "those toggles say - the JointSpace API on a Philips (1926, or 1925 on older sets),\n"
+        "casting, a web page - and an open port like that says nothing about ADB. Check the ADB\n"
+        "port with  tools/adb-closed.py " + host + " 5555\n" + relay
+    )
 
 
 def main():
@@ -243,13 +258,19 @@ def main():
     env_host = split_host_port(os.environ.get("TV_HOST", ""))[0]
     local = this_computer(host)
     if port_from_env and not local and (port == RELAY_PORT or this_computer(env_host)):
-        sys.stderr.write(f"TV_PORT={port} is a relay's port, set for the tools: unset TV_HOST TV_PORT in this "
-                         f"terminal, or give the TV's port, e.g.  tools/adb-closed.py {host} 5555\n")
+        sys.stderr.write(
+            f"TV_PORT={port} is a relay's port, set for the tools: unset TV_HOST TV_PORT in this "
+            f"terminal, or give the TV's port, e.g.  tools/adb-closed.py {host} 5555\n"
+        )
         return 2
     # Through a relay the answer is the relay's: "still open" while it runs, refused once it stops,
     # whatever the TV's own port is doing. So a refusal on this computer is never the TV's.
-    relay = (f"{host} is this computer: a relay answers for itself, not for the TV. Check the TV's own IP\n"
-             "from an ordinary terminal:  tools/adb-closed.py <tv ip>\n" if local else "")
+    relay = (
+        f"{host} is this computer: a relay answers for itself, not for the TV. Check the TV's own IP\n"
+        "from an ordinary terminal:  tools/adb-closed.py <tv ip>\n"
+        if local
+        else ""
+    )
 
     connect_host = host
     try:
@@ -262,8 +283,9 @@ def main():
         sock = socket.create_connection((connect_host, port), timeout=TIMEOUT_S)
     except ConnectionRefusedError:
         if local:
-            sys.stderr.write(f"could not check {host}:{port}: nothing listens there, which says nothing about "
-                             "the TV.\n" + relay)
+            sys.stderr.write(
+                f"could not check {host}:{port}: nothing listens there, which says nothing about the TV.\n" + relay
+            )
             return 2
         print(f"{host}:{port} is closed: the TV refused the connection.")
         return 0
@@ -272,11 +294,12 @@ def main():
         # the TV is off, asleep or rebooting, at a new address, on another VLAN, behind a VPN's firewall or
         # out of an assistant's sandbox (docs/TROUBLESHOOTING.md, tools/relay.md), so the closing step would
         # be told "closed" for a TV this never reached.
-        sys.stderr.write(f"could not check {host}:{port}: it did not answer in {TIMEOUT_S:.0f} s, and that "
-                         "proves nothing. The TV\nmay be off, asleep or still rebooting, at another address, "
-                         "or out of reach from here (a VPN,\nanother VLAN, an assistant's sandbox: run this "
-                         "from an ordinary terminal). Only a refused\nconnection shows the port closed.\n"
-                         + relay)
+        sys.stderr.write(
+            f"could not check {host}:{port}: it did not answer in {TIMEOUT_S:.0f} s, and that "
+            "proves nothing. The TV\nmay be off, asleep or still rebooting, at another address, "
+            "or out of reach from here (a VPN,\nanother VLAN, an assistant's sandbox: run this "
+            "from an ordinary terminal). Only a refused\nconnection shows the port closed.\n" + relay
+        )
         return 2
     except UnicodeError:
         # getaddrinfo runs the name through the idna codec, which raises UnicodeError on an empty or
@@ -295,12 +318,14 @@ def main():
         # be open or closed: nothing was learned about it either way. Exit 2 already means that.
         note = ""
         if sys.platform == "darwin" and e.errno == errno.EHOSTUNREACH:
-            note = ("On macOS this is also what Local Network privacy looks like. Allow the app that runs "
-                    "this check (Terminal, iTerm2, VS Code) under System Settings > Privacy & Security > "
-                    "Local Network, then quit and reopen it; granting it to python or adb does nothing. To "
-                    "tell the two apart, try the default gateway: if it answers while every other address "
-                    "on the subnet gives this error, it is the permission and not the TV. Nothing was "
-                    "learned about the port.\n")
+            note = (
+                "On macOS this is also what Local Network privacy looks like. Allow the app that runs "
+                "this check (Terminal, iTerm2, VS Code) under System Settings > Privacy & Security > "
+                "Local Network, then quit and reopen it; granting it to python or adb does nothing. To "
+                "tell the two apart, try the default gateway: if it answers while every other address "
+                "on the subnet gives this error, it is the permission and not the TV. Nothing was "
+                "learned about the port.\n"
+            )
         sys.stderr.write(f"could not check {host}:{port} ({e}). Is the TV on and on this network?\n" + note)
         return 2
     # An open port is judged by which port it is. 5555 is where adbd listens by default, so an open one of
@@ -318,13 +343,16 @@ def main():
     verdict, detail = ("unknown", "") if local else ask_adb(sock)
     sock.close()
     if verdict == "adb":
-        sys.stderr.write(f"{host}:{port} is still open, and it is network ADB: it answered ADB's greeting with "
-                         f"{detail}.\nOn the TV, turn USB debugging, Network/ADB debugging and Wireless debugging "
-                         "off and check again,\nthen reboot it and check 5555 once more.\n")
+        sys.stderr.write(
+            f"{host}:{port} is still open, and it is network ADB: it answered ADB's greeting with "
+            f"{detail}.\nOn the TV, turn USB debugging, Network/ADB debugging and Wireless debugging "
+            "off and check again,\nthen reboot it and check 5555 once more.\n"
+        )
         return 1
     if verdict == "not adb":
-        sys.stderr.write(f"{host}:{port} is still open, but it is not ADB: {detail}. Network ADB is not on this "
-                         "port.\n")
+        sys.stderr.write(
+            f"{host}:{port} is still open, but it is not ADB: {detail}. Network ADB is not on this port.\n"
+        )
         if port != ADB_PORT:
             sys.stderr.write(f"5555 is the ADB port: check it with  tools/adb-closed.py {host} 5555\n")
         return 1

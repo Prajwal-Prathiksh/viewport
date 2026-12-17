@@ -6,6 +6,9 @@ heading.
 
 ## Unreleased
 
+### Fixed
+- The website no longer shows a broken layout from cached files after a deploy.
+
 ### Changed
 - Updated the website for Viewport 2.0 with a screenshot carousel, walkthrough and interactive remote for Home, weather, Atlas, Drift and all three visualizers.
 
@@ -21,6 +24,9 @@ heading.
   ringed planet's imagined moons, lit by your music). The remote's 123 button opens a carousel to choose between
   them and the gallery, each card showing the scene as you last left it.
 - `make format` and `make lint` format and check the Java, shaders, shell scripts and Python, and CI checks the same.
+
+### Fixed
+- The website no longer shows a broken layout from cached files after a deploy.
 
 ### Changed
 - The README walkthrough and screenshots show the 2.0 screensavers, music visualizers and forecast.
@@ -93,6 +99,9 @@ heading.
 - Release builds are signed with a dedicated Viewport release key, and a `v<version>` tag publishes a GitHub
   release with both signed APKs and notes from the merged pull requests.
 
+### Fixed
+- The website no longer shows a broken layout from cached files after a deploy.
+
 ### Changed
 - The weather helper carries the release's version too (1.5), as the release workflow requires.
 - The Now playing scene's equalizer reaches full height at volume 10.
@@ -117,6 +126,9 @@ heading.
 - The settings panel ends in a navy inlay with the name and version under Leo and a field of breathing stars.
 - The theme (public-domain paintings), the debloat list, and the tools to push, back up and undo over ADB.
 - The README banner, badges and screenshots.
+
+### Fixed
+- The website no longer shows a broken layout from cached files after a deploy.
 
 ### Changed
 - The Inputs and settings pop-ups rise above the dock with a gap, clear of the dock and the now-playing card.

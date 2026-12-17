@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync }
 import { resolve, dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const out = resolve(process.argv[2] || '')
@@ -66,6 +67,22 @@ writeFileSync(
         ';\nexport const logos=' +
         JSON.stringify(logos) +
         ';\n',
+)
+// Pages lets browsers cache files for 10 minutes, so a deploy could pair the new page with old
+// CSS or modules. Stamping their URLs with a content hash makes every deploy load as one set.
+const code = ['style.css', ...readdirSync(join(out, 'js')).sort().map((f) => 'js/' + f)]
+const hash = createHash('sha256')
+for (const f of code) hash.update(readFileSync(join(out, f)))
+const stamp = '?v=' + hash.digest('hex').slice(0, 10)
+for (const f of code.slice(1)) {
+    const source = readFileSync(join(out, f), 'utf8')
+    writeFileSync(join(out, f), source.replace(/(['"])\.\/([\w-]+\.js)\1/g, `$1./$2${stamp}$1`))
+}
+writeFileSync(
+    join(out, 'index.html'),
+    readFileSync(join(out, 'index.html'), 'utf8')
+        .replace('href="style.css"', `href="style.css${stamp}"`)
+        .replace('src="js/demo.js"', `src="js/demo.js${stamp}"`),
 )
 // Fail the build if a referenced capture, track or shader disappears.
 for (const name of [

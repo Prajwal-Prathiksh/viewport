@@ -54,6 +54,8 @@ jobs:
               - '.github/workflows/ci.yml'
             # The shaders, their loader, the renderer whose sizes become their #defines, and the check itself.
             shaders:
+              - 'site/**'
+              - 'scripts/build_site.mjs'
               - 'launcher/app/src/main/assets/*/*.frag'
               - 'launcher/app/src/main/assets/*/*.vert'
               - 'launcher/app/src/main/assets/*/*.agsl'
@@ -121,3 +123,9 @@ jobs:
       - run: sudo apt-get install -y --no-install-recommends glslang-tools
       - run: python3 -m venv tools/venv && tools/venv/bin/pip install -q -r scripts/requirements-dev.txt
       - run: make lint-shaders
+
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/build_site.mjs "scratch/$(date -u +%F)-pages/site"

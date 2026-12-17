@@ -66,6 +66,7 @@ adb -s "$TV_HOST:5555" shell settings get secure enabled_notification_listeners
 
 | Path | Purpose |
 |---|---|
+| `site/` | Static Pages source. Update the preview in the same PR when a change affects it. Build with `scripts/build_site.mjs` as described in README. Only public media and launcher assets belong in the build. |
 | `launcher/` | Plain Java, minSdk 26, AndroidX RecyclerView and DynamicAnimation. `com.viewport.tv` contains AmbientHome, DockFocus, PictureRoll, WeatherLevel, NowPlayingActivity and HomeKeyService. Defaults in `app/src/main/res/values/config.xml` accept theme overrides. |
 | `apps/weather/` | `com.viewport.weather`, Open-Meteo only. See its README for the provider contract. TCL’s TclAppBoot requires `appops set com.viewport.weather AUTO_START allow`. |
 | `theme/`, `private/theme/` | `config.json`, `gallery/<collection>/` with optional `captions.json`, and `wallpapers/`. Credit and license every picture in its own theme’s `CREDITS.md` in the same commit. |

@@ -6,6 +6,9 @@ heading.
 
 ## Unreleased
 
+### Changed
+- Updated the website for Viewport 2.0 with a screenshot carousel, walkthrough and interactive remote for Home, weather, Atlas, Drift and all three visualizers.
+
 ## 2.0 (2026-12-13)
 
 ### Added

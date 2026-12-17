@@ -266,6 +266,7 @@ adb -s "$TV_HOST:5555" install -r apps/weather/app/build/outputs/apk/release/app
 
 | Path | Contents |
 |---|---|
+| `site/` | Static website, remote preview and [music credits](site/CREDITS.md) |
 | `launcher/` | The launcher (plain Java, `minSdk` 26) and `build-and-install.sh` |
 | `apps/weather/` | The weather helper |
 | `theme/` | `config.json`, `gallery/<collection>/` (art and optional `captions.json`), `wallpapers/`, and `CREDITS.md` |
@@ -277,6 +278,27 @@ adb -s "$TV_HOST:5555" install -r apps/weather/app/build/outputs/apk/release/app
 | `build/` | Git-ignored: build output, including `build/theme/`, the merged theme sent to the TV |
 | `docs/banner.png`, `docs/screenshots/` | The banner and the pictures in this README |
 | `scratch/` | Git-ignored working files: screenshots, logs, one-off scripts |
+
+## Website
+
+Build the same static files as GitHub Pages with Node.js 22 or newer. No package install is needed.
+From the repository root run
+
+```sh
+out="scratch/$(date -u +%F)-pages/site"
+node scripts/build_site.mjs "$out"
+python3 -m http.server 8081 --bind 127.0.0.1 --directory "$out"
+```
+
+Open [the local preview](http://localhost:8081/). Rebuild after editing the site or its inputs.
+The build uses the release version, public theme, README media and launcher assets.
+When a change affects the demo, update the page and check the remote in the same PR.
+
+The interactive preview runs in the browser. WebGL 2 renders the launcher's shaders with browser
+controls, sample artwork and an illustrative flight path. Home uses the browser clock. The forecast
+is sample data. The remote, music cards, radar and dock approximate Android's UI and cannot launch
+apps. Browsers without WebGL 2 show the reviewed TV captures for those scenes. Audio selected from
+the device stays in the browser.
 
 ## Slideshow and forecast
 

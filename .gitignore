@@ -8,6 +8,7 @@ scratch/
 !launcher/art/viewport-icon.png
 !launcher/app/src/main/assets/logos/*.png
 !docs/banner.png
+!site/assets/*.png
 
 # Python
 tools/venv/
